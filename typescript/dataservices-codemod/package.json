@@ -1,6 +1,6 @@
 {
 	"name": "@com.mgmtp.a12.dataservices/dataservices-codemod",
-	"version": "38.4.3-SNAPSHOT",
+	"version": "38.4.3",
 	"description": "Codemod for Data Services",
 	"author": "mgm technology partners",
 	"license": "(EUPL-1.2 OR LicenseRef-commercial)",
@@ -25,6 +25,7 @@
 		"@com.mgmtp.a12.devtools/tsconfig": "^1.1.0",
 		"@com.mgmtp.a12.devtools/eslint-config": "^3.1.0",
 		"@com.mgmtp.a12.devtools/prettier-config": "^1.1.0",
+		"@cyclonedx/cyclonedx-npm": "^4.1.2",
 		"@types/node": "^24.10.1",
 		"eslint": "^9.23.0",
 		"eslint-plugin-notice": "^1.0.0",

@@ -31,13 +31,20 @@
  */
 package com.mgmtp.a12.dataservices.rpc.internal;
 
+import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Set;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.mockito.Spy;
 import org.mockito.testng.MockitoTestNGListener;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.testng.annotations.BeforeTest;
 import org.testng.annotations.Listeners;
@@ -50,7 +57,11 @@ import com.fasterxml.jackson.databind.node.TextNode;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.relationship.internal.RelationshipLinkValidationListener;
 import com.mgmtp.a12.dataservices.rpc.RpcException;
+import com.mgmtp.a12.dataservices.utils.OperationContextHolder;
 import com.mgmtp.a12.dataservices.utils.internal.JsonUtils;
+
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertTrue;
 
 @Listeners(MockitoTestNGListener.class)
 public class JsonRpcOperationDispatcherTest {
@@ -91,6 +102,88 @@ public class JsonRpcOperationDispatcherTest {
 		arrayNode.add(TextNode.valueOf("element4"));
 
 		prepareJsonRpcOperationDispatcher().preHandleJson(arrayNode);
+	}
+
+	/**
+	 * Tests that `resolveError` emits a WARN-level log entry containing the operation ID and the exception message.
+	 */
+	@Test(description = "Should emit WARN log with operation ID and description when resolveError is called")
+	public void shouldLogWarnWithOperationIdAndDescriptionWhenResolveError() throws NoSuchMethodException {
+		// Given
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		((Logger) LoggerFactory.getLogger(JsonRpcOperationDispatcher.class)).addAppender(appender);
+
+		try {
+			OperationContextHolder.id("op-1");
+			String exceptionMessage = "test-exception-message";
+			RuntimeException testException = new RuntimeException(exceptionMessage);
+			Method method = Object.class.getMethod("toString");
+
+			// When
+			prepareJsonRpcOperationDispatcher().resolveError(testException, method, List.of());
+
+			// Then
+			List<ILoggingEvent> warnEvents = appender.list.stream()
+				.filter(e -> e.getLevel() == Level.WARN)
+				.toList();
+			assertEquals(warnEvents.size(), 1, "Expected exactly one WARN log event");
+			String logMessage = warnEvents.getFirst().getFormattedMessage();
+			assertTrue(logMessage.contains("op-1"), "Log message should contain operation ID 'op-1': " + logMessage);
+			assertTrue(logMessage.contains(exceptionMessage), "Log message should contain exception message: " + logMessage);
+		} finally {
+			((Logger) LoggerFactory.getLogger(JsonRpcOperationDispatcher.class)).detachAppender(appender);
+			OperationContextHolder.clear();
+		}
+	}
+
+	/**
+	 * Tests that the rollback log in `handleRequest` is WARN level and contains the operation ID
+	 * and exception message when the operation fails and a rollback is triggered.
+	 */
+	@Test(description = "Should emit WARN log with operation ID and exception message on rollback")
+	public void shouldLogWarnWithOperationIdAndExceptionMessageOnRollback() throws Exception {
+		// Given
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		Logger logger = (Logger) LoggerFactory.getLogger(JsonRpcOperationDispatcher.class);
+		logger.addAppender(appender);
+
+		try (AutoCloseable cleanup = () -> {
+			logger.detachAppender(appender);
+			OperationContextHolder.clear();
+		}) {
+			String operationId = "op-2";
+
+			// Provide a JSON-RPC request that has a valid id but targets a method that will fail
+			// The interceptRequest sets OperationContextHolder.id(operationId), then the operation throws
+			String jsonRpcRequest = """
+				{"id":"%s","method":"nonExistentOp","params":[]}
+				""".formatted(operationId);
+			java.io.InputStream input = new java.io.ByteArrayInputStream(jsonRpcRequest.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			java.io.OutputStream output = new java.io.ByteArrayOutputStream();
+
+			Mockito.when(dataServicesCoreProperties.getJsonRpc()).thenReturn(jsonRpcProperties);
+			Mockito.when(jsonRpcProperties.getMaxMethodCallsPerRequest()).thenReturn(10);
+
+			JsonRpcOperationDispatcher dispatcher = prepareJsonRpcOperationDispatcher();
+			java.lang.reflect.Field operationsField = JsonRpcOperationDispatcher.class.getDeclaredField("operations");
+			operationsField.setAccessible(true);
+			operationsField.set(dispatcher, java.util.Map.of());
+
+			// When
+			dispatcher.handleRequest(input, output);
+
+			// Then: the finally block in handleRequest should have logged a WARN when isFailed() is true
+			List<ILoggingEvent> warnEvents = appender.list.stream()
+				.filter(e -> e.getLevel() == Level.WARN)
+				.toList();
+			assertTrue(!warnEvents.isEmpty(), "Expected at least one WARN log event");
+			boolean foundMessage = warnEvents.stream()
+				.map(ILoggingEvent::getFormattedMessage)
+				.anyMatch(msg -> msg.contains(operationId));
+			assertTrue(foundMessage, "Expected a WARN log event containing operation ID '" + operationId + "'");
+		}
 	}
 
 	private JsonRpcOperationDispatcher prepareJsonRpcOperationDispatcher() {

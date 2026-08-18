@@ -213,7 +213,10 @@ public class RelationshipRankService {
 		if (!allLinks.isEmpty()) {
 			throw RpcExceptionSupport.createException(ExceptionCodes.RELATIONSHIP_LINK_ADD_PREDECESSOR_LINK_NOT_FOUND_EXCEPTION_CODE,
 				ExceptionKeys.RELATIONSHIP_LINK_ADD_PREDECESSOR_LINK_NOT_FOUND_ERROR_KEY,
-				"Missing predecessor Link", String.format("Predecessor link [%s] not found", predecessorRef), null);
+				"Missing predecessor Link",
+				"Predecessor link [%s] not found in relationship [%s] for role [%s] of document [%s]"
+					.formatted(predecessorRef, relationshipModelName, sourceRole, docRef),
+				null);
 		}
 		return new ImmutablePair<>(null, null);
 	}

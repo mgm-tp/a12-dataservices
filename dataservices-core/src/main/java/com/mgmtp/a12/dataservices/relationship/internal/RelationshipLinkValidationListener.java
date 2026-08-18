@@ -114,10 +114,11 @@ import lombok.extern.slf4j.Slf4j;
 
 		if (BooleanUtils.isNotTrue(characteristicsByRole.getLinkConstraints().getMultiplicity().getUnbounded())) {
 			Integer upperLimit = characteristicsByRole.getLinkConstraints().getMultiplicity().getUpperLimit();
-			if ((upperLimit != null) && getNumberOfLinksPerRole(role, relationshipModelName) > upperLimit) {
+			long currentCount = getNumberOfLinksPerRole(role, relationshipModelName);
+			if ((upperLimit != null) && currentCount > upperLimit) {
 				throw RpcExceptionSupport.createException(ExceptionCodes.RELATIONSHIP_INVALID_LINK_EXCEPTION_CODE, ExceptionKeys.RELATIONSHIP_LINK_VALIDATION_ERROR_KEY, "Upper Limit Reached",
-					String.format("Upper limit reached for role [%s] in relationship model [%s]",
-						characteristicsByRole.getRole(), linkModelName));
+					"Upper limit reached for role [%s] in relationship model [%s]. Document [%s] already has [%d] links; maximum is [%d]".formatted(
+						characteristicsByRole.getRole(), linkModelName, role.getDocRef(), currentCount, upperLimit));
 			}
 		}
 	}

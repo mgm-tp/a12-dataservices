@@ -272,6 +272,33 @@ public class OtherDefaultDocumentServiceTest extends AbstractDefaultDocumentServ
 		verify(documentRepository, times(0)).deleteAll(any(), Mockito.anyCollection());
 	}
 
+	/**
+	 * Tests that the exception message includes both the requested document count and the configured limit
+	 * when deleteAll is called with more documents than the configured limit.
+	 */
+	@Test(description = "Should include requested count and limit in exception message when deleteAll exceeds limit")
+	public void shouldIncludeRequestedCountAndLimitInMessageWhenDeleteAllExceedsLimit() {
+		// Given: multiDelete limit = 2, documentReferences with 5 entries
+		dataServicesCoreProperties.getDocuments().getMultiDelete().setLimit(2);
+		List<DocumentReference> fiveRefs = List.of(
+			new DocumentReference("Model1", "1"),
+			new DocumentReference("Model2", "2"),
+			new DocumentReference("Model3", "3"),
+			new DocumentReference("Model4", "4"),
+			new DocumentReference("Model5", "5")
+		);
+
+		// When / Then: catch InvalidInputException, assert getLongMessage() contains "5" and "2"
+		try {
+			defaultDocumentService.deleteAll(fiveRefs);
+			Assert.fail("Expected InvalidInputException to be thrown");
+		} catch (InvalidInputException e) {
+			String message = e.getLongMessage().getDefaultMessage();
+			Assert.assertTrue(message.contains("5"), "Message should contain requested count '5': " + message);
+			Assert.assertTrue(message.contains("2"), "Message should contain configured limit '2': " + message);
+		}
+	}
+
 	@Test void testLoadForModel_success() {
 		String modelId = RandomStringUtils.randomAlphabetic(20);
 		PageRequest pageable = PageRequest.of(1, 50);

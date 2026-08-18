@@ -308,8 +308,8 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND
 		StopWatch stopWatch = StopWatch.createStarted();
 		if (documentReferences.size() > dataServicesCoreProperties.getDocuments().getMultiDelete().getLimit()) {
 			throw new InvalidInputException(ExceptionCodes.HARD_LIMIT_EXCEEDED_EXCEPTION_CODE, ExceptionKeys.HARD_LIMIT_EXCEEDED_ERROR_KEY,
-				String.format("Number of documents to be deleted is higher than maximum allowed one %s",
-					dataServicesCoreProperties.getDocuments().getMultiDelete().getLimit()));
+				"Number of documents to be deleted [%d] is higher than maximum allowed [%d]".formatted(
+					documentReferences.size(), dataServicesCoreProperties.getDocuments().getMultiDelete().getLimit()));
 		}
 
 		checkModelReadAndDocumentMultiDeletePermission(documentReferences);

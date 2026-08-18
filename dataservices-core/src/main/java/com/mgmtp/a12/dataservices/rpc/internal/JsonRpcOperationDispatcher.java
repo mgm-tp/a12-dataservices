@@ -45,6 +45,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -58,11 +59,15 @@ import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.core.annotation.Order;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.core.JsonParseException;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.googlecode.jsonrpc4j.ErrorResolver;
+import com.googlecode.jsonrpc4j.JsonResponse;
 import com.googlecode.jsonrpc4j.JsonRpcBasicServer;
 import com.googlecode.jsonrpc4j.JsonRpcInterceptor;
 import com.googlecode.jsonrpc4j.RequestInterceptor;
@@ -190,8 +195,26 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 		return detail;
 	}
 
+	/**
+	 * Extracts the operation ID from a single JSON-RPC request node and stores it in {@link OperationContextHolder}
+	 * before delegating to the parent implementation. This ensures the operation ID is available in error logging
+	 * even when the request targets an operation that does not exist (in which case the request interceptor
+	 * would not be reached).
+	 */
+	@Override
+	protected JsonResponse handleJsonNodeRequest(JsonNode node) throws JsonParseException, JsonMappingException {
+		if (!node.isArray()) {
+			JsonNode idNode = node.get(ID);
+			if (idNode != null && !idNode.isNull()) {
+				OperationContextHolder.id(idNode.asText());
+			}
+		}
+		return super.handleJsonNodeRequest(node);
+	}
+
 	@Transactional
 	@Override public int handleRequest(InputStream input, OutputStream output) throws IOException {
+		AtomicReference<Throwable> caughtException = new AtomicReference<>();
 		try {
 			int result = super.handleRequest(input, output);
 			if (result != 0) {
@@ -201,11 +224,16 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 			return result;
 		} catch (Exception e) {
 			OperationContextHolder.error();
+			caughtException.set(e);
 			throw e;
 		} finally {
 			if (OperationContextHolder.isFailed()) {
-				TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
-				log.info("Exception occurred during execution of the RPC request, Rollback of the operation has been triggered");
+				if (TransactionSynchronizationManager.isActualTransactionActive()) {
+					TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+				}
+				Throwable failure = caughtException.get();
+				log.warn("RPC operation [{}] failed; rollback triggered: {}",
+					OperationContextHolder.id(), failure != null ? failure.getMessage() : "no exception");
 			}
 			linkValidator.clearLinks();
 			OperationContextHolder.clear();
@@ -320,6 +348,7 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 		OperationContextHolder.error();
 		OperationError operationError = createOperationError(t, OperationContextHolder.id());
 		ExceptionDetail exceptionDetail = createExceptionDetail(operationError, t);
+		log.warn("RPC operation [{}] failed: {}", operationError.getOperationId(), t.getMessage());
 		return new JsonError(operationError.getCode(), exceptionDetail.getTitle().getDefaultMessage(), exceptionDetail);
 	}
 

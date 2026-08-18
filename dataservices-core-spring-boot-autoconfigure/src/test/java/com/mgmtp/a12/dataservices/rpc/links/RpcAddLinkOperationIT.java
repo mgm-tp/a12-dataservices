@@ -163,7 +163,8 @@ public class RpcAddLinkOperationIT extends AbstractLinkIT {
 		} catch (RpcException e) {
 			OperationError operationError = e.getOperationError();
 			Assert.assertEquals(operationError.getShortMessage().getDefaultMessage(), "Upper Limit Reached");
-			Assert.assertEquals(operationError.getLongMessage().getDefaultMessage(), "Upper limit reached for role [Partner] in relationship model [ContractCoInsuredPartner]");
+			Assert.assertTrue(operationError.getLongMessage().getDefaultMessage().
+					contains("Upper limit reached for role [Partner] in relationship model [ContractCoInsuredPartner]. Document "));
 		}
 	}
 

@@ -130,9 +130,10 @@ public class RpcDeferredConstraintsIT extends AbstractSpringContextIT {
 		} catch (RpcException e) {
 			OperationError operationError = e.getOperationError();
 			Assert.assertEquals(operationError.getShortMessage().getDefaultMessage(), "Upper Limit Reached");
-			Assert.assertEquals(
-				operationError.getLongMessage().getDefaultMessage(),
-				"Upper limit reached for role [" + RelationshipModelConstants.RoleConstants.ADDRESS_ROLE + "] in relationship model [" + BUSINESS_PARTNER_ADDRESS_RM_UPPER_LIMIT + "]");
+			Assert.assertTrue(
+				operationError.getLongMessage().getDefaultMessage()
+					.contains("Upper limit reached for role [%s] in relationship model [%s]. Document ["
+					.formatted(RelationshipModelConstants.RoleConstants.ADDRESS_ROLE, BUSINESS_PARTNER_ADDRESS_RM_UPPER_LIMIT)));
 
 			checkEntityRelation(BUSINESS_PARTNER_ADDRESS_RM_UPPER_LIMIT, businessPartner1DocRef, RelationshipModelConstants.RoleConstants.PARTNER_ROLE, 0);
 			checkEntityRelation(BUSINESS_PARTNER_ADDRESS_RM_UPPER_LIMIT, address1DocRef, RelationshipModelConstants.RoleConstants.ADDRESS_ROLE, 0);
@@ -159,9 +160,10 @@ public class RpcDeferredConstraintsIT extends AbstractSpringContextIT {
 		} catch (RpcException e) {
 			OperationError operationError = e.getOperationError();
 			Assert.assertEquals(operationError.getShortMessage().getDefaultMessage(), "Upper Limit Reached");
-			Assert.assertEquals(
-				operationError.getLongMessage().getDefaultMessage(),
-				"Upper limit reached for role [" + RelationshipModelConstants.RoleConstants.PARTNER_ROLE + "] in relationship model [" + BUSINESS_PARTNER_ADDRESS_RM_UPPER_LIMIT + "]");
+			Assert.assertTrue(
+				operationError.getLongMessage().getDefaultMessage()
+					.contains("Upper limit reached for role [%s] in relationship model [%s]. Document ["
+						.formatted(RelationshipModelConstants.RoleConstants.PARTNER_ROLE,BUSINESS_PARTNER_ADDRESS_RM_UPPER_LIMIT)));
 
 			checkEntityRelation(BUSINESS_PARTNER_ADDRESS_RM_UPPER_LIMIT, address1DocRef, RelationshipModelConstants.RoleConstants.ADDRESS_ROLE, upperLimit);
 		}
