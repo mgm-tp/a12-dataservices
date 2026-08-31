@@ -42,18 +42,16 @@ import org.testng.Assert;
 import com.mgmtp.a12.dataservices.constants.UserConstants;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
 import com.mgmtp.a12.dataservices.document.DocumentPart;
-import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentService;
-import com.mgmtp.a12.dataservices.document.operation.internal.AddDocumentOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.CopyDocumentOperation;
 import com.mgmtp.a12.dataservices.rpc.RpcException;
 
 import lombok.SneakyThrows;
+
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
-import tools.jackson.databind.JsonNode;
 
 import static com.mgmtp.a12.dataservices.constants.DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL;
 import static com.mgmtp.a12.dataservices.constants.PathConstants.BUSINESS_PARTNER_DOCUMENT_MODEL_PATH;
@@ -65,7 +63,6 @@ public class DocumentAuthorizationTest extends AbstractSpringContextServerTests 
 
 	@Autowired private DocumentService defaultDocumentService;
 	@Autowired private CopyDocumentOperation copyDocumentOperation;
-	@Autowired private AddDocumentOperation addDocumentOperation;
 
 	private static final String BUSINESS_PARTNER_DOCUMENT = "document/BusinessPartnerDocument.json";
 	private static final String ALL_ROLES = "admin,guest,DocumentWrite,DocumentCreate,DocumentUpdate,DocumentPartialUpdate,DocumentDelete,DocumentRead,DocumentCopy";
@@ -376,66 +373,6 @@ public class DocumentAuthorizationTest extends AbstractSpringContextServerTests 
 			Assert.assertFalse(hasPermission,
 					operationDescription + " should have been allowed but was denied: " + e.getMessage());
 		}
-	}
-
-	// --- Info leakage prevention tests: guest must get AccessDeniedException even for non-existing documents ---
-
-	@Test(description = "Should deny guest when deleting non-existing document (prevents info leakage)")
-	public void testDocumentDeleteAccess_nonExistingDocument_guestDenied() {
-		changeUserInContext(UserConstants.GUEST_USER);
-		DocumentReference nonExistingRef = new DocumentReference(BUSINESS_PARTNER_DOCUMENT_MODEL, "non-existing-id-12345");
-
-		assertAccessPermission(
-				() -> defaultDocumentService.delete(nonExistingRef),
-				false, "Document deletion of non-existing document for guest user"
-		);
-	}
-
-	@Test(description = "Should deny guest when updating non-existing document (prevents info leakage)")
-	public void testDocumentUpdateAccess_nonExistingDocument_guestDenied() {
-		DataServicesDocument existingDocument = createDocumentAsSuperUser();
-		changeUserInContext(UserConstants.GUEST_USER);
-		DocumentReference nonExistingRef = new DocumentReference(BUSINESS_PARTNER_DOCUMENT_MODEL, "non-existing-id-12345");
-
-		assertAccessPermission(
-				() -> defaultDocumentService.update(
-						nonExistingRef,
-						existingDocument.getKernelDocument(), Locale.ENGLISH
-				), false, "Document update of non-existing document for guest user"
-		);
-	}
-
-	@Test(description = "Should deny guest when partially updating non-existing document (prevents info leakage)")
-	public void testDocumentPartialUpdateAccess_nonExistingDocument_guestDenied() {
-		changeUserInContext(UserConstants.GUEST_USER);
-		DocumentReference nonExistingRef = new DocumentReference(BUSINESS_PARTNER_DOCUMENT_MODEL, "non-existing-id-12345");
-
-		assertAccessPermission(() -> {
-			DocumentPart part = createTestDocumentPart();
-			defaultDocumentService.update(nonExistingRef, List.of(part), Locale.ENGLISH);
-		}, false, "Document partial update of non-existing document for guest user");
-	}
-
-	@Test(description = "Should deny guest when creating document with non-existing model (prevents info leakage)")
-	public void testDocumentCreateAccess_nonExistingModel_guestDenied() {
-		changeUserInContext(UserConstants.GUEST_USER);
-		JsonNode emptyDocument = objectMapper.createObjectNode();
-
-		assertAccessPermissionWithRpcException(
-				() -> addDocumentOperation.rpc("NonExistingModel", emptyDocument, Locale.ENGLISH),
-				false, "Document creation with non-existing model for guest user"
-		);
-	}
-
-	@Test(description = "Should deny guest when copying non-existing document (prevents info leakage)")
-	public void testDocumentCopyAccess_nonExistingDocument_guestDenied() {
-		changeUserInContext(UserConstants.GUEST_USER);
-		DocumentReference nonExistingRef = new DocumentReference(BUSINESS_PARTNER_DOCUMENT_MODEL, "non-existing-id-12345");
-
-		assertAccessPermissionWithRpcException(
-				() -> copyDocumentOperation.rpc(nonExistingRef.toString(), Locale.ENGLISH),
-				false, "Document copy of non-existing document for guest user"
-		);
 	}
 
 	@SneakyThrows

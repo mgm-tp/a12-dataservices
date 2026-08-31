@@ -37,7 +37,7 @@ import com.mgmtp.a12.dataservices.internal.configuration.SmeWorkspaceProperties;
 import static com.mgmtp.a12.dataservices.constants.SmeWorkspaceConstants.SME_WORKSPACE_PROPERTY_PATH;
 
 public class SmeWorkspaceInitializationEnabledCondition extends AbstractSmeWorkspaceCondition {
-	private static final String INITIALIZATION_ENABLED_PROPERTY_NAME = DataServicesCoreProperties.PROPERTIES_PREFIX + SME_WORKSPACE_PROPERTY_PATH + ".enabled";
+	private static final String INITIALIZATION_ENABLED_PROPERTY_NAME = DataServicesCoreProperties.PROPERTIES_PREFIX + SME_WORKSPACE_PROPERTY_PATH + ".initialization.enabled";
 
 	@Override protected boolean isEnabled(SmeWorkspaceProperties workspaceProperties) {
 		return workspaceProperties.getInitialization().isEnabled();

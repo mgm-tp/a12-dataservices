@@ -91,6 +91,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import static com.mgmtp.a12.dataservices.autoconfigure.ServiceFactoryConfiguration.ATTACHMENTS;
+import static com.mgmtp.a12.dataservices.autoconfigure.ServiceFactoryConfiguration.CLEAN_UP_DIRTY_ATTACHMENTS_JOB;
+import static com.mgmtp.a12.dataservices.autoconfigure.ServiceFactoryConfiguration.CLEAN_UP_STALE_ATTACHMENTS_JOB;
 import static com.mgmtp.a12.dataservices.autoconfigure.ServiceFactoryConfiguration.REGISTERED_QUARTZ_TRIGGER_WITH_JOB;
 
 /**
@@ -271,7 +273,7 @@ import static com.mgmtp.a12.dataservices.autoconfigure.ServiceFactoryConfigurati
 	@Bean public JobDetail cleanUpDirtyAttachmentsJobDetail() {
 		return JobBuilder.newJob()
 			.ofType(CleanUpDirtyAttachmentsJob.class)
-			.withIdentity("cleanUpDirtyAttachmentsJob", ATTACHMENTS)
+			.withIdentity(CLEAN_UP_DIRTY_ATTACHMENTS_JOB, ATTACHMENTS)
 			.withDescription("Clean up dirty attachments job.")
 			.storeDurably()
 			.build();
@@ -309,7 +311,7 @@ import static com.mgmtp.a12.dataservices.autoconfigure.ServiceFactoryConfigurati
 	@Bean public JobDetail cleanUpStaleAttachmentsJobDetail() {
 		return JobBuilder.newJob()
 			.ofType(CleanUpStaleAttachmentsJob.class)
-			.withIdentity("cleanUpStaleAttachmentsJob", ATTACHMENTS)
+			.withIdentity(CLEAN_UP_STALE_ATTACHMENTS_JOB, ATTACHMENTS)
 			.withDescription("Clean up stale attachments job.")
 			.storeDurably()
 			.build();

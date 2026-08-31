@@ -44,6 +44,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
 import org.springframework.boot.jpa.EntityManagerFactoryBuilder;
@@ -65,6 +66,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.annotation.Order;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.orm.jpa.JpaTransactionManager;
@@ -396,6 +398,8 @@ import lombok.RequiredArgsConstructor;
 	 */
 	@ConditionalOnProperty(prefix = "spring.quartz", name = "job-store-type", havingValue = "jdbc")
 	@Import(DatabaseInitializationDependencyConfigurer.class)
+	@EnableConfigurationProperties(QuartzJdbcProperties.class)
+	@PropertySource("classpath:dataservices-quartz-jdbc.properties")
 	@Configuration(proxyBeanMethods = false)
 	protected static class QuartzConfiguration {
 
@@ -446,7 +450,7 @@ import lombok.RequiredArgsConstructor;
 		 * @param properties Quartz properties controlling schema initialization.
 		 * @return The database initializer for Quartz.
 		 */
-		@Bean @ConditionalOnMissingBean(QuartzDataSourceScriptDatabaseInitializer.class) @DependsOnDatabaseInitialization
+		@Bean @ConditionalOnMissingBean(QuartzDataSourceScriptDatabaseInitializer.class)
 		@Conditional(OnQuartzDatasourceInitializationCondition.class)
 		public QuartzDataSourceScriptDatabaseInitializer quartzDataSourceScriptDatabaseInitializer(
 			@QuartzDataSource ObjectProvider<DataSource> quartzDataSource, QuartzJdbcProperties properties) {

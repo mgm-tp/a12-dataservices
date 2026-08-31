@@ -68,6 +68,7 @@ public class DataServicesCoreProperties {
 	private Attachments attachments = new Attachments();
 	private Document documents = new Document();
 	private Model models = new Model();
+	private Rmc rmc = new Rmc();
 	private Query query = new Query();
 
 	private Cache cache = new Cache();
@@ -76,6 +77,7 @@ public class DataServicesCoreProperties {
 	private Cdd cdd = new Cdd();
 	private Authorization authorization = new Authorization();
 	private Enumeration enumeration = new Enumeration();
+	private Relationships relationships = new Relationships();
 
 	/**
 	 * @topic enumeration
@@ -804,17 +806,40 @@ public class DataServicesCoreProperties {
 			public static class Document {
 
 				/**
-				 * Path to the document metadata JSON file within the classpath resources folder.
+				 * Path to the document metadata JSON file within the classpath.
 				 * By default, the file is loaded from the rmc conversion artifact.
 				 * Use absolute paths starting with `/` for files in the root of the resources folder.
 				 *
+				 * @deprecated Please use `mgmtp.a12.dataservices.rmc.metadata.resource` instead!
+				 *
 				 * @default `/com/mgmtp/a12/rmc/metadata/document-meta-data.json`
 				 */
+				@Deprecated(since = "39.0.3")
 				private String path = "/com/mgmtp/a12/rmc/metadata/document-meta-data.json";
 			}
 		}
 	}
 
+	/**
+	 * @topic initialization
+	 */
+	@Data
+	public static class Rmc {
+
+		private Metadata metadata = new Metadata();
+
+		@Data
+		public static class Metadata {
+			/**
+			 * Path to the document metadata JSON file within the classpath.
+			 * By default, the file is loaded from the rmc conversion artifact.
+			 * Use absolute paths starting with `/` for files in the root of the resources folder.
+			 *
+			 * @default `/com/mgmtp/a12/rmc/metadata/document-meta-data.json`
+			 */
+			private String resource = "/com/mgmtp/a12/rmc/metadata/document-meta-data.json";
+		}
+	}
 	/**
 	 * @topic attachment
 	 */
@@ -1362,6 +1387,36 @@ public class DataServicesCoreProperties {
 			 * @default `UTF-8`
 			 */
 			private String charset = "UTF-8";
+		}
+	}
+
+	/**
+	 * @topic relationships
+	 */
+	@Data
+	public static class Relationships {
+
+		private SequenceRank sequenceRank = new SequenceRank();
+
+		@Data
+		public static class SequenceRank {
+
+			/**
+			 * When `true`, all new relationship links use a global PostgreSQL sequence
+			 * (`relationship_link_rank_seq`) for rank computation instead of the
+			 * string-based algorithm. This eliminates boundary queries and defragmentation,
+			 * providing O(1) insert latency regardless of link count.
+			 *
+			 * This configuration is only applied for non-ordered relationships. For ordered relationships ranking will
+			 * be automatically applied even if this configuration is set to true.
+			 *
+			 * When active, `LinkPosition` and `predecessorLinkRef` in the ADD_LINK request
+			 * are silently ignored. Incompatible with ordered relationships.
+			 *
+			 * @default `false`
+			 * @topic relationships
+			 */
+			private boolean enabled = false;
 		}
 	}
 

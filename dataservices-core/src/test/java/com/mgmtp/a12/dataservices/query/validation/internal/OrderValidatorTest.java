@@ -451,6 +451,31 @@ public class OrderValidatorTest {
 			.anyMatch(item -> !item.valid() && item.message().contains("does not have permission")));
 	}
 
+	@Test(description = "Should reject relationship order when target document model not found")
+	public void shouldRejectRelationshipOrderWhenTargetDocumentModelNotFound() {
+		// Given
+		RelationshipModel relationshipModel = createMockRelationshipModel("TestRM", "TargetRole", "TargetModel");
+		when(relationshipModelLoader.loadModel("TestRM")).thenReturn(relationshipModel);
+		when(relationshipModelPermissionEvaluator.hasModelReadPermission(relationshipModel)).thenReturn(true);
+		doThrow(new NotFoundException("Not found")).when(documentModelPermissionEvaluator).checkModelReadPermission("TargetModel");
+
+		DirectFieldOrder terminal = new DirectFieldOrder(
+			"field", Direction.ASC, false, NullHandling.NULLS_LAST);
+		RelationshipOrder order = new RelationshipOrder("TestRM", "TargetRole", terminal);
+		QueryRoot queryRoot = QueryRoot.builder()
+			.sort(List.of(order))
+			.build();
+		ValidationResult result = new ValidationResult();
+
+		// When
+		orderValidator.validateSorting(queryRoot, "DocumentModel", queryContext, result);
+
+		// Then
+		assertTrue(result.hasErrors(), "Relationship order with non-existent target document model should be invalid");
+		assertTrue(result.getResults().stream()
+			.anyMatch(item -> !item.valid() && item.message().equals("Target document model [TargetModel] not found")));
+	}
+
 	@Test(description = "Should reject to-many relationship for sorting")
 	public void shouldRejectToManyRelationshipForSorting() {
 		// Given

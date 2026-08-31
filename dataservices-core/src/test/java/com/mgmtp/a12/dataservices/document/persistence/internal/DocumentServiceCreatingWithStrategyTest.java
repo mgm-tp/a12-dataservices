@@ -83,8 +83,7 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
-		when(documentModelUtils.isAbstract(headerEntity)).thenReturn(false);
+		when(documentModelUtils.isAbstract(any())).thenReturn(false);
 		when(kernelDocumentService.computeDocument(any(DocumentV2.class), Mockito.eq(null))).then(AdditionalAnswers.returnsFirstArg());
 
 		DataServicesDocument result = defaultDocumentService.create(kernelDocument, null, DocumentValidationStrategy.DEFAULT_CONFIGURATION,
@@ -96,9 +95,8 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 			Assert.assertTrue(documentV2.getId().isEmpty());
 			return documentV2.getDocumentModelId().equals(testModelName);
 		}));
-		verify(modelHeaderRepository).findById(testModelName);
-		verify(modelPermissionEvaluator).checkModelReadPermission(headerEntity);
-		verify(documentModelUtils).isAbstract(headerEntity);
+		verify(modelPermissionEvaluator).checkModelReadPermission(any(Header.class));
+		verify(documentModelUtils).isAbstract(any());
 		verify(kernelDocumentService).computeDocument(any(DocumentV2.class), Mockito.eq(null));
 		verify(kernelDocumentService, never()).compute(any(DocumentV2.class), Mockito.eq(null));
 		verify(kernelDocumentService).validateDocument(any(DocumentV2.class), Mockito.eq(null));
@@ -154,8 +152,7 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
-		when(documentModelUtils.isAbstract(headerEntity)).thenReturn(false);
+		when(documentModelUtils.isAbstract(any())).thenReturn(false);
 		when(kernelDocumentService.compute(any(DocumentV2.class), Mockito.eq(null))).then(AdditionalAnswers.returnsFirstArg());
 
 		DataServicesDocument result = defaultDocumentService.create(kernelDocument, null, DocumentValidationStrategy.DEFAULT_CONFIGURATION,
@@ -167,9 +164,8 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 			Assert.assertTrue(documentV2.getId().isEmpty());
 			return documentV2.getDocumentModelId().equals(testModelName);
 		}));
-		verify(modelHeaderRepository).findById(testModelName);
-		verify(modelPermissionEvaluator).checkModelReadPermission(headerEntity);
-		verify(documentModelUtils).isAbstract(headerEntity);
+		verify(modelPermissionEvaluator).checkModelReadPermission(any(Header.class));
+		verify(documentModelUtils).isAbstract(any());
 		verify(kernelDocumentService).compute(any(DocumentV2.class), Mockito.eq(null));
 		verify(kernelDocumentService, never()).computeDocument(any(DocumentV2.class), Mockito.eq(null));
 		verify(documentRepository).create(argThat(dataServicesDocument -> {
@@ -208,8 +204,7 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
-		when(documentModelUtils.isAbstract(headerEntity)).thenReturn(false);
+		when(documentModelUtils.isAbstract(any())).thenReturn(false);
 
 		DataServicesDocument result = defaultDocumentService.create(kernelDocument, null, DocumentValidationStrategy.DEFAULT_CONFIGURATION,
 			DocumentComputationStrategy.NO_COMPUTATION);
@@ -220,9 +215,8 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 			Assert.assertTrue(documentV2.getId().isEmpty());
 			return documentV2.getDocumentModelId().equals(testModelName);
 		}));
-		verify(modelHeaderRepository).findById(testModelName);
-		verify(modelPermissionEvaluator).checkModelReadPermission(headerEntity);
-		verify(documentModelUtils).isAbstract(headerEntity);
+		verify(modelPermissionEvaluator).checkModelReadPermission(any(Header.class));
+		verify(documentModelUtils).isAbstract(any());
 		verify(kernelDocumentService, never()).computeDocument(any(DocumentV2.class), Mockito.eq(null));
 		verify(kernelDocumentService, never()).compute(any(DocumentV2.class), Mockito.eq(null));
 		verify(documentRepository).create(argThat(dataServicesDocument -> {
@@ -261,8 +255,7 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
-		when(documentModelUtils.isAbstract(headerEntity)).thenReturn(false);
+		when(documentModelUtils.isAbstract(any())).thenReturn(false);
 		when(kernelDocumentService.computeDocument(any(DocumentV2.class), Mockito.eq(null))).then(AdditionalAnswers.returnsFirstArg());
 
 		DataServicesDocument result = defaultDocumentService.create(kernelDocument, null, DocumentValidationStrategy.FULL_VALIDATION,
@@ -274,9 +267,8 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 			Assert.assertTrue(documentV2.getId().isEmpty());
 			return documentV2.getDocumentModelId().equals(testModelName);
 		}));
-		verify(modelHeaderRepository).findById(testModelName);
-		verify(modelPermissionEvaluator).checkModelReadPermission(headerEntity);
-		verify(documentModelUtils).isAbstract(headerEntity);
+		verify(modelPermissionEvaluator).checkModelReadPermission(any(Header.class));
+		verify(documentModelUtils).isAbstract(any());
 		verify(kernelDocumentService).validateFull(any(DocumentV2.class), Mockito.eq(null));
 		verify(kernelDocumentService, never()).validateDocument(any(DocumentV2.class), Mockito.eq(null));
 		verify(kernelDocumentService, never()).validatePartially(any(DocumentV2.class), Mockito.eq(null));
@@ -316,8 +308,7 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
-		when(documentModelUtils.isAbstract(headerEntity)).thenReturn(false);
+		when(documentModelUtils.isAbstract(any())).thenReturn(false);
 		when(kernelDocumentService.computeDocument(any(DocumentV2.class), Mockito.eq(null))).then(AdditionalAnswers.returnsFirstArg());
 
 		DataServicesDocument result = defaultDocumentService.create(kernelDocument, null, DocumentValidationStrategy.PARTIAL_VALIDATION,
@@ -329,9 +320,8 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 			Assert.assertTrue(documentV2.getId().isEmpty());
 			return documentV2.getDocumentModelId().equals(testModelName);
 		}));
-		verify(modelHeaderRepository).findById(testModelName);
-		verify(modelPermissionEvaluator).checkModelReadPermission(headerEntity);
-		verify(documentModelUtils).isAbstract(headerEntity);
+		verify(modelPermissionEvaluator).checkModelReadPermission(any(Header.class));
+		verify(documentModelUtils).isAbstract(any());
 		verify(kernelDocumentService).validatePartially(any(DocumentV2.class), Mockito.eq(null));
 		verify(kernelDocumentService, never()).validateDocument(any(DocumentV2.class), Mockito.eq(null));
 		verify(kernelDocumentService, never()).validateFull(any(DocumentV2.class), Mockito.eq(null));
@@ -371,8 +361,7 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
-		when(documentModelUtils.isAbstract(headerEntity)).thenReturn(false);
+		when(documentModelUtils.isAbstract(any())).thenReturn(false);
 		when(kernelDocumentService.computeDocument(any(DocumentV2.class), Mockito.eq(null))).then(AdditionalAnswers.returnsFirstArg());
 
 		DataServicesDocument result = defaultDocumentService.create(kernelDocument, null, DocumentValidationStrategy.NO_VALIDATION,
@@ -384,9 +373,8 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 			Assert.assertTrue(documentV2.getId().isEmpty());
 			return documentV2.getDocumentModelId().equals(testModelName);
 		}));
-		verify(modelHeaderRepository).findById(testModelName);
-		verify(modelPermissionEvaluator).checkModelReadPermission(headerEntity);
-		verify(documentModelUtils).isAbstract(headerEntity);
+		verify(modelPermissionEvaluator).checkModelReadPermission(any(Header.class));
+		verify(documentModelUtils).isAbstract(any());
 		verify(kernelDocumentService, never()).validateDocument(any(DocumentV2.class), Mockito.eq(null));
 		verify(kernelDocumentService, never()).validateFull(any(DocumentV2.class), Mockito.eq(null));
 		verify(kernelDocumentService, never()).validatePartially(any(DocumentV2.class), Mockito.eq(null));
@@ -428,8 +416,7 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
-		when(documentModelUtils.isAbstract(headerEntity)).thenReturn(false);
+		when(documentModelUtils.isAbstract(any())).thenReturn(false);
 		when(kernelDocumentService.computeDocument(any(DocumentV2.class), Mockito.eq(null))).then(AdditionalAnswers.returnsFirstArg());
 
 		DataServicesDocument result = defaultDocumentService.create(kernelDocument, null, DocumentValidationStrategy.DEFAULT_CONFIGURATION,
@@ -441,9 +428,8 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 			Assert.assertTrue(documentV2.getId().isPresent());
 			return documentV2.getDocumentModelId().equals(testModelName);
 		}));
-		verify(modelHeaderRepository).findById(testModelName);
-		verify(modelPermissionEvaluator).checkModelReadPermission(headerEntity);
-		verify(documentModelUtils).isAbstract(headerEntity);
+		verify(modelPermissionEvaluator).checkModelReadPermission(any(Header.class));
+		verify(documentModelUtils).isAbstract(any());
 		verify(documentRepository).create(argThat(dataServicesDocument -> {
 			assertCreatedDocument(dataServicesDocument.getKernelDocument());
 			return true;
@@ -496,7 +482,6 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 
 		doThrow(AccessDeniedException.class)
 			.when(modelPermissionEvaluator)
@@ -508,7 +493,7 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 		verify(documentPermissionEvaluator).checkDocumentCreatePermission(kernelDocument);
 		verify(documentRepository).supports(kernelDocument);
 		verify(eventPublisher).publishEvent(any(DocumentBeforeCreateEvent.class));
-		verify(modelPermissionEvaluator).checkModelReadPermission(headerEntity);
+		verify(modelPermissionEvaluator).checkModelReadPermission(any(Header.class));
 		verifyNoMoreInteractions(documentPermissionEvaluator, documentRepository, eventPublisher, modelPermissionEvaluator);
 	}
 
@@ -532,8 +517,7 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
-		when(documentModelUtils.isAbstract(headerEntity)).thenReturn(true);
+		when(documentModelUtils.isAbstract(any())).thenReturn(true);
 
 		Assert.assertThrows(InvalidInputException.class, () ->
 			defaultDocumentService.create(kernelDocument, null,
@@ -553,7 +537,7 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.empty());
+		Mockito.doThrow(new NotFoundException("Model not found")).when(documentModelResolver).loadModel(testModelName);
 
 		Assert.assertThrows(NotFoundException.class, () ->
 			defaultDocumentService.create(kernelDocument, null,
@@ -580,7 +564,6 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		when(mockedDocumentValidationResult.noErrorOccurred()).thenReturn(false);
 		when(mockedDocumentValidationResult.getMessages()).thenReturn(List.of(mockedMessage));
 		when(kernelDocumentService.validateDocument(Mockito.any(), Mockito.any())).thenReturn(Optional.of(mockedDocumentValidationResult));

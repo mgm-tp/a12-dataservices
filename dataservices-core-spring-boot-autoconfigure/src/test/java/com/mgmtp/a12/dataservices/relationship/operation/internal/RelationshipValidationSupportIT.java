@@ -44,13 +44,13 @@ import org.testng.annotations.Test;
 import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
 import com.mgmtp.a12.dataservices.constants.PathConstants;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
+import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipModelMismatchException;
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipRoleMismatchException;
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipValidationException;
-import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.internal.DataServicesRelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.internal.DataServicesRelationshipRole;
-import com.mgmtp.a12.dataservices.relationship.internal.RelationshipValidationSupport;
+import com.mgmtp.a12.dataservices.relationship.internal.DefaultRelationshipValidationSupport;
 import com.mgmtp.a12.dataservices.relationship.operation.AbstractListITBase;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
@@ -137,8 +137,8 @@ public class RelationshipValidationSupportIT extends AbstractListITBase {
 
 	@Test public void testValidateLinkSuccessful() {
 		try {
-			RelationshipValidationSupport.validateLink(BRAND_PRODUCT_ENTITY, BRAND_PRODUCT_LINK_REF.getLinkDescriptor());
-			RelationshipValidationSupport.validateLink(BRAND_PRODUCT_ENTITY, PRODUCT_BRAND_LINK_REF.getLinkDescriptor());
+			DefaultRelationshipValidationSupport.validateLink(BRAND_PRODUCT_ENTITY, BRAND_PRODUCT_LINK_REF.getLinkDescriptor());
+			DefaultRelationshipValidationSupport.validateLink(BRAND_PRODUCT_ENTITY, PRODUCT_BRAND_LINK_REF.getLinkDescriptor());
 		} catch (RelationshipValidationException e) {
 			Assert.fail(e.getMessage());
 		}
@@ -166,7 +166,7 @@ public class RelationshipValidationSupportIT extends AbstractListITBase {
 
 	private void assertValidation(RelationshipLink bundleProductEntity, RelationshipLinkSpec otherRMLinkRef, String wrongRelationshipModel) {
 		try {
-			RelationshipValidationSupport.validateLink(bundleProductEntity, otherRMLinkRef.getLinkDescriptor());
+			DefaultRelationshipValidationSupport.validateLink(bundleProductEntity, otherRMLinkRef.getLinkDescriptor());
 		} catch (RelationshipValidationException e) {
 			Assert.assertEquals(e.getTitle(), wrongRelationshipModel);
 			throw e;

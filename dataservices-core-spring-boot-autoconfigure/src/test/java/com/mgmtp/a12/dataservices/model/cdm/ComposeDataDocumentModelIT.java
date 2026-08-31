@@ -87,7 +87,7 @@ public class ComposeDataDocumentModelIT extends AbstractSpringContextIT {
 		composeDocumentModelLoader.loadModel(NATURAL_PERSON_CDM);
 	}
 
-	@Test(expectedExceptions = NotFoundException.class, expectedExceptionsMessageRegExp = "Model \\[WrongCrd] not found")
+	@Test(expectedExceptions = NotFoundException.class, expectedExceptionsMessageRegExp = "Generic model \\[WrongCrd] not found")
 	public void testCdmByCdmLoaderWrongCrd() {
 		composeDocumentModelLoader.loadModel(NATURAL_PERSON_CDM_WRONG_CRD);
 	}

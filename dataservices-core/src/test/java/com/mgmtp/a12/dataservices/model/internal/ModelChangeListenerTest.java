@@ -38,6 +38,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.testng.MockitoTestNGListener;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
@@ -68,6 +69,11 @@ public class ModelChangeListenerTest {
 	@BeforeMethod
 	public void setUp() {
 		Mockito.reset(modelCacheManager, modelCodeCache, uniqueConstraintValidator);
+	}
+
+	@AfterMethod
+	public void tearDown() {
+		BulkModelOperationContext.enable();
 	}
 
 	@Test(description = "Should invalidate model graph caches on model created event")
@@ -181,6 +187,8 @@ public class ModelChangeListenerTest {
 		Mockito.verify(modelCacheManager).invalidateModelGraphCaches();
 		Mockito.verify(modelCacheManager).invalidateDocumentModelSearchServiceCache();
 		Mockito.verify(modelCacheManager).invalidateValidationCodeCacheForDocumentModel(TEST_MODEL_ID);
+		Mockito.verify(modelCacheManager).invalidateSecuredModelReadCaches(TEST_MODEL_ID);
+		Mockito.verify(modelCacheManager).invalidateModelReadCaches(TEST_MODEL_ID);
 	}
 
 	@Test(description = "Should only invalidate validation cache for document models in bulk import")
@@ -202,6 +210,10 @@ public class ModelChangeListenerTest {
 		Mockito.verify(modelCacheManager).invalidateDocumentModelSearchServiceCache();
 		Mockito.verify(modelCacheManager).invalidateValidationCodeCacheForDocumentModel(TEST_MODEL_ID);
 		Mockito.verify(modelCacheManager, Mockito.never()).invalidateValidationCodeCacheForDocumentModel(TEST_RELATIONSHIP_MODEL_ID);
+		Mockito.verify(modelCacheManager).invalidateSecuredModelReadCaches(TEST_MODEL_ID);
+		Mockito.verify(modelCacheManager).invalidateSecuredModelReadCaches(TEST_RELATIONSHIP_MODEL_ID);
+		Mockito.verify(modelCacheManager).invalidateModelReadCaches(TEST_MODEL_ID);
+		Mockito.verify(modelCacheManager).invalidateModelReadCaches(TEST_RELATIONSHIP_MODEL_ID);
 	}
 
 	@Test(description = "Should handle empty bulk import event")
@@ -231,6 +243,8 @@ public class ModelChangeListenerTest {
 		Mockito.verify(modelCacheManager).invalidateModelGraphCaches();
 		Mockito.verify(modelCacheManager).invalidateDocumentModelSearchServiceCache();
 		Mockito.verify(modelCacheManager).invalidateValidationCodeCacheForDocumentModel(TEST_MODEL_ID);
+		Mockito.verify(modelCacheManager).invalidateSecuredModelReadCaches(TEST_MODEL_ID);
+		Mockito.verify(modelCacheManager).invalidateModelReadCaches(TEST_MODEL_ID);
 	}
 
 	@Test(description = "Should invalidate document model search service cache on bulk import event")
@@ -258,6 +272,41 @@ public class ModelChangeListenerTest {
 
 		// Then
 		Mockito.verify(modelCacheManager).invalidateDocumentModelSearchServiceCache();
+	}
+
+	@Test(description = "Should skip model graph cache invalidation on model created event during bulk import")
+	public void shouldSkipModelGraphCacheInvalidationOnModelCreatedDuringBulkImport() {
+		BulkModelOperationContext.disable();
+		GenericModel model = createDocumentModel(TEST_MODEL_ID);
+		ModelAfterCreateEvent event = new ModelAfterCreateEvent(model);
+
+		modelChangeListener.listenOnModelCreated(event);
+
+		Mockito.verifyNoInteractions(modelCacheManager, modelCodeCache);
+	}
+
+	@Test(description = "Should skip model code cache removal on before update event during bulk import")
+	public void shouldSkipModelCodeCacheRemovalOnBeforeUpdateDuringBulkImport() {
+		BulkModelOperationContext.disable();
+		GenericModel model = createDocumentModel(TEST_MODEL_ID);
+		GenericModel oldModel = createDocumentModel(TEST_MODEL_ID);
+		ModelBeforeUpdateEvent event = new ModelBeforeUpdateEvent(oldModel, model);
+
+		modelChangeListener.listenBeforeModelUpdated(event);
+
+		Mockito.verifyNoInteractions(modelCacheManager, modelCodeCache);
+	}
+
+	@Test(description = "Should skip all cache invalidations on model updated event during bulk import")
+	public void shouldSkipAllCacheInvalidationsOnModelUpdatedDuringBulkImport() {
+		BulkModelOperationContext.disable();
+		GenericModel model = createDocumentModel(TEST_MODEL_ID);
+		GenericModel oldModel = createDocumentModel(TEST_MODEL_ID);
+		ModelAfterUpdateEvent event = new ModelAfterUpdateEvent(oldModel, model);
+
+		modelChangeListener.listenOnModelUpdated(event);
+
+		Mockito.verifyNoInteractions(modelCacheManager, modelCodeCache);
 	}
 
 	private GenericModel createDocumentModel(String modelId) {

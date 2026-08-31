@@ -44,7 +44,9 @@ import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
  * Data Services auto-configuration creates the default validation bean only when no other bean
  * of this type is present in the application context.
  *
- * Example of a no-operation implementation:
+ * For a no-operation example, see the _No-Operation Implementation_ section in the
+ * _Relationship Validation_ chapter of the Data Services documentation
+ * (`relationship_validation.adoc#relationship-validation-noop`).
  *
  * @see LinkDescriptor
  */

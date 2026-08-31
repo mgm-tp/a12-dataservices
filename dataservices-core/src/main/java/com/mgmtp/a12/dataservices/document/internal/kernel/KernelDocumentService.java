@@ -228,11 +228,15 @@ public class KernelDocumentService {
 
 	Locale resolveLocale(DocumentV2 document, Locale preferredLocale, boolean skipNonExisting) {
 
-		Locale firstLocaleFromMetadata = Optional.ofNullable(document)
+		// Resolve the model (and its locales) once and reuse it for both the default-locale lookup and the match below.
+		Collection<Locale> localesInModel = Optional.ofNullable(document)
 			.map(DocumentV2::getDocumentModelId)
 			.map(documentModelResolver::getDocumentModelById)
 			.map(IDocumentModel::getHeader)
 			.map(Header::getLocales)
+			.orElse(null);
+
+		Locale firstLocaleFromMetadata = Optional.ofNullable(localesInModel)
 			.map(Collection::stream)
 			.flatMap(Stream::findFirst)
 			.orElseThrow(() -> new InvalidInputException(ExceptionKeys.DOCUMENT_LOCALES_INVALID_ERROR_KEY,
@@ -240,12 +244,7 @@ public class KernelDocumentService {
 
 		Locale localeToFind = (preferredLocale == null) ? firstLocaleFromMetadata : preferredLocale;
 
-		return Optional.of(document)
-			.map(DocumentV2::getDocumentModelId)
-			.map(documentModelResolver::getDocumentModelById)
-			.map(IDocumentModel::getHeader)
-			.map(Header::getLocales).stream()
-			.flatMap(Collection::stream)
+		return localesInModel.stream() // localesInModel == null cannot occur here: orElseThrow above guarantees non-null
 			.filter(language -> Strings.CS.equals(language.getLanguage(), localeToFind.getLanguage()))
 			.findFirst()
 			.orElse(skipNonExisting ? firstLocaleFromMetadata : localeToFind);

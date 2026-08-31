@@ -46,7 +46,6 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.TestPropertySource;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
@@ -65,11 +64,6 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  */
 @Slf4j
 @ContextConfiguration(initializers = EmbeddedPostgresInitializer.class)
-@TestPropertySource(properties = {
-	"spring.datasources.dataservices.embedded-postgres.enabled=true",
-	"spring.quartz.properties.org.quartz.jobStore.driverDelegateClass=org.quartz.impl.jdbcjobstore.PostgreSQLDelegate",
-	"spring.datasources.contentstore.embedded-postgres.enabled=true"
-})
 @DataServicesApplication public class InitialITConfiguration {
 
 	private final ObjectMapper yamlObjectMapper = YAMLMapper.builder()

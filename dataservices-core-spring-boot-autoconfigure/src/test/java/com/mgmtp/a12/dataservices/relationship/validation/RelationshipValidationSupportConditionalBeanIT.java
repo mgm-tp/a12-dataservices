@@ -42,6 +42,7 @@ import org.testng.annotations.Test;
 import com.mgmtp.a12.dataservices.document.persistence.internal.AggregatedDocumentRepository;
 import com.mgmtp.a12.dataservices.model.internal.DefaultModelTypeService;
 import com.mgmtp.a12.dataservices.model.persistence.IModelLoader;
+import com.mgmtp.a12.dataservices.relationship.internal.DefaultRelationshipValidationSupport;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,7 +93,7 @@ public class RelationshipValidationSupportConditionalBeanIT {
 			AggregatedDocumentRepository aggregatedDocumentRepository,
 			DefaultModelTypeService modelTypeService
 		) {
-			return new com.mgmtp.a12.dataservices.relationship.internal.RelationshipValidationSupport(
+			return new DefaultRelationshipValidationSupport(
 				modelLoader, aggregatedDocumentRepository, modelTypeService);
 		}
 	}

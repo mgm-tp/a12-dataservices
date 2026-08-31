@@ -74,7 +74,6 @@ import lombok.extern.slf4j.Slf4j;
 @TestPropertySource(
 	locations = "classpath:services-version.properties",
 	properties = {
-		"spring.quartz.properties.org.quartz.jobStore.driverDelegateClass=org.quartz.impl.jdbcjobstore.PostgreSQLDelegate",
 		"spring.datasources.contentstore.embedded-postgres.enabled=true",
 		"spring.main.allow-bean-definition-overriding=true"
 	})

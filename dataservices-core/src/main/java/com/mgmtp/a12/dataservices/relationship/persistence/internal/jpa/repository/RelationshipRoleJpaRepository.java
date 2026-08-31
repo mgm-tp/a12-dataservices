@@ -32,7 +32,9 @@
 package com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.repository;
 
 import java.util.List;
+import java.util.Optional;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -48,6 +50,7 @@ public interface RelationshipRoleJpaRepository extends JpaRepository<Relationshi
 	 * This is an internal method used by {@link DefaultRelationshipLinkRepository#findComplementaryBoundaryOrder(String, String, DocumentReference)}
 	 * to find complementary boundary order.
 	 * Since the follow-up ranking is calculated in ascending order, we have to sort descending here to get the largest one on top.
+	 * Call with `PageRequest.of(0, 1)` to fetch at most one row from the database.
 	 */
 	@Query("SELECT e2.order "
 		+ "FROM RelationshipRoleEntity e2 "
@@ -57,5 +60,34 @@ public interface RelationshipRoleJpaRepository extends JpaRepository<Relationshi
 		+ "  AND e2.docRef = :docRef "
 		+ "ORDER BY e2.order DESC")
 	List<String> findComplementaryRoleOrder(@Param(value = "relationshipModelName") String relationshipModelName,
-		@Param(value = "targetRole") String targetRole, @Param(value = "docRef") DocumentReference docRef);
+		@Param(value = "targetRole") String targetRole, @Param(value = "docRef") DocumentReference docRef,
+		Pageable pageable);
+
+	/**
+	 * Returns the `ROLE_ORDER` value for the role with name `roleName` in the link with the given ID,
+	 * filtered to the specific relationship model and document reference.
+	 */
+	@Query("SELECT e.order FROM RelationshipRoleEntity e JOIN e.relationship r "
+		+ "WHERE r.id = :linkId AND r.relationshipModel = :model "
+		+ "  AND e.name = :roleName AND e.docRef = :docRef")
+	Optional<String> findOrderByLinkIdAndModelAndRoleNameAndDocRef(
+		@Param("linkId") String linkId,
+		@Param("model") String model,
+		@Param("roleName") String roleName,
+		@Param("docRef") DocumentReference docRef);
+
+	/**
+	 * Returns the smallest `ROLE_ORDER` value that is strictly greater than `orderValue`
+	 * for the given relationship model, role name, and document reference.
+	 * Call with `PageRequest.of(0, 1)` to fetch at most one row from the database.
+	 */
+	@Query("SELECT e.order FROM RelationshipRoleEntity e JOIN e.relationship r "
+		+ "WHERE r.relationshipModel = :model AND e.name = :roleName AND e.docRef = :docRef "
+		+ "  AND e.order > :orderValue ORDER BY e.order ASC")
+	List<String> findNextOrderAfterValue(
+		@Param("model") String model,
+		@Param("roleName") String roleName,
+		@Param("docRef") DocumentReference docRef,
+		@Param("orderValue") String orderValue,
+		Pageable pageable);
 }

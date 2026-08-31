@@ -39,9 +39,9 @@ import org.springframework.stereotype.Component;
 import com.mgmtp.a12.dataservices.authorization.ModelPermissionEvaluator;
 import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
-import com.mgmtp.a12.dataservices.relationship.exception.RelationshipInvalidDocumentReferencesException;
+import com.mgmtp.a12.dataservices.model.GenericModel;
 import com.mgmtp.a12.dataservices.model.persistence.IModelReadRepository;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.relationship.exception.RelationshipInvalidDocumentReferencesException;
 import com.mgmtp.a12.dataservices.relationship.model.EntityCharacteristics;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModelContent;
@@ -53,9 +53,10 @@ import com.mgmtp.a12.uaa.authorization.AuthorizationService;
 	private final ModelPermissionEvaluator<IDocumentModel> documentModelPermissionEvaluator;
 	private final IModelReadRepository<RelationshipModel> relationshipModelReadRepository;
 
-	public RelationshipModelPermissionEvaluator(AuthorizationService authorizationService, CachedPermissionEvaluator cachedPermissionEvaluator, ModelHeaderJpaRepository modelHeaderRepository,
-		ModelPermissionEvaluator<IDocumentModel> documentModelPermissionEvaluator, IModelReadRepository<RelationshipModel> relationshipModelReadRepository) {
-		super(authorizationService, cachedPermissionEvaluator, modelHeaderRepository);
+	public RelationshipModelPermissionEvaluator(AuthorizationService authorizationService, CachedPermissionEvaluator cachedPermissionEvaluator,
+		ModelPermissionEvaluator<IDocumentModel> documentModelPermissionEvaluator, IModelReadRepository<RelationshipModel> relationshipModelReadRepository,
+		IModelReadRepository<GenericModel> modelReadRepository) {
+		super(authorizationService, cachedPermissionEvaluator, modelReadRepository);
 		this.documentModelPermissionEvaluator = documentModelPermissionEvaluator;
 		this.relationshipModelReadRepository = relationshipModelReadRepository;
 	}

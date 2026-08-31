@@ -38,7 +38,8 @@ import org.springframework.stereotype.Component;
 import com.mgmtp.a12.dataservices.authorization.ModelPermissionEvaluator;
 import com.mgmtp.a12.dataservices.cdd.domain.internal.CddSkeletonGroup;
 import com.mgmtp.a12.dataservices.cdd.jms.internal.ComposeDocumentModel;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.GenericModel;
+import com.mgmtp.a12.dataservices.model.persistence.IModelReadRepository;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.utils.internal.ComposeDocumentModelUtils;
 import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
@@ -51,9 +52,9 @@ import com.mgmtp.a12.uaa.authorization.AuthorizationService;
 	private final ModelPermissionEvaluator<IDocumentModel> modelPermissionEvaluator;
 
 	public ComposeDocumentModelPermissionEvaluator(AuthorizationService authorizationService, CachedPermissionEvaluator cachedPermissionEvaluator,
-		ModelHeaderJpaRepository modelHeaderRepository, ModelPermissionEvaluator<RelationshipModel> relationshipModelPermissionEvaluator,
-		ModelPermissionEvaluator<IDocumentModel> modelPermissionEvaluator) {
-		super(authorizationService, cachedPermissionEvaluator, modelHeaderRepository);
+		ModelPermissionEvaluator<RelationshipModel> relationshipModelPermissionEvaluator, ModelPermissionEvaluator<IDocumentModel> modelPermissionEvaluator,
+		IModelReadRepository<GenericModel> modelReadRepository) {
+		super(authorizationService, cachedPermissionEvaluator, modelReadRepository);
 		this.relationshipModelPermissionEvaluator = relationshipModelPermissionEvaluator;
 		this.modelPermissionEvaluator = modelPermissionEvaluator;
 	}

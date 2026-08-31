@@ -59,7 +59,7 @@ import lombok.extern.slf4j.Slf4j;
 	private final ModelHeaderJpaRepository modelHeaderRepository;
 	private final GenericModelReadRepository genericModelReadRepository;
 	/**
-	 * After server is started all models will get loaded into the eh cache.
+	 * After the server is started all models will get loaded into the eh cache.
 	 */
 	@Async
 	@CommonDataServicesEventListener public void onApplicationEvent(DataServicesInitializationFinishedEvent contextRefreshedEvent) {

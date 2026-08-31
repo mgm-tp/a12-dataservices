@@ -40,16 +40,18 @@ import org.apache.commons.lang3.StringUtils;
 import org.quartz.CronScheduleBuilder;
 import org.quartz.JobBuilder;
 import org.quartz.JobDetail;
+import org.quartz.Scheduler;
 import org.quartz.Trigger;
 import org.quartz.TriggerBuilder;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.support.GenericApplicationContext;
 
+import com.mgmtp.a12.dataservices.autoconfigure.internal.quartz.DataServicesQuartzJobReconciler;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.configuration.internal.validation.condition.KernelDocumentServiceCondition;
 import com.mgmtp.a12.dataservices.configuration.internal.validation.condition.OnEnabledJobCondition;
@@ -96,6 +98,30 @@ public class ServiceFactoryConfiguration {
 	 */
 	public static final String ATTACHMENTS = "attachments";
 	/**
+	 * Quartz group name used for request-related jobs.
+	 */
+	public static final String REQUESTS = "requests";
+	/**
+	 * Quartz group name used for relationship link / rank-related jobs.
+	 */
+	public static final String LINKS = "links";
+	/**
+	 * Quartz job name of {@link com.mgmtp.a12.dataservices.attachment.internal.CleanUpDirtyAttachmentsJob}.
+	 */
+	public static final String CLEAN_UP_DIRTY_ATTACHMENTS_JOB = "cleanUpDirtyAttachmentsJob";
+	/**
+	 * Quartz job name of {@link com.mgmtp.a12.dataservices.attachment.internal.CleanUpStaleAttachmentsJob}.
+	 */
+	public static final String CLEAN_UP_STALE_ATTACHMENTS_JOB = "cleanUpStaleAttachmentsJob";
+	/**
+	 * Quartz job name of {@link CleanUpRequestIdJob}.
+	 */
+	public static final String CLEAN_UP_REQUEST_ID_JOB = "cleanUpRequestIdJob";
+	/**
+	 * Quartz job name of {@link DefragmentRanksJob}.
+	 */
+	public static final String DEFRAGMENT_RANKS_JOB = "defragmentRanksJob";
+	/**
 	 * Log message template used when a Quartz trigger is registered with a job.
 	 */
 	public static final String REGISTERED_QUARTZ_TRIGGER_WITH_JOB = "Registered QUARTZ trigger {} with job {}";
@@ -113,6 +139,18 @@ public class ServiceFactoryConfiguration {
 	@Bean public DataServicesInitializationListener dataServicesInitializationListener(ApplicationContext applicationContext,
 		ApplicationEventPublisher applicationEventPublisher, InitializationService initializationService) {
 		return new DataServicesInitializationListener(applicationContext, applicationEventPublisher, initializationService);
+	}
+
+	/**
+	 * Reconciles Data Services' own Quartz jobs on startup, deleting leftover job data from a previous run
+	 * once `mgmtp.a12.dataservices.jobs.enabled` is set to `false`. See {@link DataServicesQuartzJobReconciler}.
+	 *
+	 * @param applicationContext The application context.
+	 * @param scheduler The Quartz scheduler shared by Data Services and any extension-registered jobs.
+	 * @return The {@link DataServicesQuartzJobReconciler}.
+	 */
+	@Bean public DataServicesQuartzJobReconciler dataServicesQuartzJobReconciler(ApplicationContext applicationContext, Scheduler scheduler) {
+		return new DataServicesQuartzJobReconciler(applicationContext, scheduler, dataServicesCoreProperties);
 	}
 
 	/**
@@ -149,7 +187,7 @@ public class ServiceFactoryConfiguration {
 	@Bean public JobDetail cleanUpRequestIdJobDetail() {
 		return JobBuilder.newJob()
 			.ofType(CleanUpRequestIdJob.class)
-			.withIdentity("cleanUpRequestIdJob", "requests")
+			.withIdentity(CLEAN_UP_REQUEST_ID_JOB, REQUESTS)
 			.withDescription("Clean up table request_id job.")
 			.storeDurably()
 			.build();
@@ -165,7 +203,7 @@ public class ServiceFactoryConfiguration {
 	@Bean public Trigger cleanUpRequestIdTrigger(JobDetail cleanUpRequestIdJobDetail) {
 		Trigger trigger = TriggerBuilder.newTrigger()
 			.forJob(cleanUpRequestIdJobDetail)
-			.withIdentity("cleanRequestIdTrigger", "requests")
+			.withIdentity("cleanRequestIdTrigger", REQUESTS)
 			.withDescription("Clean up table request_id job trigger.")
 			.withSchedule(CronScheduleBuilder.cronSchedule(dataServicesCoreProperties.getJobs().getRequests().getCleanupRequestId().getSchedule()))
 			.usingJobData(CleanUpRequestIdJob.REQUEST_ID_EXPIRE_HOURS,
@@ -206,7 +244,7 @@ public class ServiceFactoryConfiguration {
 		applicationContext.registerBean(triggerBeanName, Trigger.class, () -> {
 			TriggerBuilder<Trigger> triggerBuilder = TriggerBuilder.newTrigger()
 				.forJob(defragmentRanksJobDetail)
-				.withIdentity(triggerBeanName, "links")
+				.withIdentity(triggerBeanName, LINKS)
 				.withDescription("Defragment ranks");
 			if (StringUtils.isNotBlank(rankRecalculation.getSchedule())) {
 				triggerBuilder.withSchedule(CronScheduleBuilder.cronSchedule(rankRecalculation.getSchedule()));
@@ -221,35 +259,6 @@ public class ServiceFactoryConfiguration {
 		Trigger trigger = (Trigger) applicationContext.getBean(triggerBeanName);
 		log.info(REGISTERED_QUARTZ_TRIGGER_WITH_JOB, trigger, defragmentRanksJobDetail);
 		return trigger;
-	}
-
-	/**
-	 * Job to defragment ranks for relationship links.
-	 *
-	 * @scheduler defragmentRanksJob
-	 * @default `${mgmtp.a12.dataservices.link.rankRecalculateScheduler.defragmentSchedule}`
-	 */
-	@Conditional({ OnEnabledJobCondition.class })
-	@Bean public JobDetail defragmentRanksJobDetail() {
-		JobBuilder jobBuilder = JobBuilder.newJob()
-			.ofType(DefragmentRanksJob.class)
-			.withIdentity("defragmentRanksJob", "links")
-			.withDescription("Defragment ranks job.");
-		DataServicesCoreProperties.Jobs.RelationshipJobs.RankRecalculation rankRecalculateScheduler = dataServicesCoreProperties
-			.getJobs().getRelationships().getRankRecalculation();
-		String rmToReorder = rankRecalculateScheduler.getRmsToReorder() == null ? ""
-			: String.join(",", rankRecalculateScheduler.getRmsToReorder());
-		if (StringUtils.isNotBlank(rmToReorder)) {
-			jobBuilder
-				.usingJobData(DefragmentRanksJob.RM_TO_REORDER, rmToReorder)
-				.usingJobData(DefragmentRanksJob.ENABLED, rankRecalculateScheduler.isEnabled());
-		} else {
-			jobBuilder.usingJobData(DefragmentRanksJob.ENABLED, false);
-			if (rankRecalculateScheduler.isEnabled()) {
-				log.warn("No relationship models specified for rank recalculating => disabling the job.");
-			}
-		}
-		return jobBuilder.storeDurably().build();
 	}
 
 	/**
@@ -299,5 +308,42 @@ public class ServiceFactoryConfiguration {
 	@Bean public DocumentSupport defaultDocumentSupport(DocumentDeserializationConfig documentJsonDeserializationConfig,
 		DocumentSerializationConfig documentJsonSerializationConfig, IDocumentV2Serializer documentV2Serializer) {
 		return new DefaultDocumentSupport(documentJsonDeserializationConfig, documentJsonSerializationConfig, documentModelResolver, documentV2Serializer);
+	}
+
+	@Configuration
+	@RequiredArgsConstructor
+	@Slf4j
+	static class DefragmentRanksJobDetailConfiguration {
+
+		private final DataServicesCoreProperties dataServicesCoreProperties;
+
+		/**
+		 * Job to defragment ranks for relationship links.
+		 *
+		 * @scheduler defragmentRanksJob
+		 * @default `${mgmtp.a12.dataservices.link.rankRecalculateScheduler.defragmentSchedule}`
+		 */
+		@Conditional({ OnEnabledJobCondition.class })
+		@Bean public JobDetail defragmentRanksJobDetail() {
+			JobBuilder jobBuilder = JobBuilder.newJob()
+				.ofType(DefragmentRanksJob.class)
+				.withIdentity(DEFRAGMENT_RANKS_JOB, LINKS)
+				.withDescription("Defragment ranks job.");
+			DataServicesCoreProperties.Jobs.RelationshipJobs.RankRecalculation rankRecalculateScheduler = dataServicesCoreProperties
+				.getJobs().getRelationships().getRankRecalculation();
+			String rmToReorder = rankRecalculateScheduler.getRmsToReorder() == null ? ""
+				: String.join(",", rankRecalculateScheduler.getRmsToReorder());
+			if (StringUtils.isNotBlank(rmToReorder)) {
+				jobBuilder
+					.usingJobData(DefragmentRanksJob.RM_TO_REORDER, rmToReorder)
+					.usingJobData(DefragmentRanksJob.ENABLED, rankRecalculateScheduler.isEnabled());
+			} else {
+				jobBuilder.usingJobData(DefragmentRanksJob.ENABLED, false);
+				if (rankRecalculateScheduler.isEnabled()) {
+					log.warn("No relationship models specified for rank recalculating => disabling the job.");
+				}
+			}
+			return jobBuilder.storeDurably().build();
+		}
 	}
 }

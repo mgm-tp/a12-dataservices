@@ -73,6 +73,7 @@ import com.mgmtp.a12.dataservices.model.internal.DefaultModelTypeService;
 import com.mgmtp.a12.dataservices.model.persistence.IModelLoader;
 import com.mgmtp.a12.dataservices.model.relationship.persistence.RelationshipModelLoader;
 import com.mgmtp.a12.dataservices.query.internal.marshalling.QuerySubtypeProvider;
+import com.mgmtp.a12.dataservices.relationship.internal.DefaultRelationshipValidationSupport;
 import com.mgmtp.a12.dataservices.utils.internal.GenericUtils;
 import com.mgmtp.a12.dataservices.relationship.factory.RelationshipLinkFactory;
 import com.mgmtp.a12.dataservices.relationship.internal.DefaultRelationshipLinkFactory;
@@ -490,10 +491,16 @@ import tools.jackson.databind.module.SimpleModule;
 	 * Provides the {@link RelationshipRankService}.
 	 *
 	 * @param relationshipLinkRepository Repository for relationship links.
+	 * @param dataServicesCoreProperties Configuration properties.
+	 * @param relationshipModelLoader Loader for relationship models, used to inspect the `ordered` flag per role.
 	 * @return The {@link RelationshipRankService}.
 	 */
-	@Bean public RelationshipRankService relationshipRankService(DefaultRelationshipLinkRepository relationshipLinkRepository) {
-		return new RelationshipRankService(relationshipLinkRepository);
+	@Bean public RelationshipRankService relationshipRankService(
+		DefaultRelationshipLinkRepository relationshipLinkRepository,
+		DataServicesCoreProperties dataServicesCoreProperties,
+		IModelLoader<RelationshipModel> relationshipModelLoader
+	) {
+		return new RelationshipRankService(relationshipLinkRepository, dataServicesCoreProperties, relationshipModelLoader);
 	}
 
 	/**
@@ -515,7 +522,7 @@ import tools.jackson.databind.module.SimpleModule;
 		AggregatedDocumentRepository aggregatedDocumentRepository,
 		DefaultModelTypeService modelTypeService
 	) {
-		return new com.mgmtp.a12.dataservices.relationship.internal.RelationshipValidationSupport(
+		return new DefaultRelationshipValidationSupport(
 			modelLoader, aggregatedDocumentRepository, modelTypeService);
 	}
 

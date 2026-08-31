@@ -1,8 +1,8 @@
 {
 	"name": "@com.mgmtp.a12.dataservices/dataservices-access",
-	"version": "39.0.2",
+	"version": "39.0.3",
 	"description": "A12 Data Services access descriptor & utilities",
-	"license": "UNLICENSED",
+	"license": "(EUPL-1.2 OR LicenseRef-commercial)",
 	"author": "mgm technology partners",
 	"exports": "./lib/index.js",
 	"type": "module",
@@ -38,12 +38,12 @@
 		"@com.mgmtp.a12.client/typescript-fsa-redux-5-compat": "^1.0.0"
 	},
 	"devDependencies": {
-		"@com.mgmtp.a12.base/base-model-api": "30.0.1",
+		"@com.mgmtp.a12.base/base-model-api": "30.0.2",
 		"@com.mgmtp.a12.devtools/tsconfig": "2.0.1",
 		"@com.mgmtp.a12.devtools/eslint-config": "3.1.2",
 		"@com.mgmtp.a12.devtools/prettier-config": "^1.0.0",
-		"@com.mgmtp.a12.utils/utils-connector": "9.0.0",
-		"@com.mgmtp.a12.utils/utils-localization": "8.0.1",
+		"@com.mgmtp.a12.utils/utils-connector": "9.0.3",
+		"@com.mgmtp.a12.utils/utils-localization": "8.0.2",
 		"@cyclonedx/cyclonedx-npm": "^4.1.2",
 		"@types/mocha": "^10.0.10",
 		"@types/node": "^22.13.14",
@@ -67,9 +67,9 @@
 		"glob": "^13.0.0"
 	},
 	"peerDependencies": {
-		"@com.mgmtp.a12.base/base-model-api": "^30.0.1",
-		"@com.mgmtp.a12.utils/utils-connector": "^9.0.0",
-		"@com.mgmtp.a12.utils/utils-localization": "^8.0.1",
+		"@com.mgmtp.a12.base/base-model-api": "^30.0.2",
+		"@com.mgmtp.a12.utils/utils-connector": "^9.0.3",
+		"@com.mgmtp.a12.utils/utils-localization": "^8.0.2",
 		"redux": "^5.0.0"
 	},
 	"modelType": "relationship",

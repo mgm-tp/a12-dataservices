@@ -100,46 +100,6 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 	void checkDocumentMultiDeletePermission(Collection<Header> headers);
 
 	/**
-	 * Check if current user has Document Delete permission for the given model.
-	 * This is a coarse-grained model-level check that does not require a document instance.
-	 * Used as an early authorization gate before business logic (e.g., document lookup).
-	 *
-	 * @param documentModel The document model name.
-	 * @throws AccessDeniedException if user does not have permission.
-	 */
-	void checkDocumentDeletePermissionByModel(String documentModel);
-
-	/**
-	 * Check if current user has Document Update permission for the given model.
-	 * This is a coarse-grained model-level check that does not require a document instance.
-	 * Used as an early authorization gate before business logic (e.g., document lookup).
-	 *
-	 * @param documentModel The document model name.
-	 * @throws AccessDeniedException if user does not have permission.
-	 */
-	void checkDocumentUpdatePermissionByModel(String documentModel);
-
-	/**
-	 * Check if current user has Document Create permission for the given model.
-	 * This is a coarse-grained model-level check that does not require a document instance.
-	 * Used as an early authorization gate before business logic (e.g., document conversion/validation).
-	 *
-	 * @param documentModel The document model name.
-	 * @throws AccessDeniedException if user does not have permission.
-	 */
-	void checkDocumentCreatePermissionByModel(String documentModel);
-
-	/**
-	 * Check if current user has Document Partial Update permission for the given model.
-	 * This is a coarse-grained model-level check that does not require a document instance.
-	 * Used as an early authorization gate before business logic (e.g., document lookup).
-	 *
-	 * @param documentModel The document model name.
-	 * @throws AccessDeniedException if user does not have permission.
-	 */
-	void checkDocumentPartialUpdatePermissionByModel(String documentModel);
-
-	/**
 	 * Check if current user has Export List CDD permission.
 	 *
 	 * @throws AccessDeniedException if user does not have permission.

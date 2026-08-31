@@ -53,9 +53,11 @@ import com.mgmtp.a12.dataservices.document.events.DocumentBeforeCreateEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeRepositorySaveEvent;
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentAfterRepositoryCreateEvent;
 import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
+import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.rpc.RpcExceptionSupport;
 import com.mgmtp.a12.dataservices.utils.OperationContextHolder;
+import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
@@ -82,9 +84,11 @@ public class AddDocumentOperation extends AbstractDocumentOperation {
 
 	private static final String COULD_NOT_CREATE_DOCUMENT_MESSAGE = "Could not create document";
 	private static final String ADD_DOCUMENT_OPERATION_FAILED = "ADD_DOCUMENT operation failed with the following exception";
+	private final DocumentSupport documentSupport;
 
-	public AddDocumentOperation(DocumentService documentService, Anonymizer anonymizer) {
+	public AddDocumentOperation(DocumentService documentService, Anonymizer anonymizer, DocumentSupport documentSupport) {
 		super(documentService, anonymizer);
+		this.documentSupport = documentSupport;
 	}
 
 	/**
@@ -107,8 +111,9 @@ public class AddDocumentOperation extends AbstractDocumentOperation {
 			anonymizer.apply(locale != null ? locale.toString() : "")
 		);
 
+		DocumentV2 document = documentSupport.convertJSONToDocument(documentModelName, documentContent);
 		try {
-			DataServicesDocument result = documentService.create(documentModelName, documentContent, locale);
+			DataServicesDocument result = documentService.create(document, locale);
 			OperationContextHolder.put(result);
 			return new DocumentReferenceResult(result.getMetadata().getDocRef());
 		} catch (DataServicesDocumentProblemReporterException | DataServicesDocumentSerializationException e) {

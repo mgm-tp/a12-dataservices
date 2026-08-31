@@ -36,10 +36,12 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -72,7 +74,6 @@ import com.mgmtp.a12.dataservices.document.events.internal.DocumentAfterReposito
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentAfterRepositoryUpdateEvent;
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentsAfterDeleteEvent;
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentsBeforeDeleteEvent;
-import com.mgmtp.a12.dataservices.document.exception.DataServicesDocumentSerializationException;
 import com.mgmtp.a12.dataservices.document.exception.DocumentValidationException;
 import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocumentFactory;
 import com.mgmtp.a12.dataservices.document.internal.DocumentValidationResultMapper;
@@ -108,6 +109,7 @@ import com.mgmtp.a12.kernel.md.document.apiV2.services.IDocumentV2Serializer;
 import com.mgmtp.a12.kernel.md.facade.DocumentModelServiceFactory;
 import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
 import com.mgmtp.a12.kernel.md.model.api.IGroup;
+import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelResolver;
 import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelSearchService;
 import com.mgmtp.a12.kernel.md.rt.api.IDocumentValidationResult;
 import com.mgmtp.a12.model.header.Header;
@@ -119,7 +121,6 @@ import tools.jackson.databind.JsonNode;
 
 import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_ABSTRACT_MODEL_ERROR_KEY;
 import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FOUND_ERROR_KEY;
-import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND_ERROR_KEY;
 
 /**
  * Default implementation for all documents
@@ -140,7 +141,6 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND
 	private final DocumentModelUtils documentModelUtils;
 	private final KernelDocumentService kernelDocumentService;
 	private final DocumentUtils documentUtils;
-	private final ModelHeaderJpaRepository modelHeaderRepository;
 	private final DataServicesCoreProperties dataServicesCoreProperties;
 	private final MetadataUtils metadataUtils;
 	private final DefaultDataServicesDocumentFactory dataServicesDocumentFactory;
@@ -153,6 +153,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND
 	private final DocumentSupport documentSupport;
 	private final UniqueConstraintValidator uniqueConstraintValidator;
 	private final IDocumentV2Serializer documentV2Serializer;
+	private final IDocumentModelResolver documentModelResolver;
 
 	private static final String REPOSITORY_NOT_FOUND = "No Document Repository found for model [%s]";
 
@@ -197,44 +198,6 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND
 	}
 
 	/**
-	 * @event {@link DocumentBeforeCreateEvent}
-	 * @event {@link DocumentAfterCreateEvent}
-	 */
-	@Override
-	@Transactional
-	public DataServicesDocument create(@NonNull String documentModelName, @NonNull JsonNode documentContent, Locale locale) {
-		DocumentV2 document;
-		try {
-			document = documentSupport.convertJSONToDocument(documentModelName, documentContent);
-		} catch (NotFoundException e) {
-			// Guard: check permission before revealing that the model does not exist
-			documentPermissionEvaluator.checkDocumentCreatePermissionByModel(documentModelName);
-			// User has permission — wrap as serialization exception to distinguish from persistence-phase NotFoundException
-			throw new DataServicesDocumentSerializationException(e.getCode(), e.getShortMessage().getKey(),
-				e.getShortMessage().getDefaultMessage(), e);
-		}
-		return create(document, locale);
-	}
-
-	/**
-	 * @event {@link DocumentBeforeCreateEvent}
-	 * @event {@link DocumentAfterCreateEvent}
-	 * @event {@link DocumentAfterLoadEvent}
-	 */
-	@Override
-	@Transactional
-	public DataServicesDocument copy(@NonNull DocumentReference documentReference, Locale locale) {
-		DataServicesDocument sourceDocument = load(documentReference)
-			.orElseThrow(() -> {
-				// Guard: check permission before revealing that the document does not exist
-				documentPermissionEvaluator.checkDocumentCreatePermissionByModel(documentReference.getDocumentModelName());
-				// User has permission — safe to reveal "document not found"
-				return new NotFoundException(DOCUMENT_NOT_FOUND_ERROR_KEY, "Document [%s] not found".formatted(documentReference));
-			});
-		return create(sourceDocument.getKernelDocument().withId(null), locale);
-	}
-
-	/**
 	 * @event {@link DocumentBeforeUpdateEvent}
 	 * @event {@link DocumentAfterUpdateEvent}
 	 */
@@ -255,9 +218,6 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND
 		IDocumentRepository documentRepository = getDocumentRepository(newDocument);
 		DataServicesDocument oldDocument = documentRepository.findByDocumentReference(documentReference)
 			.orElseThrow(() -> {
-				// Guard: check permission before revealing that the document does not exist
-				documentPermissionEvaluator.checkDocumentUpdatePermissionByModel(documentReference.getDocumentModelName());
-				// User has permission — safe to reveal "document not found"
 				log.warn("Document [{}] not found", documentReference);
 				return new NotFoundException(DOCUMENT_NOT_FOUND_ERROR_KEY, "Document [%s] not found".formatted(documentReference));
 			});
@@ -286,12 +246,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND
 	public DataServicesDocument update(@NonNull DocumentReference documentReference, @NonNull List<DocumentPart> documentParts, Locale locale,
 		@NonNull DocumentValidationStrategy validationStrategy, @NonNull DocumentComputationStrategy computationStrategy) {
 		DataServicesDocument oldDocument = findByDocumentReference(documentReference)
-			.orElseThrow(() -> {
-				// Guard: check permission before revealing that the document does not exist
-				documentPermissionEvaluator.checkDocumentPartialUpdatePermissionByModel(documentReference.getDocumentModelName());
-				// User has permission — safe to reveal "document not found"
-				return new NotFoundException("Partial modify document failed, document not found for [docRef = %s]".formatted(documentReference));
-			});
+			.orElseThrow(() -> new NotFoundException("Partial modify document failed, document not found for [docRef = %s]".formatted(documentReference)));
 		DocumentV2 kernelDocument = oldDocument.getKernelDocument();
 		DocumentV2 updatedDocV2 = kernelDocument.withGroup(
 			DocumentMetadataConstants.DOCUMENT_METADATA_GROUP_PATH, kernelDocument.group(DocumentMetadataConstants.DOCUMENT_METADATA_GROUP_PATH)
@@ -300,7 +255,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND
 		IDocumentModel documentModel = documentModelLoader.loadModel(kernelDocument.getDocumentModelId());
 		IDocumentModelSearchService modelSearchService = documentModelServiceFactory.createDocumentModelSearchService(documentModel);
 
-		Map<String, Boolean> isGroupPathMap = new HashMap();
+		Map<String, Boolean> isGroupPathMap = new HashMap<>();
 		for (DocumentPart documentPart : documentParts) {
 			if (isGroupPath(isGroupPathMap, modelSearchService, documentPart.getPath())) {
 				validateForGroup(documentPart);
@@ -353,10 +308,13 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND
 		modelPermissionEvaluator.checkModelReadPermission(documentReference.getDocumentModelName());
 		Optional<DataServicesDocument> dataServicesDocumentOpt = findByDocumentReference(documentReference);
 
-		dataServicesDocumentOpt.ifPresentOrElse(dataServicesDocument -> {
+		dataServicesDocumentOpt.ifPresent(dataServicesDocument -> {
 			documentPermissionEvaluator.checkDocumentDeletePermission(dataServicesDocument);
 			documentBeforeDelete(dataServicesDocument);
-			indexBehavior.ifPresent(behavior -> behavior.dropDocumentFields(dataServicesDocument));
+			indexBehavior.ifPresent(behavior -> {
+				behavior.dropDocumentSearch(dataServicesDocument);
+				behavior.dropDocumentFields(dataServicesDocument);
+			});
 			getDocumentRepository(dataServicesDocument.getKernelDocument()).delete(documentReference);
 			uniqueConstraintValidator.deleteByDocRef(documentReference);
 
@@ -365,10 +323,6 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND
 
 			eventPublisher.publishEvent(new DocumentAfterDeleteEvent(dataServicesDocument));
 			log.debug("Document [{}] has been deleted in [{}] ms", documentReference, stopWatch.getTime());
-		}, () -> {
-			// Guard: check permission before silently revealing that the document does not exist
-			documentPermissionEvaluator.checkDocumentDeletePermissionByModel(documentReference.getDocumentModelName());
-			// User has permission — no-op (same as original behavior when document not found)
 		});
 	}
 
@@ -673,8 +627,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND
 	private DocumentV2 computeAndValidateDocument(DocumentV2 document, Locale locale, DocumentValidationStrategy validationStrategy,
 		DocumentComputationStrategy computationStrategy) {
 		String modelName = document.getDocumentModelId();
-		Header header = modelHeaderJpaRepository.findById(document.getDocumentModelId())
-			.orElseThrow(() -> new NotFoundException(MODEL_NOT_FOUND_ERROR_KEY, "Document model [%s] not found".formatted(modelName)));
+		Header header = documentModelLoader.loadModel(modelName).getHeader();
 		modelPermissionEvaluator.checkModelReadPermission(header);
 
 		if (documentModelUtils.isAbstract(header)) {
@@ -704,21 +657,28 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.MODEL_NOT_FOUND
 	}
 
 	private void syncAttachments(DataServicesDocument oldDocument, DataServicesDocument dataServicesDocument) {
-		attachmentHandler.ifPresent(handler ->
-			handler.synchronizeAttachments(
-				attachmentSupport.map(support -> support.collectAttachmentIDs(dataServicesDocument.getKernelDocument()))
-					.orElse(Collections.emptyList()),
-				Optional.ofNullable(oldDocument)
-					.map(DataServicesDocument::getKernelDocument)
-					.map(attachmentSupport.get()::collectAttachmentIDs)
-					.orElse(Collections.emptyList()),
-				dataServicesDocument.getMetadata().getDocRef())
-		);
+		if (attachmentHandler.isEmpty()) {
+			return;
+		}
+		// Resolve the (potentially cached) model search service once and reuse it when collecting attachment ids from both documents.
+		Optional<IDocumentModelSearchService> documentModelSearchService =
+			documentModelResolver.getDocumentModelSearchService(dataServicesDocument.getKernelDocument().getDocumentModelId());
+		attachmentHandler.get().synchronizeAttachments(
+			collectAttachmentIds(dataServicesDocument, documentModelSearchService),
+			collectAttachmentIds(oldDocument, documentModelSearchService),
+			dataServicesDocument.getMetadata().getDocRef());
+	}
+
+	private Set<String> collectAttachmentIds(DataServicesDocument document, Optional<IDocumentModelSearchService> documentModelSearchService) {
+		if (document == null || attachmentSupport.isEmpty() || documentModelSearchService.isEmpty()) {
+			return Collections.emptySet();
+		}
+		return new HashSet<>(attachmentSupport.get().collectAttachmentIDs(document.getKernelDocument(), documentModelSearchService.get()));
 	}
 
 	private void checkModelReadAndDocumentMultiDeletePermission(Collection<DocumentReference> documentReferences) {
 		Collection<String> modelNames = documentReferences.stream().map(DocumentReference::getDocumentModelName).collect(Collectors.toSet());
-		List<Header> modelHeaders = modelHeaderRepository.findAllByIdIn(modelNames);
+		List<Header> modelHeaders = modelHeaderJpaRepository.findAllByIdIn(modelNames);
 		modelHeaders.forEach(modelPermissionEvaluator::checkModelReadPermission);
 
 		documentPermissionEvaluator.checkDocumentMultiDeletePermission(modelHeaders);

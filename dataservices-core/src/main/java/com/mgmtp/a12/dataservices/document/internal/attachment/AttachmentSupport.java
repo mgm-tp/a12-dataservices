@@ -84,6 +84,33 @@ public class AttachmentSupport {
 		return attachmentIds;
 	}
 
+	/**
+	 * Collects the ids of all attachments referenced by the given document.
+	 *
+	 * This overload accepts an already-resolved {@link IDocumentModelSearchService} so that the caller can reuse a
+	 * single instance across multiple invocations (for example when collecting ids for both the old and new version of
+	 * a document), avoiding repeated resolution of the search service for the same model.
+	 *
+	 * @param document the document to scan for attachment groups
+	 * @param documentModelSearchService the search service for the document's model
+	 * @return the collected attachment ids, or an empty list if the document contains no attachments
+	 */
+	public List<String> collectAttachmentIDs(DocumentV2 document, IDocumentModelSearchService documentModelSearchService) {
+		List<String> attachmentIds = new ArrayList<>();
+
+		document.traverse(new IDocumentV2Visitor() {
+			@Override public DescendType visitGroup(DocumentPointer pointerRelativeToBase,
+				GroupInstanceV2 group) {
+				if (isAttachmentGroup(documentModelSearchService, pointerRelativeToBase.fullName())) {
+					attachmentIds.addAll(findAttachmentIds(group));
+				}
+				return DescendType.VISIT_CHILDREN;
+			}
+		});
+
+		return attachmentIds;
+	}
+
 	public static boolean isAttachmentGroup(IGroup group) {
 		return group.getUsageType()
 			.filter(u -> Objects.equals(u, ATTACHMENT_USAGE_TYPE))

@@ -31,6 +31,7 @@
  */
 package com.mgmtp.a12.dataservices.utils;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +50,8 @@ import static com.mgmtp.a12.dataservices.model.ModelConstants.DOCUMENT_MODEL_TYP
 import static com.mgmtp.a12.dataservices.relationship.model.RelationshipModel.SUB_TYPES_ANNOTATION_KEY;
 import static com.mgmtp.a12.dataservices.relationship.model.RelationshipModel.SUPER_TYPES_ANNOTATION_KEY;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotEquals;
+import static org.testng.Assert.fail;
 
 public class ModelUtilsTest {
 
@@ -117,23 +120,87 @@ public class ModelUtilsTest {
 
 	}
 
+	@Test
+	public void shouldPreserveModelHeadersOrderInMapKeysWhenComputingHeterogeneity() {
+		// "vehicle" (index 0) references "policy" (index 2) and "car" (not a header) as subtypes.
+		// A naive single-pass would insert "policy" out of list order while processing the annotation.
+		Header vehicle = makeHeader("vehicle", List.of("policy", "car"), List.of());
+		Header claim = makeHeader("claim", List.of(), List.of());
+		Header policy = makeHeader("policy", List.of(), List.of());
+		List<Header> modelHeaders = List.of(vehicle, claim, policy);
+
+		Map<String, ModelSubtypes> result = ModelUtils.computeModelHeterogeneity(modelHeaders);
+
+		List<String> headerIds = modelHeaders.stream().map(Header::getId).toList();
+		List<String> headerKeysInMapOrder = new ArrayList<>(result.keySet());
+		headerKeysInMapOrder.retainAll(headerIds);
+
+		assertEquals(headerKeysInMapOrder, headerIds);
+		// Alphabetical order would put "claim" first — confirms list order, not natural order, is preserved.
+		assertNotEquals(headerKeysInMapOrder, headerIds.stream().sorted().toList());
+	}
+
+	@Test
+	public void shouldAppendAnnotationOnlyTypesAfterHeadersInInsertionOrder() {
+		// "b" references "z" which is not itself a header — "z" must appear after all header keys.
+		Header b = makeHeader("b", List.of("z"), List.of());
+		Header a = makeHeader("a", List.of(), List.of());
+		List<Header> modelHeaders = List.of(b, a);
+
+		Map<String, ModelSubtypes> result = ModelUtils.computeModelHeterogeneity(modelHeaders);
+
+		List<String> actualKeyOrder = new ArrayList<>(result.keySet());
+
+		assertEquals(actualKeyOrder, List.of("b", "a", "z"));
+	}
+
 	@Test public void testValidateHeterogeneityOk() {
 		ModelUtils.validateHeterogeneity(MODEL_HEADERS);
 	}
 
-	@Test(expectedExceptions = InvalidInputException.class, expectedExceptionsMessageRegExp = "Heterogeneity inheritance loop in model's model2 chain: Nested model model1 has subtype model2 which is already in the chain of its supertypes.")
+	@Test(expectedExceptions = InvalidInputException.class, expectedExceptionsMessageRegExp = "Heterogeneity inheritance loop in model's model1 chain: Nested model model2 has subtype model1 which is already in the chain of its supertypes.")
 	public void testValidateHeterogeneityDirectLoop() {
 		ModelUtils.validateHeterogeneity(List.of(
 			makeHeader(MODEL_1_NAME, List.of(), List.of()),
 			makeHeader(MODEL_2_NAME, List.of(MODEL_1_NAME), List.of(MODEL_1_NAME))));
 	}
 
-	@Test(expectedExceptions = InvalidInputException.class, expectedExceptionsMessageRegExp = "Heterogeneity inheritance loop in model's model3 chain: Nested model model2 has subtype model3 which is already in the chain of its supertypes.")
+	@Test(expectedExceptions = InvalidInputException.class, expectedExceptionsMessageRegExp = "Heterogeneity inheritance loop in model's model1 chain: Nested model model3 has subtype model1 which is already in the chain of its supertypes.")
 	public void testValidateHeterogeneityNestedLoop() {
 		ModelUtils.validateHeterogeneity(List.of(
 			makeHeader(MODEL_1_NAME, List.of(MODEL_2_NAME), List.of(MODEL_3_NAME)),
 			makeHeader(MODEL_2_NAME, List.of(MODEL_3_NAME), List.of()),
 			makeHeader(MODEL_3_NAME, List.of(), List.of())));
+	}
+
+	@Test
+	public void shouldReportDeterministicMessageInHeaderOrderWhenMultipleIndependentLoopsExist() {
+		List<Header> loopAFirst = List.of(
+			makeHeader("loopA1", List.of("loopA2"), List.of()),
+			makeHeader("loopA2", List.of("loopA1"), List.of()),
+			makeHeader("loopB1", List.of("loopB2"), List.of()),
+			makeHeader("loopB2", List.of("loopB1"), List.of()));
+		List<Header> loopBFirst = List.of(
+			makeHeader("loopB1", List.of("loopB2"), List.of()),
+			makeHeader("loopB2", List.of("loopB1"), List.of()),
+			makeHeader("loopA1", List.of("loopA2"), List.of()),
+			makeHeader("loopA2", List.of("loopA1"), List.of()));
+
+		try {
+			ModelUtils.validateHeterogeneity(loopAFirst);
+			fail("Expected InvalidInputException");
+		} catch (InvalidInputException e) {
+			assertEquals(e.getMessage(),
+				"Heterogeneity inheritance loop in model's loopA1 chain: Nested model loopA2 has subtype loopA1 which is already in the chain of its supertypes.");
+		}
+
+		try {
+			ModelUtils.validateHeterogeneity(loopBFirst);
+			fail("Expected InvalidInputException");
+		} catch (InvalidInputException e) {
+			assertEquals(e.getMessage(),
+				"Heterogeneity inheritance loop in model's loopB1 chain: Nested model loopB2 has subtype loopB1 which is already in the chain of its supertypes.");
+		}
 	}
 
 	private static Header makeHeader(String name, Collection<String> subtypes, Collection<String> supertypes) {

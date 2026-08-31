@@ -32,7 +32,7 @@
 package com.mgmtp.a12.dataservices.document.persistence.internal;
 
 import java.util.Collection;
-import java.util.List;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.StopWatch;
@@ -42,10 +42,10 @@ import com.mgmtp.a12.dataservices.attachment.AttachmentHeader;
 import com.mgmtp.a12.dataservices.attachment.AttachmentReference;
 import com.mgmtp.a12.dataservices.attachment.AttachmentReferenceType;
 import com.mgmtp.a12.dataservices.attachment.header.AttachmentHeaderService;
+import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.internal.attachment.AttachmentSupport;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
-import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.reference.GenericReference;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
@@ -73,7 +73,7 @@ public class AttachmentHandler {
 		attachmentHeaderService.unAssignAttachments(documentReferences);
 	}
 
-	@Transactional public void synchronizeAttachments(List<String> uploadedAttachmentsIds, List<String> existingAttachmentIds, DocumentReference docRef) {
+	@Transactional public void synchronizeAttachments(Set<String> uploadedAttachmentsIds, Set<String> existingAttachmentIds, DocumentReference docRef) {
 		//only new one
 		AttachmentReference<GenericReference> attachmentReference = docRefToAttRef(docRef);
 		uploadedAttachmentsIds.stream()

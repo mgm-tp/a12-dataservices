@@ -32,7 +32,6 @@
 package com.mgmtp.a12.dataservices.authorization.internal;
 
 import java.util.HashMap;
-import java.util.Optional;
 
 import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
@@ -43,15 +42,16 @@ import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.authorization.AbstractCorePermissionTest;
 import com.mgmtp.a12.dataservices.authorization.AuthConstants;
+import com.mgmtp.a12.dataservices.model.GenericModel;
+import com.mgmtp.a12.dataservices.model.persistence.IModelReadRepository;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.entity.ModelHeaderEntity;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
 import com.mgmtp.a12.model.header.Header;
 
 
 public class DefaultDocumentModelPermissionEvaluatorTest extends AbstractCorePermissionTest {
 
 	@Mock private CachedPermissionEvaluator cachedPermissionEvaluator;
-	@Mock private ModelHeaderJpaRepository modelHeaderRepository;
+	@Mock private IModelReadRepository<GenericModel> modelReadRepository;
 
 	@InjectMocks DefaultDocumentModelPermissionEvaluator defaultDocumentModelPermissionEvaluator;
 
@@ -116,8 +116,10 @@ public class DefaultDocumentModelPermissionEvaluatorTest extends AbstractCorePer
 	void testCheckModelReadPermissionWithModelId_success(boolean expectedResult) {
 		String modelId = header.getId();
 		ModelHeaderEntity headerEntity = makeHeaderEntity(header);
+		GenericModel genericModel = Mockito.mock(GenericModel.class);
+		Mockito.when(genericModel.getHeader()).thenReturn(headerEntity);
 
-		Mockito.when(modelHeaderRepository.findById(modelId)).thenReturn(Optional.of(headerEntity));
+		Mockito.when(modelReadRepository.readModel(modelId)).thenReturn(genericModel);
 		Mockito.when(cachedPermissionEvaluator.hasModelReadPermission(headerEntity)).thenReturn(expectedResult);
 
 		callCheckPermission(() -> {
@@ -130,8 +132,8 @@ public class DefaultDocumentModelPermissionEvaluatorTest extends AbstractCorePer
 
 		Mockito.verify(authorizationService, Mockito.times(0))
 			.checkPermissions(ArgumentMatchers.any(), ArgumentMatchers.any());
-		Mockito.verify(modelHeaderRepository, Mockito.times(1))
-			.findById(modelId);
+		Mockito.verify(modelReadRepository, Mockito.times(1))
+			.readModel(modelId);
 		Mockito.verify(cachedPermissionEvaluator, Mockito.times(1))
 			.hasModelReadPermission(headerEntity);
 	}
@@ -170,8 +172,10 @@ public class DefaultDocumentModelPermissionEvaluatorTest extends AbstractCorePer
 	void testHasModelReadPermissionWithModelId_success(boolean expectedResult) {
 		String modelId = header.getId();
 		ModelHeaderEntity headerEntity = makeHeaderEntity(header);
+		GenericModel genericModel = Mockito.mock(GenericModel.class);
+		Mockito.when(genericModel.getHeader()).thenReturn(headerEntity);
 
-		Mockito.when(modelHeaderRepository.findById(modelId)).thenReturn(Optional.of(headerEntity));
+		Mockito.when(modelReadRepository.readModel(modelId)).thenReturn(genericModel);
 		Mockito.when(cachedPermissionEvaluator.hasModelReadPermission(headerEntity)).thenReturn(expectedResult);
 
 		callHasPermission(() -> defaultDocumentModelPermissionEvaluator.hasModelReadPermission(modelId),
@@ -180,8 +184,8 @@ public class DefaultDocumentModelPermissionEvaluatorTest extends AbstractCorePer
 
 		Mockito.verify(authorizationService, Mockito.times(0))
 			.checkPermissions(ArgumentMatchers.any(), ArgumentMatchers.any());
-		Mockito.verify(modelHeaderRepository, Mockito.times(1))
-			.findById(modelId);
+		Mockito.verify(modelReadRepository, Mockito.times(1))
+			.readModel(modelId);
 		Mockito.verify(cachedPermissionEvaluator, Mockito.times(1))
 			.hasModelReadPermission(headerEntity);
 	}

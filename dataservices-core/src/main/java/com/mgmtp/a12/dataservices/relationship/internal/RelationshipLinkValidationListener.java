@@ -32,6 +32,7 @@
 package com.mgmtp.a12.dataservices.relationship.internal;
 
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,6 +52,8 @@ import com.mgmtp.a12.dataservices.relationship.events.AbstractRelationshipLinkEv
 import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterCreateEvent;
 import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterDeleteEvent;
 import com.mgmtp.a12.dataservices.relationship.model.EntityCharacteristics;
+import com.mgmtp.a12.dataservices.relationship.model.LinkConstraints;
+import com.mgmtp.a12.dataservices.relationship.model.Multiplicity;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.rpc.RpcExceptionSupport;
 
@@ -103,19 +106,41 @@ import lombok.extern.slf4j.Slf4j;
 	}
 
 	private void validateMultiplicity(Map<RelationshipModel, Set<RelationshipLink>> linksByModelAndRole) {
-		linksByModelAndRole.forEach((relationshipModel, links) -> links.forEach(relationshipLink -> relationshipLink.getRoles().values().stream()
-			.distinct()
-			.forEach((role) -> validateMultiplicity(relationshipModel, relationshipLink.getRelationshipModel(), role))));
+		linksByModelAndRole.forEach((relationshipModel, links) -> {
+			List<EntityCharacteristics> entityCharacteristics = relationshipModel.getContent().getEntityCharacteristics();
+			boolean firstRoleUnbounded = Optional.of(entityCharacteristics)
+				.map(x->x.get(0))
+				.map(EntityCharacteristics::getLinkConstraints)
+				.map(LinkConstraints::getMultiplicity)
+				.map(Multiplicity::getUnbounded)
+				.orElse(Boolean.TRUE);
+			boolean secondRoleUnbounded =
+				Optional.of(entityCharacteristics)
+					.map(x->x.get(1))
+					.map(EntityCharacteristics::getLinkConstraints)
+					.map(LinkConstraints::getMultiplicity)
+					.map(Multiplicity::getUnbounded)
+					.orElse(Boolean.TRUE);
+
+			if (!firstRoleUnbounded || !secondRoleUnbounded) {
+				Map<String, RelationshipRole> uniqueRoles = new LinkedHashMap<>();
+				links.forEach(link -> link.getRoles().values()
+					.forEach(role -> uniqueRoles.putIfAbsent(role.getName() + "/" + role.getDocRef(), role)));
+				uniqueRoles.values().forEach(role ->
+					validateMultiplicity(relationshipModel, relationshipModel.getHeader().getId(), role));
+			}
+		});
 	}
 
 	private void validateMultiplicity(RelationshipModel relationshipModel, String linkModelName, RelationshipRole role) {
 		String relationshipModelName = relationshipModel.getHeader().getId();
 		EntityCharacteristics characteristicsByRole = findTargetEntityCharacteristicsByRole(relationshipModel, role.getName());
 
-		if (BooleanUtils.isNotTrue(characteristicsByRole.getLinkConstraints().getMultiplicity().getUnbounded())) {
-			Integer upperLimit = characteristicsByRole.getLinkConstraints().getMultiplicity().getUpperLimit();
+		boolean isUnbounded = BooleanUtils.isTrue(characteristicsByRole.getLinkConstraints().getMultiplicity().getUnbounded());
+		Integer upperLimit = characteristicsByRole.getLinkConstraints().getMultiplicity().getUpperLimit();
+		if (!isUnbounded && upperLimit != null) {
 			long currentCount = getNumberOfLinksPerRole(role, relationshipModelName);
-			if ((upperLimit != null) && currentCount > upperLimit) {
+			if (currentCount > upperLimit) {
 				throw RpcExceptionSupport.createException(ExceptionCodes.RELATIONSHIP_INVALID_LINK_EXCEPTION_CODE, ExceptionKeys.RELATIONSHIP_LINK_VALIDATION_ERROR_KEY, "Upper Limit Reached",
 					"Upper limit reached for role [%s] in relationship model [%s]. Document [%s] already has [%d] links; maximum is [%d]".formatted(
 						characteristicsByRole.getRole(), linkModelName, role.getDocRef(), currentCount, upperLimit));
@@ -138,20 +163,27 @@ import lombok.extern.slf4j.Slf4j;
 	}
 
 	private void validateDuplicatesAllowed(Map<RelationshipModel, Set<RelationshipLink>> linksByModel) {
-
-		linksByModel.forEach((relationshipModel, links) -> links.forEach(link -> {
-			List<? extends RelationshipRole> roleList = relationshipModel.getContent().getEntityCharacteristics().stream()
-				.map(EntityCharacteristics::getRole)
-				.map(r -> link.getRoles().get(r))
-				.toList();
-
-			if (relationshipLinkService.countByRoles(link.getRelationshipModel(), roleList.getFirst(), roleList.get(1)) > 1) {
-				throw RpcExceptionSupport.createException(ExceptionCodes.RELATIONSHIP_INVALID_LINK_EXCEPTION_CODE, ExceptionKeys.RELATIONSHIP_LINK_VALIDATION_ERROR_KEY,
-					"Duplicated link constraint violated",
-					"Creation of the link of model [%s] between [%s] and [%s] violates duplication constraint".formatted(
-						relationshipModel.getHeader().getId(), roleToString(roleList.getFirst()), roleToString(roleList.get(1))));
-			}
-		}));
+		linksByModel.forEach((relationshipModel, links) -> {
+			Map<String, List<? extends RelationshipRole>> uniqueRolePairs = new LinkedHashMap<>();
+			links.forEach(link -> {
+				List<? extends RelationshipRole> roleList = relationshipModel.getContent().getEntityCharacteristics().stream()
+					.map(EntityCharacteristics::getRole)
+					.map(r -> link.getRoles().get(r))
+					.toList();
+				String key = (roleList.getFirst() != null ? roleToString(roleList.getFirst()) : "null")
+					+ "|"
+					+ (roleList.get(1) != null ? roleToString(roleList.get(1)) : "null");
+				uniqueRolePairs.putIfAbsent(key, roleList);
+			});
+			uniqueRolePairs.values().forEach(roleList -> {
+				if (relationshipLinkService.countByRoles(relationshipModel.getHeader().getId(), roleList.getFirst(), roleList.get(1)) > 1) {
+					throw RpcExceptionSupport.createException(ExceptionCodes.RELATIONSHIP_INVALID_LINK_EXCEPTION_CODE, ExceptionKeys.RELATIONSHIP_LINK_VALIDATION_ERROR_KEY,
+						"Duplicated link constraint violated",
+						"Creation of the link of model [%s] between [%s] and [%s] violates duplication constraint".formatted(
+							relationshipModel.getHeader().getId(), roleToString(roleList.getFirst()), roleToString(roleList.get(1))));
+				}
+			});
+		});
 	}
 
 	private static String roleToString(RelationshipRole role) {

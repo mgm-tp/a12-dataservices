@@ -33,8 +33,8 @@ package com.mgmtp.a12.dataservices.utils.internal;
 
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -89,18 +89,33 @@ public class ModelUtils {
 	}
 
 	/**
-	 * @param modelHeaders All available document model headers. Supertypes and subtypes are computed from these headers.
-	 * @return Map of model name as a key and {@link ModelSubtypes} structure as a value.
-	 * 	This structure is capable of returning either direct subtypes or the whole type hierarchy.
+	 * Computes the full inheritance structure for the given model headers.
+	 *
+	 * The returned map preserves the `modelHeaders` order for header-derived keys: every header id is
+	 * registered in list order before annotation-based relationships are wired up. Types that appear
+	 * only as annotation references (not themselves present as a header) are appended after all
+	 * header-derived keys, in the order they are first encountered.
+	 *
+	 * This ordering contract is relied upon by {@link #validateHeterogeneity(List)} to produce
+	 * deterministic exception messages when an inheritance loop is detected.
+	 *
+	 * @param modelHeaders all available document model headers; supertypes and subtypes are derived from these
+	 * @return map of model name to {@link ModelSubtypes} structure capable of returning either direct
+	 *         subtypes or the full type hierarchy; keys follow the ordering described above
 	 */
 	@NonNull public static Map<String, ModelSubtypes> computeModelHeterogeneity(@NonNull List<? extends Header> modelHeaders) {
-		Map<String, ModelSubtypes> inheritanceStructureHolder = new HashMap<>();
+		// LinkedHashMap keeps the map keys in the order the headers are supplied. Every header is
+		// registered first (in list order), so supertypes/subtypes that are referenced only through
+		// annotations are appended afterwards without disturbing the order of the header keys.
+		Map<String, ModelSubtypes> inheritanceStructureHolder = new LinkedHashMap<>();
+		modelHeaders.forEach(header -> inheritanceStructureHolder.computeIfAbsent(header.getId(), ModelSubtypes::new));
 		modelHeaders.forEach(header -> {
-			ModelSubtypes annotatedType = inheritanceStructureHolder.computeIfAbsent(header.getId(), ModelSubtypes::new);
+			ModelSubtypes annotatedType = inheritanceStructureHolder.get(header.getId());
 			com.mgmtp.a12.dataservices.utils.internal.ModelUtils.getAnnotations(header)
 				.filter(a -> HETEROGENEITY_ANNOTATIONS.contains(a.getName()))
 				.filter(a -> StringUtils.isNotBlank(a.getValue()))
 				.forEach(annotation -> Arrays.stream(annotation.getValue().split(","))
+					.map(String::trim)
 					.filter(StringUtils::isNotBlank)
 					.forEach(annotationValues ->
 						chainSubTypes(inheritanceStructureHolder.computeIfAbsent(annotationValues, ModelSubtypes::new), annotatedType, annotation.getName())));
@@ -158,8 +173,9 @@ public class ModelUtils {
 		alreadyProcessed.add(modelSubtypes.getModelName());
 		modelSubtypes.getDirectSubtypes().forEach(subEntity -> {
 			if (alreadyProcessed.contains(subEntity.getModelName())) {
-				throw new InvalidInputException(ExceptionKeys.DOCUMENT_MODEL_HETEROGENEITY_ERROR_KEY, "Heterogeneity inheritance loop in model's %s chain: Nested model %s has subtype %s which is already in the chain of its supertypes.".formatted(
-					topLevelModelName, modelSubtypes.getModelName(), subEntity.getModelName()));
+				throw new InvalidInputException(ExceptionKeys.DOCUMENT_MODEL_HETEROGENEITY_ERROR_KEY,
+					"Heterogeneity inheritance loop in model's %s chain: Nested model %s has subtype %s which is already in the chain of its supertypes."
+						.formatted(topLevelModelName, modelSubtypes.getModelName(), subEntity.getModelName()));
 			}
 			validateHeterogeneity(subEntity, new HashSet<>(alreadyProcessed), topLevelModelName);
 		});

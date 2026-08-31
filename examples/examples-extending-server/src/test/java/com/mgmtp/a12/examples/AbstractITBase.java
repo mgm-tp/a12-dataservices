@@ -68,7 +68,6 @@ import static com.mgmtp.a12.dataservices.constants.PathConstants.BUSINESS_PARTNE
 @ContextConfiguration(initializers = EmbeddedPostgresInitializer.class)
 @TestPropertySource(properties = {
 	"spring.datasources.dataservices.embedded-postgres.enabled=true",
-	"spring.quartz.properties.org.quartz.jobStore.driverDelegateClass=org.quartz.impl.jdbcjobstore.PostgreSQLDelegate",
 	"spring.datasources.contentstore.embedded-postgres.enabled=true",
 	"spring.main.allow-bean-definition-overriding=true"
 })

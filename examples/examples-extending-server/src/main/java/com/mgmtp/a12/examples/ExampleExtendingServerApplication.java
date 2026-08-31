@@ -32,6 +32,8 @@
 package com.mgmtp.a12.examples;
 
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 
 import com.mgmtp.a12.dataservices.DataServicesApplication;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
@@ -42,11 +44,17 @@ import lombok.extern.slf4j.Slf4j;
  * Example Extending Server application. Extends the Data Services server with additional scan packages for custom components.
  */
 @Slf4j
-@DataServicesApplication(scanBasePackages = {
+@DataServicesApplication
+@ComponentScan(basePackages = {
 	DataServicesCoreProperties.DS_PACKAGE_PREFIX,
-	"com.mgmtp.a12.examples",
-	"com.mgmtp.a12.rmc"
+	"com.mgmtp.a12.examples"
 })
+@ComponentScan(basePackages = "com.mgmtp.a12.rmc", excludeFilters = {
+	@ComponentScan.Filter(pattern = "com\\.mgmtp\\.a12\\.rmc\\.workspacestructure\\.WorkspaceStructureConverter", type = FilterType.REGEX),
+	@ComponentScan.Filter(pattern = "com\\.mgmtp\\.a12\\.rmc\\.kernel\\.KernelModelsConverter", type = FilterType.REGEX),
+	@ComponentScan.Filter(pattern = "com\\.mgmtp\\.a12\\.rmc\\.metadata\\.MetadataConverter", type = FilterType.REGEX)
+})
+// Disable the converters for RMC models, as they are not needed in this example application.
 public class ExampleExtendingServerApplication {
 	/**
 	 * Starts the example server application with custom configuration.

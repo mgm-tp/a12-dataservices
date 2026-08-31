@@ -136,7 +136,7 @@ public abstract class AbstractDefaultDocumentServiceTest extends AbstractDataSer
 		documentRepositories.clear();
 		Mockito.reset(documentRepository, eventPublisher,
 			modelPermissionEvaluator, documentUtils, documentModelUtils, modelHeaderRepository, dataServicesDocumentFactory, documentSearchIndexBehaviour,
-			documentModelServiceFactory, uniqueConstraintValidator);
+			documentModelServiceFactory, uniqueConstraintValidator, documentModelLoader, documentModelResolver);
 	}
 
 	protected void compareDocumentV2(DocumentV2 oldDoc, DocumentV2 updatedDoc) {

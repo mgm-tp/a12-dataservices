@@ -54,6 +54,6 @@ import com.mgmtp.a12.dataservices.utils.internal.DocumentModelUtils;
 	}
 
 	@Override protected String getModelPath() {
-		return dataServicesCoreProperties.getModels().getMetadata().getDocument().getPath();
+		return dataServicesCoreProperties.getRmc().getMetadata().getResource();
 	}
 }

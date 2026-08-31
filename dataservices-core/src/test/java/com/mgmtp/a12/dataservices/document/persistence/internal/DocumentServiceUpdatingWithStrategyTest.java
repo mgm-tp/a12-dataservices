@@ -32,6 +32,7 @@
 package com.mgmtp.a12.dataservices.document.persistence.internal;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -60,7 +61,6 @@ import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocument;
 import com.mgmtp.a12.dataservices.document.persistence.DocumentComputationStrategy;
 import com.mgmtp.a12.dataservices.document.persistence.DocumentValidationStrategy;
 import com.mgmtp.a12.dataservices.model.metadata.DocumentMetadataConstants;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.entity.ModelHeaderEntity;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 import com.mgmtp.a12.model.header.Header;
 
@@ -87,9 +87,8 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of((oldDoc)));
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		when(kernelDocumentService.computeDocument(any(DocumentV2.class), Mockito.eq(locale))).then(AdditionalAnswers.returnsFirstArg());
-		when(attachmentSupport.collectAttachmentIDs(any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
+		when(attachmentSupport.collectAttachmentIDs(any(), any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
 
 		DataServicesDocument result = defaultDocumentService.update(docRef, updatedKernelDocument, locale,
 			DocumentValidationStrategy.DEFAULT_CONFIGURATION, DocumentComputationStrategy.DEFAULT_CONFIGURATION);
@@ -140,9 +139,8 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of((oldDoc)));
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		when(kernelDocumentService.compute(any(DocumentV2.class), Mockito.eq(locale))).then(AdditionalAnswers.returnsFirstArg());
-		when(attachmentSupport.collectAttachmentIDs(any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
+		when(attachmentSupport.collectAttachmentIDs(any(), any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
 
 		DataServicesDocument result = defaultDocumentService.update(docRef, updatedKernelDocument, locale,
 			DocumentValidationStrategy.DEFAULT_CONFIGURATION, DocumentComputationStrategy.FULL_COMPUTATION);
@@ -168,8 +166,7 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of((oldDoc)));
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
-		when(attachmentSupport.collectAttachmentIDs(any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
+		when(attachmentSupport.collectAttachmentIDs(any(), any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
 
 		DataServicesDocument result = defaultDocumentService.update(docRef, updatedKernelDocument, locale,
 			DocumentValidationStrategy.DEFAULT_CONFIGURATION, DocumentComputationStrategy.NO_COMPUTATION);
@@ -195,9 +192,8 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of((oldDoc)));
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		when(kernelDocumentService.computeDocument(any(DocumentV2.class), Mockito.eq(locale))).then(AdditionalAnswers.returnsFirstArg());
-		when(attachmentSupport.collectAttachmentIDs(any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
+		when(attachmentSupport.collectAttachmentIDs(any(), any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
 
 		DataServicesDocument result = defaultDocumentService.update(docRef, updatedKernelDocument, locale,
 			DocumentValidationStrategy.FULL_VALIDATION, DocumentComputationStrategy.DEFAULT_CONFIGURATION);
@@ -224,9 +220,8 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of((oldDoc)));
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		when(kernelDocumentService.computeDocument(any(DocumentV2.class), Mockito.eq(locale))).then(AdditionalAnswers.returnsFirstArg());
-		when(attachmentSupport.collectAttachmentIDs(any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
+		when(attachmentSupport.collectAttachmentIDs(any(), any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
 
 		DataServicesDocument result = defaultDocumentService.update(docRef, updatedKernelDocument, locale,
 			DocumentValidationStrategy.PARTIAL_VALIDATION, DocumentComputationStrategy.DEFAULT_CONFIGURATION);
@@ -253,9 +248,8 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of((oldDoc)));
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		when(kernelDocumentService.computeDocument(any(DocumentV2.class), Mockito.eq(locale))).then(AdditionalAnswers.returnsFirstArg());
-		when(attachmentSupport.collectAttachmentIDs(any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
+		when(attachmentSupport.collectAttachmentIDs(any(), any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
 
 		DataServicesDocument result = defaultDocumentService.update(docRef, updatedKernelDocument, locale,
 			DocumentValidationStrategy.NO_VALIDATION, DocumentComputationStrategy.DEFAULT_CONFIGURATION);
@@ -279,8 +273,7 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 				DocumentValidationStrategy.DEFAULT_CONFIGURATION, DocumentComputationStrategy.DEFAULT_CONFIGURATION));
 
 		verify(documentRepository, never()).update(any());
-		verify(documentPermissionEvaluator, times(1)).checkDocumentUpdatePermissionByModel(testModelName);
-		verifyNoInteractions(eventPublisher, modelPermissionEvaluator, kernelDocumentService,
+		verifyNoInteractions(eventPublisher, modelPermissionEvaluator, documentPermissionEvaluator, kernelDocumentService,
 			attachmentHandler, attachmentSupport);
 	}
 
@@ -312,7 +305,6 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of(createDataServicesDocument(docRef, null)));
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 
 		doThrow(AccessDeniedException.class)
 			.when(modelPermissionEvaluator)
@@ -324,7 +316,7 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 		verify(documentPermissionEvaluator).checkDocumentUpdatePermission(any(), any(), any());
 		verify(documentRepository).supports(updatedKernelDocument);
 		verify(eventPublisher).publishEvent(any(DocumentBeforeUpdateEvent.class));
-		verify(modelPermissionEvaluator).checkModelReadPermission(headerEntity);
+		verify(modelPermissionEvaluator).checkModelReadPermission(any(Header.class));
 		verify(documentRepository, never()).update(any());
 		verifyNoMoreInteractions(documentPermissionEvaluator, documentRepository, eventPublisher, modelPermissionEvaluator);
 	}
@@ -336,7 +328,7 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of(createDataServicesDocument(docRef, null)));
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.empty());
+		Mockito.doThrow(new NotFoundException("Model not found")).when(documentModelResolver).loadModel(testModelName);
 
 		Assert.assertThrows(NotFoundException.class, () ->
 			defaultDocumentService.update(docRef, updatedKernelDocument, null,
@@ -356,7 +348,6 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of(createDataServicesDocument(docRef, null)));
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		when(documentModelUtils.isAbstract(any())).thenReturn(true);
 
 		Assert.assertThrows(InvalidInputException.class, () ->
@@ -366,7 +357,7 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 		verify(documentPermissionEvaluator).checkDocumentUpdatePermission(any(), any(), any());
 		verify(documentRepository).supports(updatedKernelDocument);
 		verify(eventPublisher).publishEvent(any(DocumentBeforeUpdateEvent.class));
-		verify(modelPermissionEvaluator).checkModelReadPermission(headerEntity);
+		verify(modelPermissionEvaluator).checkModelReadPermission(any(Header.class));
 		verify(documentModelUtils).isAbstract(any());
 		verify(documentRepository, never()).update(any());
 		verifyNoMoreInteractions(documentPermissionEvaluator, documentRepository, eventPublisher, modelPermissionEvaluator);
@@ -391,9 +382,8 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 		DataServicesDocument oldDataServiceDocument = createDataServicesDocument(docRef, oldKernelDocument);
 
 		when(documentRepository.supports(any())).thenReturn(true);
-		when(modelHeaderRepository.findById(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL)).thenReturn(Optional.of(headerEntity));
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of(oldDataServiceDocument));
-		when(attachmentSupport.collectAttachmentIDs(any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
+		when(attachmentSupport.collectAttachmentIDs(any(), any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
 		when(kernelDocumentService.computeDocument(any(DocumentV2.class), Mockito.eq(locale))).then(AdditionalAnswers.returnsFirstArg());
 
 		DataServicesDocument result = defaultDocumentService.update(docRef, List.of(documentPart), locale,
@@ -414,8 +404,7 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 			DocumentValidationStrategy.DEFAULT_CONFIGURATION, DocumentComputationStrategy.DEFAULT_CONFIGURATION));
 
 		verify(documentRepository, times(0)).update(any());
-		verify(documentPermissionEvaluator, times(1)).checkDocumentPartialUpdatePermissionByModel(testModelName);
-		verifyNoInteractions(modelPermissionEvaluator, eventPublisher, modelHeaderRepository,
+		verifyNoInteractions(documentPermissionEvaluator, modelPermissionEvaluator, eventPublisher, modelHeaderRepository,
 			documentServiceFactory, documentUtils);
 	}
 
@@ -444,7 +433,6 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of(createDataServicesDocument(docRef, null)));
 		when(documentRepository.supports(any())).thenReturn(true);
-		when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 
 		defaultDocumentService.update(new DocumentReference(testModelName, "documentId"), List.of(documentPart), null,
 			DocumentValidationStrategy.DEFAULT_CONFIGURATION, DocumentComputationStrategy.DEFAULT_CONFIGURATION);
@@ -464,7 +452,6 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.of(createDataServicesDocument(docRef, oldKernelDocument)));
 		when(documentRepository.supports(any())).thenReturn(true);
-		when(modelHeaderRepository.findById(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL)).thenReturn(Optional.of(new ModelHeaderEntity()));
 		when(documentModelUtils.isAbstract(any())).thenReturn(true);
 
 		Assert.assertThrows(InvalidInputException.class, () -> defaultDocumentService.update(docRef, List.of(), null,
@@ -494,16 +481,16 @@ public class DocumentServiceUpdatingWithStrategyTest extends AbstractDefaultDocu
 		ArgumentCaptor<DocumentAfterRepositoryUpdateEvent> documentAfterRepositoryUpdateEventCaptor =
 			ArgumentCaptor.forClass(DocumentAfterRepositoryUpdateEvent.class);
 
-		verify(attachmentSupport, times(2)).collectAttachmentIDs(collectAttachmentIDsCaptor.capture());
+		verify(attachmentSupport, times(2)).collectAttachmentIDs(collectAttachmentIDsCaptor.capture(), any());
 		Assert.assertEquals(collectAttachmentIDsCaptor.getAllValues().size(), 2);
 		verify(attachmentHandler).synchronizeAttachments(
-			Mockito.eq(uploadAttachmentIds),
-			Mockito.eq(existedAttachmentIds),
+			Mockito.eq(new HashSet<>(uploadAttachmentIds)),
+			Mockito.eq(new HashSet<>(existedAttachmentIds)),
 			ArgumentMatchers.argThat(m ->
 				m.equals(updatedDataServicesDocument.getMetadata().getDocRef())
 			)
 		);
-		verify(modelPermissionEvaluator).checkModelReadPermission(headerEntity);
+		verify(modelPermissionEvaluator).checkModelReadPermission(any(Header.class));
 		verify(eventPublisher).publishEvent(documentBeforeUpdateEventCaptor.capture());
 		verify(eventPublisher).publishEvent(documentAfterUpdateEventCaptor.capture());
 		verify(eventPublisher).publishEvent(documentAfterRepositoryUpdateEventCaptor.capture());

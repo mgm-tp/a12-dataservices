@@ -52,8 +52,6 @@ import com.mgmtp.a12.dataservices.EmbeddedPostgresInitializer;
 import lombok.SneakyThrows;
 
 @TestPropertySource(properties = {
-	"spring.datasources.dataservices.embedded-postgres.enabled=true",
-	"spring.datasources.contentstore.embedded-postgres.enabled=true",
 	"spring.datasources.dataservices.embedded-postgres.connect-config.autosave=always",
 	"spring.datasources.dataservices.embedded-postgres.locale-c-type=en_US.UTF-8",
 	"spring.datasources.dataservices.embedded-postgres.locale-collate=en_US.UTF-8"

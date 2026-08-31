@@ -78,10 +78,9 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 		DocumentV2 kernelDocument = loadDocumentV2(
 			testModelName, DOCUMENT_FILENAME);
 
-		Mockito.when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		Mockito.when(documentRepository.supports(any())).thenReturn(true);
 		Mockito.when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		Mockito.when(documentModelUtils.isAbstract(headerEntity)).thenReturn(false);
+		Mockito.when(documentModelUtils.isAbstract(any())).thenReturn(false);
 		Mockito.when(kernelDocumentService.computeDocument(Mockito.any(DocumentV2.class), Mockito.eq(null))).then(AdditionalAnswers.returnsFirstArg());
 
 		DataServicesDocument result = defaultDocumentService.create(kernelDocument, null);
@@ -91,15 +90,14 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 			return true;
 		}));
 		Mockito.verify(documentRepository, Mockito.times(1)).supports(kernelDocument);
-		Mockito.verify(modelHeaderRepository, Mockito.times(1)).findById(testModelName);
-		Mockito.verify(documentModelUtils, Mockito.times(1)).isAbstract(headerEntity);
+		Mockito.verify(documentModelUtils, Mockito.times(1)).isAbstract(any());
 		Mockito.verify(documentUtils, Mockito.times(1)).generateDocRef(Mockito.argThat(
 			document -> {
 				Assert.assertTrue(document.getId().isEmpty());
 				return document.getDocumentModelId().equals(testModelName);
 			}
 		));		Mockito.verify(documentPermissionEvaluator, Mockito.times(1)).checkDocumentCreatePermission(kernelDocument);
-		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(headerEntity);
+		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(any(Header.class));
 
 		ArgumentCaptor<DocumentBeforeCreateEvent> documentBeforeCreateEventCaptor = ArgumentCaptor.forClass(DocumentBeforeCreateEvent.class);
 		ArgumentCaptor<DocumentAfterCreateEvent> documentAfterCreateEventCaptor = ArgumentCaptor.forClass(DocumentAfterCreateEvent.class);
@@ -136,10 +134,9 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 			testModelName, DOCUMENT_FILENAME);
 		kernelDocument = kernelDocument.withId(documentId);
 
-		Mockito.when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		Mockito.when(documentRepository.supports(any())).thenReturn(true);
 		Mockito.when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		Mockito.when(documentModelUtils.isAbstract(headerEntity)).thenReturn(false);
+		Mockito.when(documentModelUtils.isAbstract(any())).thenReturn(false);
 		Mockito.when(kernelDocumentService.computeDocument(Mockito.any(DocumentV2.class), Mockito.eq(null))).then(AdditionalAnswers.returnsFirstArg());
 
 		DataServicesDocument result = defaultDocumentService.create(kernelDocument, null);
@@ -149,8 +146,7 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 			return true;
 		}));
 		Mockito.verify(documentRepository, Mockito.times(1)).supports(kernelDocument);
-		Mockito.verify(modelHeaderRepository, Mockito.times(1)).findById(testModelName);
-		Mockito.verify(documentModelUtils, Mockito.times(1)).isAbstract(headerEntity);
+		Mockito.verify(documentModelUtils, Mockito.times(1)).isAbstract(any());
 		Mockito.verify(documentUtils, Mockito.times(1)).generateDocRef(Mockito.argThat(
 			document -> {
 				Assert.assertTrue(document.getId().isPresent());
@@ -158,7 +154,7 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 			}
 		));
 		Mockito.verify(documentPermissionEvaluator, Mockito.times(1)).checkDocumentCreatePermission(kernelDocument);
-		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(headerEntity);
+		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(any(Header.class));
 
 		ArgumentCaptor<DocumentBeforeCreateEvent> documentBeforeCreateEventCaptor = ArgumentCaptor.forClass(DocumentBeforeCreateEvent.class);
 		ArgumentCaptor<DocumentAfterCreateEvent> documentAfterCreateEventCaptor = ArgumentCaptor.forClass(DocumentAfterCreateEvent.class);
@@ -190,7 +186,6 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 			.build();
 
 		Mockito.when(documentRepository.supports(any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 
 		Mockito.doThrow(AccessDeniedException.class)
 			.when(modelPermissionEvaluator)
@@ -205,7 +200,7 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 		Mockito.verify(documentRepository, Mockito.times(1)).supports(kernelDocument);
 		Mockito.verifyNoMoreInteractions(documentRepository);
 		Mockito.verify(documentPermissionEvaluator, Mockito.times(1)).checkDocumentCreatePermission(kernelDocument);
-		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(headerEntity);
+		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(any(Header.class));
 		Mockito.verify(eventPublisher, Mockito.times(1)).publishEvent(any(DocumentBeforeCreateEvent.class));
 		Mockito.verifyNoMoreInteractions(eventPublisher);
 	}
@@ -237,8 +232,7 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 	@Test
 	public void testDocumentCreate_modelIsAbstract() {
 		Mockito.when(documentRepository.supports(any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
-		Mockito.when(documentModelUtils.isAbstract(headerEntity)).thenReturn(true);
+		Mockito.when(documentModelUtils.isAbstract(any())).thenReturn(true);
 		DocumentReference documentReference = new DocumentReference(testModelName, "1");
 		DefaultDataServicesDocument dataServicesDocument = createDataServicesDocument(documentReference, null);
 		DocumentV2 kernelDocument = dataServicesDocument.getKernelDocument();
@@ -258,7 +252,7 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 		DocumentReference documentReference = new DocumentReference(testModelName, "1");
 
 		Mockito.when(documentRepository.supports(any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.empty());
+		Mockito.doThrow(new NotFoundException("Model not found")).when(documentModelResolver).loadModel(testModelName);
 
 		DefaultDataServicesDocument dataServicesDocument = createDataServicesDocument(documentReference, null);
 		DocumentV2 kernelDocument = dataServicesDocument.getKernelDocument();
@@ -276,7 +270,7 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 
 	@Test public void testDocumentCreate_testDocumentValidationException() {
 		Mockito.when(documentRepository.supports(any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
+		Mockito.when(documentModelUtils.isAbstract(any())).thenReturn(false);
 
 		DocumentReference documentReference = DocumentReference.builder()
 			.documentModelName(testModelName)
@@ -311,10 +305,9 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 
 		DocumentV2 kernelDocument = loadDocumentV2(testModelName, DOCUMENT_FILENAME);
 
-		Mockito.when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		Mockito.when(documentRepository.supports(any())).thenReturn(true);
 		Mockito.when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		Mockito.when(documentModelUtils.isAbstract(headerEntity)).thenReturn(false);
+		Mockito.when(documentModelUtils.isAbstract(any())).thenReturn(false);
 		Mockito.when(kernelDocumentService.computeDocument(Mockito.any(DocumentV2.class), Mockito.eq(null)))
 			.then(AdditionalAnswers.returnsFirstArg());
 
@@ -335,10 +328,9 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 
 		DocumentV2 kernelDocument = loadDocumentV2(testModelName, DOCUMENT_FILENAME);
 
-		Mockito.when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		Mockito.when(documentRepository.supports(any())).thenReturn(true);
 		Mockito.when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
-		Mockito.when(documentModelUtils.isAbstract(headerEntity)).thenReturn(false);
+		Mockito.when(documentModelUtils.isAbstract(any())).thenReturn(false);
 		Mockito.when(kernelDocumentService.computeDocument(Mockito.any(DocumentV2.class), Mockito.eq(null)))
 			.then(AdditionalAnswers.returnsFirstArg());
 		Mockito.doThrow(new UniqueConstraintViolationException("c1", testModelName))

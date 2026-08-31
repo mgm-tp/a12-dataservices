@@ -165,9 +165,7 @@ public class InfinispanCacheIT extends AbstractSpringContextIT {
 		new ApplicationContextRunner()
 			.withConfiguration(AutoConfigurations.of(InfinispanCacheConfiguration.class))
 			.withPropertyValues("spring.cache.type=none", "spring.profiles.active=no_cache")
-			.run(ctx -> {
-				assertThat(ctx).doesNotHaveBean(SpringEmbeddedCacheManager.class);
-			});
+			.run(ctx -> assertThat(ctx).doesNotHaveBean(SpringEmbeddedCacheManager.class));
 	}
 
 	@Test(description = "Should start without errors in single-pod mode: "

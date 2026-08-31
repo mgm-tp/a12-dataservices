@@ -19,3 +19,7 @@ Additionally, you can change timeout by:
 ----
 spring.datasources.dataservices.hikari.connectionTimeout=
 ----
+
+NOTE: When using JDBC job store (the default, `spring.quartz.job-store-type=jdbc`), the Quartz
+`org.quartz.jobStore.driverDelegateClass` is automatically set to `org.quartz.impl.jdbcjobstore.PostgreSQLDelegate`
+by the DataServices Quartz autoconfiguration. No manual configuration is required.

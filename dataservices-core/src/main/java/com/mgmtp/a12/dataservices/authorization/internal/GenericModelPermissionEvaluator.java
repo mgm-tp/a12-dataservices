@@ -34,13 +34,13 @@ package com.mgmtp.a12.dataservices.authorization.internal;
 import org.springframework.stereotype.Component;
 
 import com.mgmtp.a12.dataservices.model.GenericModel;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.persistence.IModelReadRepository;
 import com.mgmtp.a12.uaa.authorization.AuthorizationService;
 
 @Component public class GenericModelPermissionEvaluator extends AbstractModelPermissionEvaluator<GenericModel> {
 
 	public GenericModelPermissionEvaluator(AuthorizationService authorizationService, CachedPermissionEvaluator cachedPermissionEvaluator,
-		ModelHeaderJpaRepository modelHeaderRepository) {
-		super(authorizationService, cachedPermissionEvaluator, modelHeaderRepository);
+		IModelReadRepository<GenericModel> modelReadRepository) {
+		super(authorizationService, cachedPermissionEvaluator, modelReadRepository);
 	}
 }

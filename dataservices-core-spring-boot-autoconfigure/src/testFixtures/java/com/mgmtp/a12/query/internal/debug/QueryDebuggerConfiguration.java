@@ -416,22 +416,6 @@ import tools.jackson.dataformat.yaml.YAMLWriteFeature;
 			@Override public boolean hasDocumentQueryPermission(String documentModel) {
 				return true;
 			}
-
-			@Override public void checkDocumentDeletePermissionByModel(String documentModel) {
-
-			}
-
-			@Override public void checkDocumentUpdatePermissionByModel(String documentModel) {
-
-			}
-
-			@Override public void checkDocumentCreatePermissionByModel(String documentModel) {
-
-			}
-
-			@Override public void checkDocumentPartialUpdatePermissionByModel(String documentModel) {
-
-			}
 		};
 	}
 }

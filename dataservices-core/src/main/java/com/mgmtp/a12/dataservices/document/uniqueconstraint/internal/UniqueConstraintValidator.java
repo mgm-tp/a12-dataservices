@@ -44,8 +44,6 @@ import java.util.Map;
 import java.util.SequencedCollection;
 import java.util.stream.Collectors;
 
-import jakarta.annotation.Nullable;
-
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
@@ -62,6 +60,7 @@ import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
 import com.mgmtp.a12.kernel.md.model.api.IDocumentUniquenessCriterion;
 import com.mgmtp.a12.kernel.md.model.api.ILocalizedTextMap;
 
+import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -141,6 +140,7 @@ public class UniqueConstraintValidator {
 		}
 
 		documentUniqueConstraintJpaRepository.deleteByDocumentReference(docRef);
+		documentUniqueConstraintJpaRepository.flush();
 		doInsert(criteria, documentModelName, document, docRef, locale);
 	}
 
@@ -278,14 +278,21 @@ public class UniqueConstraintValidator {
 	}
 
 	private String sha256hex(String input) {
-		try {
-			MessageDigest digest = MessageDigest.getInstance(SHA_256);
-			byte[] hashBytes = digest.digest(input.getBytes(StandardCharsets.UTF_8));
-			return HexFormat.of().formatHex(hashBytes);
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException("SHA-256 algorithm not available", e);
-		}
+		MessageDigest digest = DIGEST_LOCAL.get();
+		digest.reset();
+		byte[] hashBytes = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+		return HexFormat.of().formatHex(hashBytes);
 	}
+
+	private static final ThreadLocal<MessageDigest> DIGEST_LOCAL =
+		ThreadLocal.withInitial(() -> {
+			try {
+				return MessageDigest.getInstance(SHA_256);
+			}
+			catch (NoSuchAlgorithmException e) {
+				throw new IllegalStateException(SHA_256 + " algorithm not available", e);
+			}
+		});
 
 	private List<IDocumentUniquenessCriterion> getConstraints(String modelName) {
 		return documentModelReadRepository.readModel(modelName).getContent().getDocumentUniquenessCriteria();

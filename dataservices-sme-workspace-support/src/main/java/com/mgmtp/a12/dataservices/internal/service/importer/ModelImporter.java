@@ -41,6 +41,7 @@ import org.springframework.stereotype.Component;
 import com.mgmtp.a12.dataservices.initialization.internal.ModelImportConfiguration;
 import com.mgmtp.a12.dataservices.initialization.internal.RuntimeModelImporter;
 import com.mgmtp.a12.dataservices.model.events.ModelsAfterImportEvent;
+import com.mgmtp.a12.dataservices.model.internal.BulkModelOperationContext;
 import com.mgmtp.a12.dataservices.wcf.domain.ModelTuple;
 import com.mgmtp.a12.model.header.Header;
 
@@ -67,19 +68,24 @@ import lombok.extern.slf4j.Slf4j;
 		if (models.isEmpty()) {
 			return;
 		}
-		Set<Header> importedHeaders = new HashSet<>();
-		for (ModelTuple modelTuple : models.values()) {
-			try {
-				Header header = runtimeModelImporter.importRuntimeModel(modelTuple.getContent(), configuration);
-				if (header != null) {
-					importedHeaders.add(header);
+		BulkModelOperationContext.disable();
+		try {
+			Set<Header> importedHeaders = new HashSet<>();
+			for (ModelTuple modelTuple : models.values()) {
+				try {
+					Header header = runtimeModelImporter.importRuntimeModel(modelTuple.getContent(), configuration);
+					if (header != null) {
+						importedHeaders.add(header);
+					}
+				} catch (Exception e) {
+					log.warn("Failed to import model {}: {}", modelTuple.getHeader().getId(), e.getMessage(), e);
 				}
-			} catch (Exception e) {
-				log.warn("Failed to import model {}: {}", modelTuple.getHeader().getId(), e.getMessage(), e);
 			}
-		}
-		if (!importedHeaders.isEmpty()) {
-			eventPublisher.publishEvent(new ModelsAfterImportEvent(importedHeaders));
+			if (!importedHeaders.isEmpty()) {
+				eventPublisher.publishEvent(new ModelsAfterImportEvent(importedHeaders));
+			}
+		} finally {
+			BulkModelOperationContext.enable();
 		}
 	}
 }

@@ -169,9 +169,20 @@ public class DocumentSearchIndexBehaviour extends AbstractIndexBehavior {
 	}
 
 	public void dropDocumentFields(DataServicesDocument document) {
-		String docRef = document.getMetadata().getDocRef().toString();
-		documentSearchJpaRepository.deleteByDocRef(docRef);
-		documentFieldsJpaRepository.deleteDocumentFieldEntitiesByDocRef(docRef);
+		documentFieldsJpaRepository.deleteDocumentFieldEntitiesByDocRef(document.getMetadata().getDocRef().toString());
+	}
+
+	/**
+	 * Removes the `document_search` index row for the given document, leaving the `document_fields` rows untouched.
+	 *
+	 * On the update path the `document_search` row is replaced by the upsert performed in {@link #saveDocumentFields},
+	 * so this explicit delete is only required for the delete path. Use {@link #dropDocumentFields} to remove the
+	 * range-field rows.
+	 *
+	 * @param document the document whose `document_search` row should be removed
+	 */
+	public void dropDocumentSearch(DataServicesDocument document) {
+		documentSearchJpaRepository.deleteByDocRef(document.getMetadata().getDocRef().toString());
 	}
 
 	private Pair<DocumentSearchEntity, List<DocumentFieldEntity>> getEntitiesToPersist(IDocumentModelSearchService documentModelSearchService,

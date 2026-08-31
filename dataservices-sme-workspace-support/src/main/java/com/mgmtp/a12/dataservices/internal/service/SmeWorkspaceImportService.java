@@ -46,6 +46,7 @@ import org.apache.commons.lang3.time.StopWatch;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,10 +55,12 @@ import com.mgmtp.a12.dataservices.attachment.internal.jpa.repository.AttachmentA
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.repository.AttachmentHeaderJpaRepository;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.repository.AttachmentReferenceJpaRepository;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.repository.DirtyAttachmentJpaRepository;
+import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
 import com.mgmtp.a12.dataservices.common.exception.UnexpectedException;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.document.persistence.internal.DocumentJpaRepository;
 import com.mgmtp.a12.dataservices.document.persistence.internal.DocumentUniqueConstraintJpaRepository;
+import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.internal.service.exporter.AttachmentExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.DocumentExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.LinkExporter;
@@ -75,6 +78,7 @@ import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.reposito
 import com.mgmtp.a12.dataservices.wcf.WorkspaceConversionService;
 import com.mgmtp.a12.uaa.authentication.backend.BackendAuthenticationService;
 
+import jakarta.persistence.PersistenceException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -127,9 +131,16 @@ import lombok.extern.slf4j.Slf4j;
 				dataServicesCoreProperties.getAuthorization().getBackendJob().getPrincipal().getUsername(),
 				() -> {
 					prepareWorkspace(inputStream, tempDirectory);
+					entityManager.flush();
 					log.debug("SME Workspace imported in {}", sw.formatTime());
 					return true;
 				});
+		} catch (DataIntegrityViolationException | PersistenceException e) {
+			// entityManager.flush() is a raw JPA call, not a Spring Data repository method, so Spring's
+			// exception translation doesn't apply here: Hibernate wraps constraint violations as
+			// PersistenceException rather than the Spring-translated DataIntegrityViolationException.
+			log.debug("SME Workspace import failed due to database constraint violation: {}", e.getMessage(), e);
+			throw new InvalidInputException(ExceptionKeys.SME_WORKSPACE_IMPORT_ERROR_KEY, "Cannot import workspace data. The target database must be empty before importing.");
 		} finally {
 			FileUtils.deleteDirectory(tempDirectory.toFile());
 		}

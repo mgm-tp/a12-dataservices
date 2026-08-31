@@ -117,9 +117,9 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 		RelationshipLink relationshipLink = load(id);
 		DocumentReference originalLinkDocumentDocRef = relationshipLink.getLinkDocumentDocRef();
 
-		RelationshipValidationSupport.validateLinkCharacteristic(linkDescriptor);
-		RelationshipValidationSupport.validateLink(relationshipLink, linkDescriptor);
-		RelationshipValidationSupport.validateLinkDocument(linkDocument, relationshipModel);
+		DefaultRelationshipValidationSupport.validateLinkCharacteristic(linkDescriptor);
+		DefaultRelationshipValidationSupport.validateLink(relationshipLink, linkDescriptor);
+		DefaultRelationshipValidationSupport.validateLinkDocument(linkDocument, relationshipModel);
 
 		DocumentReference newLinkDocRef = (Objects.isNull(linkDocument) || linkDocument.isBlank()) ?
 			null :
@@ -159,7 +159,7 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 			);
 		}
 
-		RelationshipValidationSupport.validateLinkCharacteristic(linkDescriptor);
+		DefaultRelationshipValidationSupport.validateLinkCharacteristic(linkDescriptor);
 		RelationshipLink relationshipLink = relationshipLinkFactory.createLink(linkDescriptor, originalLink.getLinkDocumentDocRef());
 		RelationshipLink newLink = createInRepository(relationshipLink);
 
@@ -258,8 +258,11 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 		RelationshipLink createdLink = repository.create(relationshipLink);
 		RelationshipModel relationshipModel = modelLoader.loadModel(relationshipLink.getRelationshipModel());
 		eventPublisher.publishEvent(new RelationshipLinkAfterCreateEvent(relationshipModel, createdLink));
-		log.debug("Relationship Link has been created for relationship [{}] between documents {}", relationshipModel.getHeader().getId(),
-			relationshipLink.getRoles().values().stream().map(RelationshipRole::getDocRef).toArray());
+		if (log.isDebugEnabled()) {
+			log.debug("Relationship Link has been created for relationship [{}] between documents {}",
+				relationshipModel.getHeader().getId(),
+				relationshipLink.getRoles().values().stream().map(RelationshipRole::getDocRef).toArray());
+		}
 		return createdLink;
 	}
 

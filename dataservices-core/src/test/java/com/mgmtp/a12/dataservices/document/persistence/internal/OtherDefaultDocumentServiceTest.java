@@ -121,11 +121,12 @@ public class OtherDefaultDocumentServiceTest extends AbstractDefaultDocumentServ
 		defaultDocumentService.delete(docRef);
 
 		verify(documentRepository, times(1)).delete(docRef);
-		verify(documentPermissionEvaluator, times(0)).checkDocumentDeletePermissionByModel(any());
 		verify(documentPermissionEvaluator, times(1)).checkDocumentDeletePermission(dataServicesDocument);
 		verify(modelPermissionEvaluator, times(1)).checkModelReadPermission(testModelName);
 		verify(attachmentHandler, times(1)).deleteAttachmentsForDocument(
 			ArgumentMatchers.argThat(doc -> doc.fieldValue(DocumentMetadataConstants.DOCREF_METADATA_PATH).equals(docRef.toString())), eq(docRef));
+		verify(documentSearchIndexBehaviour, times(1)).dropDocumentSearch(dataServicesDocument);
+		verify(documentSearchIndexBehaviour, times(1)).dropDocumentFields(dataServicesDocument);
 
 		ArgumentCaptor<DocumentBeforeDeleteEvent> documentBeforeDeleteEventCaptor = ArgumentCaptor.forClass(DocumentBeforeDeleteEvent.class);
 		verify(eventPublisher, times(1)).publishEvent(documentBeforeDeleteEventCaptor.capture());
@@ -149,22 +150,7 @@ public class OtherDefaultDocumentServiceTest extends AbstractDefaultDocumentServ
 		defaultDocumentService.delete(new DocumentReference("TestModel/1"));
 
 		verify(modelPermissionEvaluator, times(1)).checkModelReadPermission(any(String.class));
-		verify(documentPermissionEvaluator, times(1)).checkDocumentDeletePermissionByModel(any(String.class));
-		verifyNoInteractions(eventPublisher, attachmentHandler);
-	}
-
-	@Test
-	public void testDocumentDelete_noDocumentDeletePermissionByModel() {
-		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.empty());
-		doThrow(AccessDeniedException.class)
-			.when(documentPermissionEvaluator)
-			.checkDocumentDeletePermissionByModel(any(String.class));
-
-		assertThrows(AccessDeniedException.class, () -> defaultDocumentService.delete(new DocumentReference("TestModel/1")));
-
-		verify(modelPermissionEvaluator, times(1)).checkModelReadPermission(any(String.class));
-		verify(documentPermissionEvaluator, times(1)).checkDocumentDeletePermissionByModel(any(String.class));
-		verifyNoInteractions(eventPublisher, attachmentHandler);
+		verifyNoInteractions(documentPermissionEvaluator, eventPublisher, attachmentHandler);
 	}
 
 	@Test

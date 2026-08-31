@@ -37,7 +37,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.Reader;
 import java.io.StringReader;
-import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,6 +61,7 @@ import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.FileUrlResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.ResourcePatternResolver;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
@@ -97,7 +97,6 @@ import com.mgmtp.a12.dataservices.document.persistence.internal.DocumentUniqueCo
 import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
 import com.mgmtp.a12.dataservices.document.support.internal.DefaultDocumentSupport;
 import com.mgmtp.a12.dataservices.experimental.ListIProblemReporter;
-
 import com.mgmtp.a12.dataservices.initialization.internal.ModelImportConfiguration;
 import com.mgmtp.a12.dataservices.initialization.internal.RuntimeModelImporter;
 import com.mgmtp.a12.dataservices.internal.configuration.SmeWorkspaceProperties;
@@ -156,6 +155,7 @@ import com.mgmtp.a12.uaa.authentication.user.LocalUser;
 import com.mgmtp.a12.uaa.authentication.user.LocalUserManager;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceException;
 import jakarta.servlet.http.HttpServletRequest;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -169,6 +169,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -306,7 +307,7 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 		return attachmentHeader;
 	}
 
-	private void setupCommonMocksForImport(Path metadataFile, Path roleFile, Path adminFile) throws IOException, URISyntaxException, HeaderParseException {
+	private void setupCommonMocksForImport(Path metadataFile, Path roleFile, Path adminFile) throws IOException, HeaderParseException {
 		doReturn(mock(Header.class))
 			.when(runtimeModelImporter).importRuntimeModel(anyString(), any(ModelImportConfiguration.class));
 		dataServicesRelationshipLink = Mockito.mock(DataServicesRelationshipLink.class);
@@ -415,15 +416,6 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 		void assertAllChecked() {
 			assertTrue(hadCheckMetadata || hadCheckDocument || hadCheckAttachment || hadCheckLinks || hadCheckRoles || hadCheckUsers || hadCheckModels);
 		}
-
-		void assertExportAllChecked() {
-			assertTrue(hadCheckMetadata);
-			assertTrue(hadCheckAttachment);
-			assertTrue(hadCheckDocument);
-			assertTrue(hadCheckLinks);
-			assertTrue(hadCheckRoles);
-			assertTrue(hadCheckUsers);
-		}
 	}
 
 	private void verifyExportedTarContent(ByteArrayOutputStream outputStream, AttachmentHeaderEntity attachmentHeader,
@@ -470,7 +462,7 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 		context.assertAllChecked();
 	}
 
-	private void verifyMetadataEntry(byte[] content, AttachmentHeaderEntity attachmentHeader) throws IOException {
+	private void verifyMetadataEntry(byte[] content, AttachmentHeaderEntity attachmentHeader) {
 		SmeWorkspaceMetadata metadata = jsonMapper.readValue(content, SmeWorkspaceMetadata.class);
 		assertEquals(metadata.getDocuments().size(), 3);
 		assertEquals(metadata.getAttachments().size(), 1);
@@ -479,13 +471,13 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 		assertEquals(metadata.getAttachments().get(attachmentHeader.getId()).getAnnotations().getFirst().getValue(), "bar");
 	}
 
-	private void verifyDocumentEntry(byte[] content) throws IOException {
+	private void verifyDocumentEntry(byte[] content) {
 		JsonNode jsonDoc = jsonMapper.readValue(content, JsonNode.class);
 		assertEquals(jsonDoc.at("/BusinessPartnerRoot/Name").asText(), "Malcolm");
 		assertEquals(jsonDoc.at("/BusinessPartnerRoot/PersonOrEntity").asText(), "Natural Person");
 	}
 
-	private void verifyLinkEntry(byte[] content, RelationshipLinkEntity relationshipLinkEntity) throws IOException {
+	private void verifyLinkEntry(byte[] content, RelationshipLinkEntity relationshipLinkEntity) {
 		JsonNode jsonLink = jsonMapper.readValue(content, JsonNode.class);
 		assertEquals(jsonLink.at("/relationshipModel").asText(), RelationshipModelConstants.CONTRACT_BUSINESS_PARTNER_MODEL);
 		JsonNode entities = jsonLink.get("entities");
@@ -572,15 +564,15 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 		verify(documentUniqueConstraintJpaRepository, times(1)).deleteAllInBatch();
 	}
 
-	@Test void testImportAll_success() throws IOException, URISyntaxException, HeaderParseException {
+	@Test void testImportAll_success() throws IOException, HeaderParseException {
 		assertImport(true);
 	}
 
-	@Test void testImportWithoutModels_success() throws IOException, URISyntaxException, HeaderParseException {
+	@Test void testImportWithoutModels_success() throws IOException, HeaderParseException {
 		assertImport(false);
 	}
 
-	private void assertImport(boolean hadModels) throws IOException, URISyntaxException, HeaderParseException {
+	private void assertImport(boolean hadModels) throws IOException, HeaderParseException {
 		Mockito.reset(runtimeModelImporter, roleMappingProcessor, defaultAttachmentService, documentService, relationshipLinkFactory,
 			relationshipLinkRepository,
 			roleMappingProcessor);
@@ -667,7 +659,7 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 	}
 
 	@Test(description = "Per-model BaseException from importRuntimeModel is caught and logged, import continues")
-	void testImportAll_importModelsHasError() throws IOException, URISyntaxException, HeaderParseException {
+	void testImportAll_importModelsHasError() throws IOException, HeaderParseException {
 		Mockito.reset(runtimeModelImporter, workspaceImportService);
 		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
 		SmeWorkspaceServiceTestHelper.createSmeWorkspaceTar(outputStream, null, null, null, true, false, false, false);
@@ -681,7 +673,7 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 	}
 
 	@Test(description = "Per-model RuntimeException from importRuntimeModel is caught and logged, import continues")
-	void testImportAll_importModelsHasIOError() throws IOException, URISyntaxException, HeaderParseException {
+	void testImportAll_importModelsHasIOError() throws IOException, HeaderParseException {
 		Mockito.reset(runtimeModelImporter, workspaceImportService);
 		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
 		SmeWorkspaceServiceTestHelper.createSmeWorkspaceTar(outputStream, null, null, null, true, false, false, false);
@@ -692,6 +684,36 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 		workspaceImportService.importData(new ByteArrayInputStream(outputStream.toByteArray()));
 
 		verify(runtimeModelImporter, times(1)).importRuntimeModel(anyString(), any(ModelImportConfiguration.class));
+	}
+
+	@Test(description = "Should throw InvalidInputException when import fails with a data integrity violation",
+		expectedExceptions = InvalidInputException.class)
+	void testImportAll_dataIntegrityViolation() throws IOException {
+		Mockito.reset(entityManager);
+		try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+			doThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint")).when(entityManager).flush();
+
+			SmeWorkspaceServiceTestHelper.createSmeWorkspaceTar((OutputStream) outputStream, null, null, null, false, true, false, false);
+
+			workspaceImportService.importData(new ByteArrayInputStream(outputStream.toByteArray()));
+		} finally {
+			Mockito.reset(entityManager);
+		}
+	}
+
+	@Test(description = "Should throw InvalidInputException when import fails with a raw JPA PersistenceException (e.g. a Hibernate constraint violation not translated by Spring)",
+		expectedExceptions = InvalidInputException.class)
+	void testImportAll_persistenceException() throws IOException {
+		Mockito.reset(entityManager);
+		try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+			doThrow(new PersistenceException("duplicate key value violates unique constraint")).when(entityManager).flush();
+
+			SmeWorkspaceServiceTestHelper.createSmeWorkspaceTar((OutputStream) outputStream, null, null, null, false, true, false, false);
+
+			workspaceImportService.importData(new ByteArrayInputStream(outputStream.toByteArray()));
+		} finally {
+			Mockito.reset(entityManager);
+		}
 	}
 
 	@Test void testExportAll_success() throws IOException {

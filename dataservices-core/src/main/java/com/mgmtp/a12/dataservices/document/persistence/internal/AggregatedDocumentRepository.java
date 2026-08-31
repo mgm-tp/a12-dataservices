@@ -59,6 +59,14 @@ import lombok.RequiredArgsConstructor;
 			.findAny();
 	}
 
+	/**
+	 * Returns `true` if any registered {@link IDocumentRepository} contains a document for the given reference.
+	 */
+	public boolean existsByDocumentReference(DocumentReference documentReference) {
+		return documentRepositories.stream()
+			.anyMatch(dr -> dr.existsByDocumentReference(documentReference));
+	}
+
 	public @NonNull List<DocumentReference> findAllDocRefsForModel(String modelId) {
 		return documentRepositories.stream()
 			.flatMap(dr -> dr.findAllDocRefsForModel(modelId).stream())

@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Locale;
 
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -273,7 +274,7 @@ public class UniqueConstraintValidatorTest {
 		verify(repository, never()).saveAndFlush(any());
 	}
 
-	@Test(description = "Should delete old entries and insert new ones when a constrained field value changed")
+	@Test(description = "Should delete old entries, flush the delete, and insert new ones when a constrained field value changed")
 	public void shouldDeleteAndReinsertWhenValueChanged() {
 		DocumentV2 document = mockDocument("MyModel");
 		when(document.fieldValue("Root/Name")).thenReturn("Bob");
@@ -285,8 +286,10 @@ public class UniqueConstraintValidatorTest {
 
 		validator.update(document, new DocumentReference("MyModel/doc-001"), Locale.ENGLISH);
 
-		verify(repository).deleteByDocumentReference(new DocumentReference("MyModel/doc-001"));
-		verify(repository).saveAndFlush(any(DocumentUniqueConstraintEntity.class));
+		InOrder inOrder = Mockito.inOrder(repository);
+		inOrder.verify(repository).deleteByDocumentReference(new DocumentReference("MyModel/doc-001"));
+		inOrder.verify(repository).flush();
+		inOrder.verify(repository).saveAndFlush(any(DocumentUniqueConstraintEntity.class));
 	}
 
 	@Test(description = "Should throw UniqueConstraintViolationException when changed values conflict with another document")

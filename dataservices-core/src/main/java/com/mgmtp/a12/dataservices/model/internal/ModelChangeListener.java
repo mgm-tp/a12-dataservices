@@ -51,9 +51,8 @@ import com.mgmtp.a12.dataservices.model.events.ModelsAfterImportEvent;
 import com.mgmtp.a12.model.header.Header;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j @RequiredArgsConstructor
+@RequiredArgsConstructor
 @Component class ModelChangeListener {
 
 	private final ModelCacheManager modelCacheManager;
@@ -66,22 +65,31 @@ import lombok.extern.slf4j.Slf4j;
 		modelCacheManager.invalidateDocumentModelSearchServiceCache();
 		event.getImportedModels().stream()
 			.filter(Objects::nonNull)
-			.filter(header -> ModelConstants.DOCUMENT_MODEL_TYPE.equals(header.getModelType()))
 			.forEach(header -> {
-				String documentModelId = header.getId();
-				modelCacheManager.invalidateValidationCodeCacheForDocumentModel(documentModelId);
-				modelCodeCache.remove(documentModelId);
+				String modelId = header.getId();
+				modelCacheManager.invalidateSecuredModelReadCaches(modelId);
+				modelCacheManager.invalidateModelReadCaches(modelId);
+				if (ModelConstants.DOCUMENT_MODEL_TYPE.equals(header.getModelType())) {
+					modelCacheManager.invalidateValidationCodeCacheForDocumentModel(modelId);
+					modelCodeCache.remove(modelId);
+				}
 			});
 	}
 
 	@Order(Ordered.HIGHEST_PRECEDENCE)
 	@CommonDataServicesEventListener public void listenOnModelCreated(ModelAfterCreateEvent event) {
+		if (!BulkModelOperationContext.isCacheInvalidationEnabled()) {
+			return;
+		}
 		modelCacheManager.invalidateModelGraphCaches();
 	}
 
 	@Order(Ordered.HIGHEST_PRECEDENCE)
 	@CommonDataServicesEventListener({ ModelBeforeUpdateEvent.class, ModelBeforeDeleteEvent.class })
 	public void listenBeforeModelUpdated(AbstractModelEvent<GenericModel> event) {
+		if (!BulkModelOperationContext.isCacheInvalidationEnabled()) {
+			return;
+		}
 		// we clean up modelCodeCache in "before" events because the user may add their custom encryption for model, at the time we reach "after" events,
 		// data has been encrypted,  and we don't know how to decrypt it to get model id
 		Header header = event.getModel().getHeader();
@@ -102,6 +110,9 @@ import lombok.extern.slf4j.Slf4j;
 	@Order(Ordered.HIGHEST_PRECEDENCE)
 	@CommonDataServicesEventListener({ ModelAfterUpdateEvent.class, ModelAfterDeleteEvent.class })
 	public void listenOnModelUpdated(AbstractModelEvent<GenericModel> event) {
+		if (!BulkModelOperationContext.isCacheInvalidationEnabled()) {
+			return;
+		}
 		String modelName = event.getModel().getHeader().getId();
 		modelCacheManager.invalidateModelGraphCaches();
 		modelCacheManager.invalidateValidationCodeCacheForDocumentModel(modelName);

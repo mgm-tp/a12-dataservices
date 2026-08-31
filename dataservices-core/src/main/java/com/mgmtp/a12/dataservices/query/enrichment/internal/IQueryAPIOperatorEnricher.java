@@ -31,6 +31,7 @@
  */
 package com.mgmtp.a12.dataservices.query.enrichment.internal;
 
+import com.mgmtp.a12.dataservices.internal.DocumentationDiagram;
 import com.mgmtp.a12.dataservices.query.QueryContext;
 import com.mgmtp.a12.dataservices.query.constraint.ILogicOperator;
 
@@ -45,6 +46,7 @@ import com.mgmtp.a12.dataservices.query.constraint.ILogicOperator;
  *
  * Register a custom implementation as a Spring bean to extend the enrichment phase.
  */
+@DocumentationDiagram
 public interface IQueryAPIOperatorEnricher {
 
 	/**

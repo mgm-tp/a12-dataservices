@@ -74,7 +74,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {
 	"spring.main.allow-bean-definition-overriding=true",
 	"spring.datasources.dataservices.embedded-postgres.enabled=true",
-	"spring.quartz.properties.org.quartz.jobStore.driverDelegateClass=org.quartz.impl.jdbcjobstore.PostgreSQLDelegate",
 	"spring.datasources.contentstore.embedded-postgres.enabled=true"
 })
 @TestExecutionListeners(

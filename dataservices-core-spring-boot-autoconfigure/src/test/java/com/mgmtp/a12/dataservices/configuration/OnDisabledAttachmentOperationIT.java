@@ -56,11 +56,6 @@ import static org.testng.Assert.assertNull;
 @Slf4j
 @WithUserDetails("test")
 @TestPropertySource(locations = { "classpath:services-version.properties" })
-@TestPropertySource(properties = {
-	"spring.datasources.dataservices.embedded-postgres.enabled=true",
-	"spring.quartz.properties.org.quartz.jobStore.driverDelegateClass=org.quartz.impl.jdbcjobstore.PostgreSQLDelegate",
-	"spring.datasources.contentstore.embedded-postgres.enabled=true"
-})
 @ContextConfiguration(initializers = EmbeddedPostgresInitializer.class)
 @Listeners(MockitoTestNGListener.class)
 @TestExecutionListeners(listeners = { WithSecurityContextTestExecutionListener.class, TransactionalTestExecutionListener.class },

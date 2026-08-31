@@ -49,7 +49,6 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import javax.sql.DataSource;
-import jakarta.persistence.EntityManagerFactory;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.SystemUtils;
@@ -68,7 +67,6 @@ import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestExecutionListeners;
 import org.springframework.test.context.TestExecutionListeners.MergeMode;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.testng.AbstractTestNGSpringContextTests;
 import org.springframework.test.context.transaction.TransactionalTestExecutionListener;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -135,6 +133,7 @@ import com.mgmtp.a12.model.header.HeaderParseException;
 import com.mgmtp.a12.model.header.HeaderParser;
 import com.mgmtp.a12.uaa.authentication.backend.BackendAuthenticationService;
 
+import jakarta.persistence.EntityManagerFactory;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.core.JsonParser;
@@ -146,13 +145,6 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Slf4j
 @WithUserDetails("test")
-@TestPropertySource(
-	locations = "classpath:services-version.properties",
-	properties = {
-		"spring.datasources.dataservices.embedded-postgres.enabled=true",
-		"spring.quartz.properties.org.quartz.jobStore.driverDelegateClass=org.quartz.impl.jdbcjobstore.PostgreSQLDelegate",
-		"spring.datasources.contentstore.embedded-postgres.enabled=true"
-	})
 @Listeners(MockitoTestNGListener.class)
 @TestExecutionListeners(
 	listeners = {

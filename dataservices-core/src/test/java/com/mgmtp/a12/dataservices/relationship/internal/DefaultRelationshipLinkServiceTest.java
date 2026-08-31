@@ -62,8 +62,8 @@ import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLinkSpecification;
 import com.mgmtp.a12.dataservices.relationship.RelationshipRole;
 import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterCreateEvent;
-import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.factory.RelationshipLinkFactory;
+import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.persistence.RelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.entity.RelationshipLinkEntity;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
@@ -94,9 +94,9 @@ public class DefaultRelationshipLinkServiceTest extends AbstractDataServicesCore
 		RelationshipLink mockedRelationshipLink2 = mockRelationshipLink(RandomStringUtils.secure().nextAlphanumeric(5));
 		RelationshipModel relationshipModel = mockRelationshipModel(makeTestModelHeader());
 
+		doReturn(relationshipModel).when(relationshipModelLoader).loadModel(mockedLinkDescriptor.getRelationshipModel());
 		Mockito.when(relationshipLinkFactory.createLink(mockedLinkDescriptor, null)).thenReturn(mockedRelationshipLink1);
 		Mockito.when(repository.create(mockedRelationshipLink1)).thenReturn(mockedRelationshipLink2);
-		doReturn(relationshipModel).when(relationshipModelLoader).loadModel(mockedRelationshipLink2.getRelationshipModel());
 
 		RelationshipLink result = defaultRelationshipLinkService.create(mockedLinkDescriptor);
 
@@ -287,6 +287,54 @@ public class DefaultRelationshipLinkServiceTest extends AbstractDataServicesCore
 		RelationshipModel relationshipModel = new RelationshipModel();
 		relationshipModel.setHeader(header);
 		return relationshipModel;
+	}
+
+	/**
+	 * Tests that loadModel is called exactly once when creating a link without a link document.
+	 */
+	@Test(description = "Should call loadModel exactly once when creating a link without a link document")
+	public void shouldLoadModelOnlyOnceWhenCreatingLinkWithoutDocument() {
+		// Given
+		LinkDescriptor linkDescriptor = mockLinkDescriptor();
+		RelationshipModel model = mockRelationshipModel(makeTestModelHeader());
+		RelationshipLink mockLink = mockRelationshipLink(null);
+		RelationshipLink savedLink = mockRelationshipLink(RandomStringUtils.secure().nextAlphanumeric(5));
+
+		doReturn(model).when(relationshipModelLoader).loadModel(linkDescriptor.getRelationshipModel());
+		Mockito.when(relationshipLinkFactory.createLink(linkDescriptor, null)).thenReturn(mockLink);
+		Mockito.when(repository.create(mockLink)).thenReturn(savedLink);
+
+		// When
+		defaultRelationshipLinkService.create(linkDescriptor);
+
+		// Then
+		Mockito.verify(relationshipModelLoader, Mockito.times(1)).loadModel(Mockito.any());
+	}
+
+	/**
+	 * Tests that loadModel is called exactly once when creating a link with a document reference.
+	 */
+	@Test(description = "Should call loadModel exactly once when creating a link with a document reference")
+	public void shouldLoadModelOnlyOnceWhenCreatingLinkWithDocRef() {
+		// Given
+		LinkDescriptor linkDescriptor = mockLinkDescriptor();
+		RelationshipModel model = mockRelationshipModel(makeTestModelHeader());
+		DocumentReference docRef = DocumentReference.builder()
+			.documentModelName(DocumentModelConstants.PRODUCT_MODEL_NAME)
+			.documentId(UUID.randomUUID().toString())
+			.build();
+		RelationshipLink mockLink = mockRelationshipLink(null);
+		RelationshipLink savedLink = mockRelationshipLink(RandomStringUtils.secure().nextAlphanumeric(5));
+
+		doReturn(model).when(relationshipModelLoader).loadModel(linkDescriptor.getRelationshipModel());
+		Mockito.when(relationshipLinkFactory.createLink(linkDescriptor, docRef)).thenReturn(mockLink);
+		Mockito.when(repository.create(mockLink)).thenReturn(savedLink);
+
+		// When
+		defaultRelationshipLinkService.create(linkDescriptor, docRef);
+
+		// Then
+		Mockito.verify(relationshipModelLoader, Mockito.times(1)).loadModel(Mockito.any());
 	}
 
 }

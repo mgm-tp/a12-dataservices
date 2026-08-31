@@ -11,6 +11,10 @@ Set `spring.datasources.dataservices.embedded-postgres.override-working-director
 
 IMPORTANT: This embedded Postgres profile should be used only for development or testing purposes. Persistent data might be lost after restarting the server.
 
+NOTE: When using JDBC job store (the default, `spring.quartz.job-store-type=jdbc`), the Quartz
+`org.quartz.jobStore.driverDelegateClass` is automatically set to `org.quartz.impl.jdbcjobstore.PostgreSQLDelegate`
+by the DataServices Quartz autoconfiguration. No manual configuration is required.
+
 == Additional Possible Configuration:
 
 [source,properties]

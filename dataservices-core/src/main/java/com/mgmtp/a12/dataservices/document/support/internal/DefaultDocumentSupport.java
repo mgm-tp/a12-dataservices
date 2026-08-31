@@ -32,7 +32,6 @@
 package com.mgmtp.a12.dataservices.document.support.internal;
 
 import java.io.Reader;
-import java.io.StringReader;
 import java.io.Writer;
 import java.util.Collection;
 import java.util.List;
@@ -41,7 +40,6 @@ import java.util.Optional;
 
 import org.apache.commons.lang3.time.StopWatch;
 
-import tools.jackson.databind.JsonNode;
 import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
@@ -50,9 +48,9 @@ import com.mgmtp.a12.dataservices.document.exception.DataServicesDocumentSeriali
 import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
 import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.experimental.ListIProblemReporter;
 import com.mgmtp.a12.dataservices.utils.internal.DataServicesDocumentProblemReporterException;
 import com.mgmtp.a12.dataservices.utils.internal.DataServicesIOUtils;
-import com.mgmtp.a12.dataservices.experimental.ListIProblemReporter;
 import com.mgmtp.a12.kernel.md.document.api.services.DocumentDeserializationConfig;
 import com.mgmtp.a12.kernel.md.document.api.services.DocumentSerializationConfig;
 import com.mgmtp.a12.kernel.md.document.api.services.DocumentSerializationException;
@@ -65,6 +63,7 @@ import com.mgmtp.a12.model.header.Header;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.JsonNode;
 
 import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_LOCALES_INVALID_ERROR_KEY;
 
@@ -140,24 +139,41 @@ public class DefaultDocumentSupport implements DocumentSupport {
 		if (jsonNode == null) {
 			throw new DataServicesDocumentSerializationException("JsonNode cannot be null");
 		}
-
-		// Convert JsonNode to String and deserialize
-		// NOTE: This currently uses toString() but centralizes the conversion in one place.
-		// Future optimization: Create a custom Reader that wraps JsonParser from jsonNode.traverse()
-		// to stream directly without String allocation. This requires the kernel deserializer to
-		// properly handle streaming input.
-		String jsonString = jsonNode.toString();
-		try (StringReader reader = new StringReader(jsonString)) {
-			return deserializeDocument(reader, documentModelName, documentJsonDeserializationConfig, documentReference);
-		}
+		return deserializeDocument(jsonNode, documentModelName, documentJsonDeserializationConfig, documentReference);
 	}
 
-	private DocumentV2 deserializeDocument(Reader reader, String documentModelId, @NonNull DocumentDeserializationConfig deserializationConfig,
+	private DocumentV2 deserializeDocument(Reader reader, String documentModelId,
+		@NonNull DocumentDeserializationConfig deserializationConfig,
 		DocumentReference documentReference) {
+		return deserializeDocument(
+			documentModelId,
+			documentReference,
+			pr -> documentV2Serializer.deserializeV2(reader, documentModelId, deserializationConfig, pr)
+		);
+	}
+
+	private DocumentV2 deserializeDocument(JsonNode jsonNode, String documentModelId,
+		@NonNull DocumentDeserializationConfig deserializationConfig,
+		DocumentReference documentReference) {
+		return deserializeDocument(
+			documentModelId,
+			documentReference,
+			pr -> documentV2Serializer.deserializeV2(jsonNode, documentModelId, deserializationConfig, pr)
+		);
+	}
+
+	@FunctionalInterface
+	private interface DeserializationFunction {
+		DocumentV2 apply(ListIProblemReporter pr) throws DocumentSerializationException;
+	}
+
+	private DocumentV2 deserializeDocument(String documentModelId,
+		DocumentReference documentReference,
+		DeserializationFunction deserializationFunction) {
 		try {
 			StopWatch stopWatch = StopWatch.createStarted();
 			ListIProblemReporter pr = new ListIProblemReporter();
-			DocumentV2 document = documentV2Serializer.deserializeV2(reader, documentModelId, deserializationConfig, pr);
+			DocumentV2 document = deserializationFunction.apply(pr);
 			if (pr.hasProblems()) {
 				log.warn("Deserialization of document has failed. Reason: %s".formatted(pr));
 				throw new DataServicesDocumentProblemReporterException(
@@ -167,22 +183,17 @@ public class DefaultDocumentSupport implements DocumentSupport {
 					"The validation of document %s".formatted(
 						Optional.ofNullable(documentReference)
 							.filter(dr -> !documentReference.getDocumentId().isEmpty())
-							.map(dr -> "with document reference '%s' failed".formatted(dr))
+							.map("with document reference '%s' failed"::formatted)
 							.orElse("of document model '%s' failed".formatted(documentModelId))));
 			}
 			log.trace("Deserialization of document finished successfully in [%s]".formatted(stopWatch.getTime()));
 			return document;
 		} catch (DocumentSerializationException exception) {
-			/**
-			 * In case of serialization exception, we must include document reference (if available) in the exception message to improve log messages.
-			 * Original stacktrace must be still kept as cause of the new exception.
-			 **/
 			throw new DataServicesDocumentSerializationException(
 				ExceptionCodes.DOCUMENT_MODEL_DE_SERIALIZATION_EXCEPTION_CODE,
 				ExceptionKeys.DOCUMENT_CONVERSION_ERROR_KEY,
 				"The deserialization of document %s failed. The document will not be available for any data retrieval API".formatted(documentReference), exception);
 		} catch (UnsupportedOperationException exception) {
-			// This should not happen, but we need to handle it anyway in a non-breaking way.
 			throw new DataServicesDocumentSerializationException(exception.getMessage()).withAnonymityMessage("Document deserialization failed.");
 		}
 	}

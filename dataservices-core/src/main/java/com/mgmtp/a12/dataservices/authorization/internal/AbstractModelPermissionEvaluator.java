@@ -31,16 +31,14 @@
  */
 package com.mgmtp.a12.dataservices.authorization.internal;
 
-import java.util.Optional;
-
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
 import com.mgmtp.a12.dataservices.authorization.AuthConstants;
 import com.mgmtp.a12.dataservices.authorization.ModelPermissionEvaluator;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
-import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.GenericModel;
+import com.mgmtp.a12.dataservices.model.persistence.IModelReadRepository;
 import com.mgmtp.a12.model.Model;
 import com.mgmtp.a12.model.header.Header;
 import com.mgmtp.a12.uaa.authorization.AuthorizationService;
@@ -56,7 +54,7 @@ import lombok.extern.slf4j.Slf4j;
 
 	private final AuthorizationService authorizationService;
 	private final CachedPermissionEvaluator cachedPermissionEvaluator;
-	private final ModelHeaderJpaRepository modelHeaderRepository;
+	private final IModelReadRepository<GenericModel> modelReadRepository;
 
 	public void checkModelCreatePermission(Header header) {
 		log.debug("Check model create permission for model [{}]", header.getId());
@@ -89,10 +87,7 @@ import lombok.extern.slf4j.Slf4j;
 	 * @throws AccessDeniedException if the access was denied.
 	 */
 	public void checkModelReadPermission(String modelId) {
-		Header header = Optional.ofNullable(modelId)
-			.flatMap(modelHeaderRepository::findById)
-			.orElseThrow(() -> new NotFoundException(ExceptionKeys.MODEL_NOT_FOUND_ERROR_KEY, "Model [%s] not found".formatted(modelId)));
-		if (!hasModelReadPermission(header)) {
+		if (!hasModelReadPermission(modelReadRepository.readModel(modelId).getHeader())) {
 			throw new AccessDeniedException(AuthConstants.ACCESS_DENIED);
 		}
 	}
@@ -114,10 +109,12 @@ import lombok.extern.slf4j.Slf4j;
 	 * @return true if the model header could be loaded and the permission was granted, otherwise false.
 	 */
 	public boolean hasModelReadPermission(String modelId) {
-		return Optional.ofNullable(modelId)
-					.flatMap(modelHeaderRepository::findById)
-					.map(this::hasModelReadPermission)
-					.orElse(false);
+		try {
+			return hasModelReadPermission(modelReadRepository.readModel(modelId).getHeader());
+		} catch (NotFoundException e) {
+			log.debug("Model [{}] could not be loaded, denying read permission", modelId);
+			return false;
+		}
 	}
 
 	public boolean hasModelReadPermission(T model) {

@@ -50,6 +50,7 @@ import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.model.ModelService;
 import com.mgmtp.a12.dataservices.model.events.ModelsAfterImportEvent;
+import com.mgmtp.a12.dataservices.model.internal.BulkModelOperationContext;
 import com.mgmtp.a12.dataservices.utils.internal.DsResourceUtils;
 import com.mgmtp.a12.model.header.Header;
 import com.mgmtp.a12.model.header.HeaderParseException;
@@ -85,35 +86,39 @@ import lombok.extern.slf4j.Slf4j;
 	 * @throws IOException if the path cannot be resolved or resources cannot be read.
 	 */
 	public SortedSet<String> importModels(String path, ModelImportConfiguration configuration, boolean failOnError) throws IOException {
+		BulkModelOperationContext.disable();
+		try {
+			List<ImportResult> results = dsResourceUtils.getJsonResources(path)
+				.map(resource -> tryToImportJsonResourceAsModel(configuration, resource))
+				.filter(Objects::nonNull)
+				.toList();
+			Set<Header> importedHeaders = results.stream()
+				.filter(ImportResult::success)
+				.map(ImportResult::modelHeader)
+				.collect(Collectors.toSet());
+			List<String> failedModelIds = results.stream()
+				.filter(h -> !h.success())
+				.map(ImportResult::modelHeader)
+				.map(Header::getId)
+				.toList();
 
-		List<ImportResult> results = dsResourceUtils.getJsonResources(path)
-			.map(resource -> tryToImportJsonResourceAsModel(configuration, resource))
-			.filter(Objects::nonNull)
-			.toList();
-		Set<Header> importedHeaders = results.stream()
-			.filter(ImportResult::success)
-			.map(ImportResult::modelHeader)
-			.collect(Collectors.toSet());
-		List<String> failedModelIds = results.stream()
-			.filter(h -> !h.success())
-			.map(ImportResult::modelHeader)
-			.map(Header::getId)
-			.toList();
+			if (!importedHeaders.isEmpty()) {
+				eventPublisher.publishEvent(new ModelsAfterImportEvent(importedHeaders));
+			}
 
-		if (!importedHeaders.isEmpty()) {
-			eventPublisher.publishEvent(new ModelsAfterImportEvent(importedHeaders));
+			// Individual model import exceptions are caught in tryToImportJsonResourceAsModel (e.g. unresolved
+			// dependencies), collected as failed IDs, and reported here as a single aggregate error.
+			if (failOnError && !failedModelIds.isEmpty()) {
+				throw new InvalidInputException(ExceptionKeys.MODEL_IMPORT_GENERIC_ERROR_KEY, "Failed to import models: " + String.join(", ", failedModelIds));
+			}
+
+			return importedHeaders.stream()
+				.map(Header::getId)
+				.sorted()
+				.collect(Collectors.toCollection(TreeSet::new));
+		} finally {
+			BulkModelOperationContext.enable();
 		}
-
-		// Individual model import exceptions are caught in tryToImportJsonResourceAsModel (e.g. unresolved
-		// dependencies), collected as failed IDs, and reported here as a single aggregate error.
-		if (failOnError && !failedModelIds.isEmpty()) {
-			throw new InvalidInputException(ExceptionKeys.MODEL_IMPORT_GENERIC_ERROR_KEY, "Failed to import models: " + String.join(", ", failedModelIds));
-		}
-
-		return importedHeaders.stream()
-			.map(Header::getId)
-			.sorted()
-			.collect(Collectors.toCollection(TreeSet::new));
 	}
 
 	/**

@@ -31,6 +31,7 @@
  */
 package com.mgmtp.a12.dataservices.query;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 
 import lombok.Builder;
@@ -45,7 +46,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Builder
-public record Paging(@JsonPropertyDescription("The page number") Integer pageNumber, @JsonPropertyDescription("The page size") int pageSize) {
+public record Paging(@JsonPropertyDescription("The page number") Integer pageNumber, @JsonProperty(required = true) @JsonPropertyDescription("The page size") int pageSize) {
 
 	/**
 	 * Returns a concise String representation of this paging configuration.

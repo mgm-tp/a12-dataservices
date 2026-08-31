@@ -47,11 +47,36 @@ import lombok.RequiredArgsConstructor;
 
 	private final AuthorizationService authorizationService;
 
+	/**
+	 * Cache key uses `#root.target.currentUserName()` and `#root.target.currentUserAuthoritiesAsString()` instead of
+	 * `T(UaaConnector)` — `#root.target` is the bean instance on which this method is invoked, so SpEL resolves the
+	 * method call through the bean's classloader rather than `StandardTypeLocator`. See {@link #currentUserName()}
+	 * for the full classloader rationale.
+	 */
 	@Cacheable(value = ModelCacheManager.SECURED_MODEL_READ_CACHE,
-		key = "{#header.id, "
-			+ "T(com.mgmtp.a12.dataservices.authorization.internal.UaaConnector).getCurrentUserName(), "
-			+ "T(com.mgmtp.a12.dataservices.authorization.internal.UaaConnector).getCurrentUserAuthoritiesAsString()}")
+		key = "{#header.id, #root.target.currentUserName(), #root.target.currentUserAuthoritiesAsString()}")
 	public boolean hasModelReadPermission(Header header) {
 		return authorizationService.checkPermissions(header, AuthConstants.MODEL_READ_PERMISSION).isPassed();
+	}
+
+	/**
+	 * Delegates to {@link UaaConnector#getCurrentUserName()} via `#root.target` SpEL reference.
+	 *
+	 * `T(UaaConnector)` in a `@Cacheable` key fails on Tomcat HTTP request threads because Spring Boot's fat-JAR
+	 * classloader (`LaunchedURLClassLoader`) is not the thread's context classloader there — `StandardTypeLocator`
+	 * cannot find classes inside `BOOT-INF/classes/`. Calling a method on `#root.target` (this bean) avoids
+	 * `StandardTypeLocator` entirely and resolves through the bean's own classloader instead.
+	 */
+	public String currentUserName() {
+		return UaaConnector.getCurrentUserName();
+	}
+
+	/**
+	 * Delegates to {@link UaaConnector#getCurrentUserAuthoritiesAsString()} via `#root.target` SpEL reference.
+	 *
+	 * See {@link #currentUserName()} for the classloader rationale.
+	 */
+	public String currentUserAuthoritiesAsString() {
+		return UaaConnector.getCurrentUserAuthoritiesAsString();
 	}
 }

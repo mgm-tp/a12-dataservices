@@ -135,4 +135,16 @@ public interface IDocumentRepository {
 	 * @param documentReferences Document references to be deleted.
 	 */
 	void deleteAll(@NonNull String modelName, @NonNull Collection<DocumentReference> documentReferences);
+
+	/**
+	 * Returns `true` if a document with the given reference exists in this repository.
+	 * The default implementation delegates to {@link #findByDocumentReference(DocumentReference)}.
+	 * Override for a more efficient projection query.
+	 *
+	 * @param documentReference the reference to check; must not be `null`.
+	 * @return `true` if the document exists; `false` otherwise.
+	 */
+	default boolean existsByDocumentReference(@NonNull DocumentReference documentReference) {
+		return findByDocumentReference(documentReference).isPresent();
+	}
 }

@@ -31,6 +31,9 @@
  */
 package com.mgmtp.a12.dataservices.relationship;
 
+import static com.mgmtp.a12.dataservices.autoconfigure.ServiceFactoryConfiguration.DEFRAGMENT_RANKS_JOB;
+import static com.mgmtp.a12.dataservices.autoconfigure.ServiceFactoryConfiguration.LINKS;
+
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
@@ -222,7 +225,8 @@ public class RelationshipRankServiceIT extends RpcOrderedLinkIT {
 
 		@Override
 		public void jobWasExecuted(JobExecutionContext context, JobExecutionException jobException) {
-			if ("defragmentRanksJob".equals(context.getJobDetail().getKey().getName()) && "links".equals(context.getJobDetail().getKey().getGroup())) {
+			if (DEFRAGMENT_RANKS_JOB.equals(context.getJobDetail().getKey().getName())
+				&& LINKS.equals(context.getJobDetail().getKey().getGroup())) {
 				triggered.incrementAndGet();
 			}
 		}

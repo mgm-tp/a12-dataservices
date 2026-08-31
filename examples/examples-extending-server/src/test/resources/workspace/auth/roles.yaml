@@ -1,0 +1,15 @@
+roles:
+  - name: admin
+    description: Admin role
+    accessRights:
+      - DOCUMENT_CREATE
+      - DOCUMENT_UPDATE
+      - DOCUMENT_DELETE
+      - DOCUMENT_LIST
+      - QUERY
+      - MODEL_CREATE
+      - MODEL_UPDATE
+      - MODEL_READ
+      - MODEL_DELETE
+      - LINK_WRITE
+      - LINK_READ

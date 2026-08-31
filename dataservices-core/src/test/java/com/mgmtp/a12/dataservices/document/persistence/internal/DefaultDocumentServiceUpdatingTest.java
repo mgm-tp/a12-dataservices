@@ -32,6 +32,7 @@
 package com.mgmtp.a12.dataservices.document.persistence.internal;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -48,7 +49,6 @@ import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
-import com.mgmtp.a12.dataservices.exception.UniqueConstraintViolationException;
 import com.mgmtp.a12.dataservices.constants.DocumentModelConstants;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
 import com.mgmtp.a12.dataservices.document.DocumentPart;
@@ -58,8 +58,8 @@ import com.mgmtp.a12.dataservices.document.events.DocumentBeforeIndexEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeUpdateEvent;
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentAfterRepositoryUpdateEvent;
 import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocument;
+import com.mgmtp.a12.dataservices.exception.UniqueConstraintViolationException;
 import com.mgmtp.a12.dataservices.model.metadata.DocumentMetadataConstants;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.entity.ModelHeaderEntity;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 import com.mgmtp.a12.model.header.Header;
 
@@ -79,9 +79,8 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 		ArgumentCaptor<DocumentBeforeIndexEvent> documentBeforeIndexEventCaptor = ArgumentCaptor.forClass(DocumentBeforeIndexEvent.class);
 		ArgumentCaptor.forClass(DocumentBeforeIndexEvent.class);
 		Mockito.when(documentRepository.supports(Mockito.any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		Mockito.when(documentRepository.findByDocumentReference(Mockito.any())).thenReturn(Optional.of((oldDoc)));
-		Mockito.when(attachmentSupport.collectAttachmentIDs(Mockito.any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
+		Mockito.when(attachmentSupport.collectAttachmentIDs(Mockito.any(), Mockito.any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
 		Mockito.when(kernelDocumentService.computeDocument(Mockito.any(DocumentV2.class), Mockito.eq(locale))).then(AdditionalAnswers.returnsFirstArg());
 
 		DataServicesDocument result = defaultDocumentService.update(docRef, updateKernelDocument, locale);
@@ -103,8 +102,7 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 		Assert.assertThrows(NotFoundException.class,
 			() -> defaultDocumentService.update(new DocumentReference(testModelName, "documentId"), DocumentV2.empty(testModelName), null));
 		Mockito.verify(documentRepository, Mockito.times(0)).update(Mockito.any());
-		Mockito.verify(documentPermissionEvaluator, Mockito.times(1)).checkDocumentUpdatePermissionByModel(testModelName);
-		Mockito.verifyNoInteractions(eventPublisher, modelPermissionEvaluator, kernelDocumentService,
+		Mockito.verifyNoInteractions(eventPublisher, modelPermissionEvaluator, documentPermissionEvaluator, kernelDocumentService,
 			attachmentHandler, attachmentSupport);
 	}
 
@@ -134,7 +132,6 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 			loadDocumentV2(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL + ".json");
 
 		Mockito.when(documentRepository.supports(Mockito.any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL)).thenReturn(Optional.of(new ModelHeaderEntity()));
 
 		Mockito.when(documentRepository.findByDocumentReference(Mockito.any())).thenReturn(Optional.of(createDataServicesDocument(docRef, null)));
 		Mockito.doThrow(AccessDeniedException.class)
@@ -160,7 +157,7 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 			loadDocumentV2(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL + ".json");
 
 		Mockito.when(documentRepository.supports(Mockito.any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL)).thenReturn(Optional.empty());
+		Mockito.doThrow(new NotFoundException("Model not found")).when(documentModelResolver).loadModel(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL);
 		Mockito.when(documentRepository.findByDocumentReference(Mockito.any())).thenReturn(Optional.of(createDataServicesDocument(docRef, null)));
 
 		Assert.assertThrows(NotFoundException.class, () -> defaultDocumentService.update(docRef, kernelDocument, null));
@@ -177,7 +174,6 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 		DocumentV2 kernelDocument = DocumentV2.empty(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL);
 
 		Mockito.when(documentRepository.supports(Mockito.any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL)).thenReturn(Optional.of(headerEntity));
 		Mockito.when(documentRepository.findByDocumentReference(Mockito.any())).thenReturn(Optional.of(createDataServicesDocument(docRef, null)));
 		Mockito.when(documentModelUtils.isAbstract(Mockito.any())).thenReturn(true);
 
@@ -212,9 +208,8 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 		DataServicesDocument oldDataServiceDocument = createDataServicesDocument(docRef, oldKernelDocument);
 
 		Mockito.when(documentRepository.supports(Mockito.any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL)).thenReturn(Optional.of(headerEntity));
 		Mockito.when(documentRepository.findByDocumentReference(Mockito.any())).thenReturn(Optional.of(oldDataServiceDocument));
-		Mockito.when(attachmentSupport.collectAttachmentIDs(Mockito.any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
+		Mockito.when(attachmentSupport.collectAttachmentIDs(Mockito.any(), Mockito.any())).thenReturn(uploadAttachmentIds, existedAttachmentIds);
 
 		Mockito.when(kernelDocumentService.computeDocument(Mockito.any(DocumentV2.class), Mockito.eq(locale))).then(AdditionalAnswers.returnsFirstArg());
 
@@ -239,8 +234,7 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 		Assert.assertThrows(NotFoundException.class, () -> defaultDocumentService.update(new DocumentReference(testModelName, "documentId"), List.of(), null));
 
 		Mockito.verify(documentRepository, Mockito.times(0)).update(Mockito.any());
-		Mockito.verify(documentPermissionEvaluator, Mockito.times(1)).checkDocumentPartialUpdatePermissionByModel(testModelName);
-		Mockito.verifyNoInteractions(modelPermissionEvaluator, eventPublisher, modelHeaderRepository,
+		Mockito.verifyNoInteractions(documentPermissionEvaluator, modelPermissionEvaluator, eventPublisher, modelHeaderRepository,
 			documentServiceFactory, documentUtils);
 	}
 
@@ -287,7 +281,6 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 			);
 		Mockito.when(documentRepository.findByDocumentReference(Mockito.any())).thenReturn(Optional.of(createDataServicesDocument(docRef, oldKernelDocument)));
 		Mockito.when(documentRepository.supports(Mockito.any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL)).thenReturn(Optional.of(new ModelHeaderEntity()));
 		Mockito.when(documentModelUtils.isAbstract(Mockito.any())).thenReturn(true);
 
 		Assert.assertThrows(InvalidInputException.class,
@@ -311,7 +304,6 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 		DefaultDataServicesDocument oldDoc = createDataServicesDocument(docRef, oldKernelDocument);
 
 		Mockito.when(documentRepository.supports(Mockito.any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		Mockito.when(documentRepository.findByDocumentReference(Mockito.any())).thenReturn(Optional.of(oldDoc));
 		Mockito.when(kernelDocumentService.computeDocument(Mockito.any(DocumentV2.class), Mockito.eq(locale)))
 			.then(AdditionalAnswers.returnsFirstArg());
@@ -335,7 +327,6 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 		DefaultDataServicesDocument oldDoc = createDataServicesDocument(docRef, oldKernelDocument);
 
 		Mockito.when(documentRepository.supports(Mockito.any())).thenReturn(true);
-		Mockito.when(modelHeaderRepository.findById(testModelName)).thenReturn(Optional.of(headerEntity));
 		Mockito.when(documentRepository.findByDocumentReference(Mockito.any())).thenReturn(Optional.of(oldDoc));
 		Mockito.when(kernelDocumentService.computeDocument(Mockito.any(DocumentV2.class), Mockito.eq(locale)))
 			.then(AdditionalAnswers.returnsFirstArg());
@@ -361,17 +352,17 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 			oldDocumentV2.fieldValue(DocumentMetadataConstants.MODIFIER_PATH));
 
 		ArgumentCaptor<DocumentV2> collectAttachmentIDsCaptor = ArgumentCaptor.forClass(DocumentV2.class);
-		Mockito.verify(attachmentSupport, Mockito.times(2)).collectAttachmentIDs(collectAttachmentIDsCaptor.capture());
+		Mockito.verify(attachmentSupport, Mockito.times(2)).collectAttachmentIDs(collectAttachmentIDsCaptor.capture(), Mockito.any());
 		Assert.assertEquals(collectAttachmentIDsCaptor.getAllValues().size(), 2);
 
 		Mockito.verify(attachmentHandler, Mockito.times(1)).synchronizeAttachments(
-			Mockito.eq(uploadAttachmentIds),
-			Mockito.eq(existedAttachmentIds),
+			Mockito.eq(new HashSet<>(uploadAttachmentIds)),
+			Mockito.eq(new HashSet<>(existedAttachmentIds)),
 			ArgumentMatchers.argThat(m ->
 				m.equals(updatedDataServiceDocument.getMetadata().getDocRef())
 			)
 		);
-		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(headerEntity);
+		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(Mockito.any(Header.class));
 		Mockito.verify(kernelDocumentService, Mockito.times(1)).computeDocument(Mockito.any(), Mockito.eq(locale));
 		Mockito.verify(kernelDocumentService, Mockito.times(1)).validateDocument(Mockito.any(), Mockito.eq(locale));
 

@@ -66,4 +66,15 @@
 		</createIndex>
 	</changeSet>
 
+	<changeSet id="A12S-7035" author="A12S-7035-author" dbms="postgresql">
+		<preConditions onFail="MARK_RAN">
+			<not>
+				<sequenceExists sequenceName="relationship_link_rank_seq"/>
+			</not>
+		</preConditions>
+		<createSequence sequenceName="relationship_link_rank_seq"
+		                startValue="1"
+		                incrementBy="1"/>
+	</changeSet>
+
 </databaseChangeLog>

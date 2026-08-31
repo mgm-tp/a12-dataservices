@@ -142,8 +142,8 @@ import tools.jackson.databind.ObjectMapper;
 		return new GetDocumentOperation(documentService, anonymizer, documentSupport, applicationEventPublisher);
 	}
 
-	@Bean public AddDocumentOperation addDocumentOperation(DocumentService documentService, Anonymizer anonymizer) {
-		return new AddDocumentOperation(documentService, anonymizer);
+	@Bean public AddDocumentOperation addDocumentOperation(DocumentService documentService, Anonymizer anonymizer, DocumentSupport documentSupport) {
+		return new AddDocumentOperation(documentService, anonymizer, documentSupport);
 	}
 
 	@Bean public CopyDocumentOperation copyDocumentOperation(DocumentService documentService, Anonymizer anonymizer) {

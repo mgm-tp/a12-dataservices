@@ -40,6 +40,7 @@ import com.googlecode.jsonrpc4j.JsonRpcParam;
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
 import com.mgmtp.a12.dataservices.common.exception.BaseException;
 import com.mgmtp.a12.dataservices.common.exception.BaseException.MessagePriority;
+import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentReferenceResult;
@@ -50,6 +51,7 @@ import com.mgmtp.a12.dataservices.document.events.DocumentBeforeCreateEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeRepositorySaveEvent;
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentAfterRepositoryCreateEvent;
 import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
+import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.rpc.RpcExceptionSupport;
 import com.mgmtp.a12.dataservices.rpc.internal.RpcDocRefParser;
@@ -96,7 +98,9 @@ public class CopyDocumentOperation extends AbstractDocumentOperation {
 			locale);
 
 		try {
-			DataServicesDocument result = documentService.copy(documentReference, locale);
+			DataServicesDocument sourceDocument = documentService.load(documentReference)
+				.orElseThrow(() -> new NotFoundException(ExceptionKeys.DOCUMENT_NOT_FOUND_ERROR_KEY, "Document [%s] not found".formatted(docRef)));
+			DataServicesDocument result = documentService.create(sourceDocument.getKernelDocument().withId(null), locale);
 			OperationContextHolder.put(result);
 			return new DocumentReferenceResult(result.getMetadata().getDocRef());
 		} catch (BaseException e) {

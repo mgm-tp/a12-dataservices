@@ -102,6 +102,7 @@ public class OrderValidator {
 	private static final String RELATIONSHIP_MODEL_NOT_FOUND_MSG = "Relationship model [%s] not found";
 	private static final String RELATIONSHIP_MODEL_NOT_ACCESSIBLE_MSG = "User does not have permission to access relationship model [%s]";
 	private static final String ROLE_NOT_FOUND_MSG = "Target role [%s] not found in relationship model [%s]";
+	private static final String TARGET_MODEL_NOT_FOUND_MSG = "Target document model [%s] not found";
 	private static final String TARGET_MODEL_NOT_ACCESSIBLE_MSG = "User does not have permission to access target document model [%s]";
 	private static final String INVALID_CARDINALITY_MSG =
 		"Relationship [%s] with role [%s] has to-many cardinality. Only to-1 relationships are supported for sorting";
@@ -252,7 +253,7 @@ public class OrderValidator {
 			documentModelPermissionEvaluator.checkModelReadPermission(targetDocumentModel);
 		} catch (NotFoundException e) {
 			result.addResult(ValidationItem.invalid(ArrayUtils.add(path, "targetRole"),
-				RELATIONSHIP_MODEL_NOT_FOUND_MSG.formatted(targetDocumentModel)));
+				TARGET_MODEL_NOT_FOUND_MSG.formatted(targetDocumentModel)));
 			return;
 		} catch (org.springframework.security.access.AccessDeniedException e) {
 			result.addResult(ValidationItem.invalid(ArrayUtils.add(path, "targetRole"),

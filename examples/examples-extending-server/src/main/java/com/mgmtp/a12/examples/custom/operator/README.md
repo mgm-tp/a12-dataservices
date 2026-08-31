@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://www.mgm-tp.com/global-content/cd/logos/a12/app-icons/dark/A12-Dark.svg" />
+  <img src="https://www.mgm-tp.com/global-content/cd/logos/a12/app-icons/light/A12-Light.svg" height="200" alt="A12 logo" />
+</picture>
+
 # Custom Range Operator Example
 
 This package demonstrates how to implement custom range operators for custom field types using the SearchCustomizer infrastructure.
@@ -43,6 +48,10 @@ This package demonstrates how to implement custom range operators for custom fie
 
 - `TaxNumberRangeOperatorIT` with 5 test cases (all passing)
 - Test documents: PersonTaxNumber_A/B/C.json with TaxIDs US10000000, US50000000, US90000000
+
+Refer to https://geta12.com/#/docs to get started with A12 development
+
+---
 
 ## Usage
 
@@ -166,3 +175,22 @@ Run integration tests:
 | `SearchCustomizerRegistry.java` | dataservices-core | Registry with auto-discovery |
 | `TaxIDSearchCustomizer.java` | examples-extending-server | Example implementation |
 | `TaxNumberRangeOperatorIT.java` | examples-extending-server | Integration tests |
+
+## License
+
+Parts of the A12 platform are made available under a **dual license**.
+Please check the [LICENSE](../../../../../../../../../../../LICENSE) file for details.
+
+---
+
+
+### Documentation
+
+- Full technical documentation is available at [GetA12.com](https://GetA12.com).
+- The website also provides access to the **A12 Discourse Community Forum**.
+
+---
+
+**The mgm A12 Team**
+
+[mgm technology partners GmbH](https://www.mgm-tp.com) | [Imprint](https://www.mgm-tp.com/imprint.html)

@@ -1,89 +1,91 @@
 [versions]
 # @pin upgrade just manually
-a12BaseVersion = "30.0.1"
+a12BaseVersion = "30.0.2"
 # @pin upgrade just manually
-a12KernelVersion = "31.1.0"
+a12KernelVersion = "31.1.1"
 # @pin upgrade just manually
-a12UaaUtilsVersion = "9.0.0"
+a12RmcVersion = "0.5.0"
 # @pin upgrade just manually
-a12UaaVersion = "10.0.0"
+a12UaaUtilsVersion = "9.0.3"
 # @pin upgrade just manually
-a12WcfVersion = "1.1.1"
-a12RmcVersion = "0.4.0"
+a12UaaVersion = "10.0.1"
+# @pin upgrade just manually
+a12WcfVersion = "1.1.3"
 apacheHttpVersion = "4.5.14"
-# @pin keep jMeter in version 5.2
 apacheJMeterVersion = "5.6.3"
-archunitVersion = "1.4.1"
-javaParserVersion = "3.26.4"
+archunitVersion = "1.4.2"
 asciidoctorPluginVersion = "4.0.5"
 asciidoctorjVersion = "3.0.1"
 batikVersion = "1.19"
+bouncyCastleVersion = "1.84"
 com-github-victools = "5.0.0"
-commonsIoVersion = "2.21.0"
+commonsIoVersion = "2.22.0"
 devtoolsVersion = "9.0.0"
-dockerComposeVersion = "0.17.12"
+dockerComposeVersion = "0.17.21"
 dockerRemoteApiVersion = "10.0.0"
 # @pin upgrade postgress versin manually
 embeddedPostgresServerVersion = "16.2.0"
 freemarkerVersion = "2.3.34"
 groovyVersion = "3.0.25"
-hazelcastVersion = "5.5.0"
-hibernateVersion = "7.2.12.Final"
-infinispanVersion = "16.1.2"
+hazelcastVersion = "5.7.0"
+hibernateVersion = "7.4.5.Final"
 htmlSanityCheckVersion = "1.1.6"
-ivyVersion = "2.5.3"
-jackson2Version = "2.21.0"
+httpCore5Version = "5.4.3"
+infinispanVersion = "16.2.1"
+ivyVersion = "2.6.0"
+jackson2Version = "2.21.5"
 jacksonAnnotationsVersion = "2.21"
-jacksonVersion = "3.1.3"
+jacksonVersion = "3.2.1"
+javaParserVersion = "3.28.2"
 jmhCore = "1.37"
 jmhGeneratorAnnprocessor = "1.37"
-jsonPathVersion = "2.10.0"
-jsonUnitVersion = "5.1.0"
-jsonVersion = "20251224"
-lombokPluginVersion = "9.2.0"
-lombokVersion = "1.18.42"
+jsonPathVersion = "3.0.0"
+jsonUnitVersion = "5.1.2"
+jsonVersion = "20260719"
+lombokPluginVersion = "9.5.0"
+lombokVersion = "1.18.46"
 mapstructVersion = "1.6.3"
 nodePluginVersion = "7.1.0"
-owaspPluginVersion = "12.2.0"
+owaspPluginVersion = "12.2.2"
 picocliVersion = "4.7.7"
-plantumlPluginVersion = "9.2.0"
-postgresqlVersion = "42.7.10"
-resilience4jVersion = "2.3.0"
-rewriteVersion = "8.72.8"
-slf4jVersion = "2.0.17"
+plantumlPluginVersion = "9.5.0"
+postgresqlVersion = "42.7.13"
+resilience4jVersion = "2.4.0"
+rewriteVersion = "8.87.5"
+slf4jVersion = "2.0.18"
 sonarQubePluginVersion = "5.1.0.4882"
-spotlessPluginVersion = "8.2.1"
+spotlessPluginVersion = "8.8.0"
 # @pin upgrade just manually
-springBootVersion = "4.0.6"
+springBootVersion = "4.1.0"
 # @pin upgrade just manually
-springDataVersion = "4.0.5"
+springDataVersion = "4.1.0"
 # @pin upgrade just manually
-springSecurityVersion = "7.0.5"
+springSecurityVersion = "7.1.0"
 # @pin upgrade just manually
-springVersion = "7.0.7"
+springVersion = "7.0.8"
 sshPluginVersion = "2.12.0"
 testngVersion = "7.12.0"
-tikaVersion = "3.2.3"
-twelvemonkeysVersion = "3.13.0"
-verPluginVersion = "0.53.0"
-xmlunitVersion = "2.11.0"
+tikaVersion = "3.3.1"
+thirdPartyNoticesPlugin = "0.2.12"
+twelvemonkeysVersion = "3.14.0"
+verPluginVersion = "0.54.0"
+xmlunitVersion = "2.12.0"
 
 [libraries]
 annotationApi = "jakarta.annotation:jakarta.annotation-api:3.0.0"
 annotations = "com.google.code.findbugs:annotations:3.0.1"
-archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunitVersion" }
-javaParser = { module = "com.github.javaparser:javaparser-core", version.ref = "javaParserVersion" }
 apacheJMeterCore = { module = "org.apache.jmeter:ApacheJMeter_core", version.ref = "apacheJMeterVersion" }
 apacheJMeterHttp = { module = "org.apache.jmeter:ApacheJMeter_http", version.ref = "apacheJMeterVersion" }
 apacheJMeterJorphan = { module = "org.apache.jmeter:jorphan", version.ref = "apacheJMeterVersion" }
+archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunitVersion" }
 # @keep this plugin as it'sused by gradle plugins
 asciiDoclet = "org.asciidoctor:asciidoclet:2.0.0"
-asciiTable = "com.github.freva:ascii-table:1.8.0"
+asciiTable = "com.github.freva:ascii-table:1.12.1"
 asciidoctorjApi = { module = "org.asciidoctor:asciidoctorj-api", version.ref = "asciidoctorjVersion" }
 asciidoctorjImpl = { module = "org.asciidoctor:asciidoctorj", version.ref = "asciidoctorjVersion" }
 assertjCore = "org.assertj:assertj-core:3.27.7"
 # @keep this because of it's used in the oss version
-atlasEngine = "com.mgmsp.mgm-atlas:engine:2.4.0"
+atlasEngine = "com.mgmsp.mgm-atlas:engine:2.9.2"
 # @keep this because of it's used in the oss version
 baseBom = { module = "com.mgmtp.a12.base:base-bom", version.ref = "a12BaseVersion" }
 baseModelConsistency = { module = "com.mgmtp.a12.base:base-model-consistency" }
@@ -91,7 +93,8 @@ baseModelUtils = { module = "com.mgmtp.a12.base:base-model-utils", version.ref =
 batikRasterizerExt = { module = "org.apache.xmlgraphics:batik-rasterizer-ext", version.ref = "batikVersion" }
 batikSvgGen = { module = "org.apache.xmlgraphics:batik-svggen", version.ref = "batikVersion" }
 batikTranscoder = { module = "org.apache.xmlgraphics:batik-transcoder", version.ref = "batikVersion" }
-byteBuddy = "net.bytebuddy:byte-buddy:1.15.11"
+bouncyCastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncyCastleVersion" }
+byteBuddy = "net.bytebuddy:byte-buddy:1.18.11"
 commonsCollections4 = "org.apache.commons:commons-collections4:4.5.0"
 # @keep this plugin as it'sused by gradle plugins
 commonsCsv = "org.apache.commons:commons-csv:1.14.1"
@@ -101,13 +104,11 @@ commonsLang3 = "org.apache.commons:commons-lang3:3.20.0"
 # @keep this library because it is used in build-gradle project
 commonsMath3 = "org.apache.commons:commons-math3:3.6.1"
 commonsText = "org.apache.commons:commons-text:1.15.0"
-dataFaker = "net.datafaker:datafaker:2.5.3"
-embeddedPostgres = "io.zonky.test:embedded-postgres:2.2.0"
+dataFaker = "net.datafaker:datafaker:2.7.0"
+embeddedPostgres = "io.zonky.test:embedded-postgres:2.2.2"
 embeddedPostgresServer = { module = "io.zonky.test.postgres:embedded-postgres-binaries-bom", version.ref = "embeddedPostgresServerVersion" }
-faker = "com.github.javafaker:javafaker:1.0.2"
 festAssertCore = "org.easytesting:fest-assert-core:2.0M10"
 freemarker = { module = "org.freemarker:freemarker", version.ref = "freemarkerVersion" }
-gpars = "org.codehaus.gpars:gpars:1.2.1"
 # @keep this plugin as it'sused by gradle plugins
 groovyAll = { module = "org.codehaus.groovy:groovy-all", version.ref = "groovyVersion" }
 # @keep this library because it is used in build-gradle project
@@ -123,24 +124,24 @@ hamcrestOptional = "com.github.npathai:hamcrest-optional:2.0.0"
 hazelcast = { module = "com.hazelcast:hazelcast", version.ref = "hazelcastVersion" }
 hibernateCore = { module = "org.hibernate.orm:hibernate-core", version.ref = "hibernateVersion" }
 hibernateJcache = { module = "org.hibernate.orm:hibernate-jcache", version.ref = "hibernateVersion" }
-hibernateValidator = "org.hibernate.validator:hibernate-validator:9.1.0.Final"
-hikariConnectionPool = "com.zaxxer:HikariCP:5.1.0"
-httpCore5 = "org.apache.httpcomponents.core5:httpcore5:5.3.6"
+hibernateValidator = "org.hibernate.validator:hibernate-validator:9.1.2.Final"
+httpCore5 = { module = "org.apache.httpcomponents.core5:httpcore5", version.ref = "httpCore5Version" }
 httpclient = { module = "org.apache.httpcomponents:httpclient", version.ref = "apacheHttpVersion" }
 httpmime = { module = "org.apache.httpcomponents:httpmime", version.ref = "apacheHttpVersion" }
 # needed to support range types in Hibernate/JPA entities
-hypersistenceUtils = "io.hypersistence:hypersistence-utils-hibernate-70:3.15.2"
+hypersistenceUtils = "io.hypersistence:hypersistence-utils-hibernate-70:3.15.3"
 imageIOSvgExtension = { module = "com.twelvemonkeys.imageio:imageio-batik", version.ref = "twelvemonkeysVersion" }
-indriya = "tech.units:indriya:2.2.3"
+indriya = "tech.units:indriya:2.2.4"
+infinispanComponentAnnotations = { module = "org.infinispan:infinispan-component-annotations", version.ref = "infinispanVersion" }
 infinispanSpringBoot4StarterEmbedded = { module = "org.infinispan:infinispan-spring-boot4-starter-embedded", version.ref = "infinispanVersion" }
 # @keep this library because it is used in build-gradle project
-influxdb = "org.influxdb:influxdb-java:2.24"
-instancio = "org.instancio:instancio-core:5.4.1"
+influxdb = "org.influxdb:influxdb-java:2.25"
+instancio = "org.instancio:instancio-core:5.6.0"
 ivy = { module = "org.apache.ivy:ivy", version.ref = "ivyVersion" }
-jacksonAnnotations = "com.fasterxml.jackson.core:jackson-annotations:2.20"
+jacksonAnnotations = { module = "com.fasterxml.jackson.core:jackson-annotations", version.ref = "jackson2Version" }
 jacksonBom = { module = "tools.jackson:jackson-bom", version.ref = "jacksonVersion" }
 jacksonDatabind = { module = "tools.jackson.core:jackson-databind", version.ref = "jacksonVersion" }
-jacksonDatabindV2 = "com.fasterxml.jackson.core:jackson-databind:2.21.0"
+jacksonDatabindV2 = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson2Version" }
 jacksonDataformatCsv = { module = "tools.jackson.dataformat:jackson-dataformat-csv", version.ref = "jacksonVersion" }
 jacksonDataformatSmile = { module = "tools.jackson.dataformat:jackson-dataformat-smile", version.ref = "jacksonVersion" }
 jacksonDataformatXml = { module = "tools.jackson.dataformat:jackson-dataformat-xml", version.ref = "jacksonVersion" }
@@ -148,10 +149,11 @@ jacksonDataformatYaml = { module = "tools.jackson.dataformat:jackson-dataformat-
 jacksonDatatypeJdk8 = { module = "com.fasterxml.jackson.datatype:jackson-datatype-jdk8", version.ref = "jackson2Version" }
 jacksonDatatypeJsr310 = { module = "com.fasterxml.jackson.datatype:jackson-datatype-jsr310", version.ref = "jackson2Version" }
 jakartaValidationApi = "jakarta.validation:jakarta.validation-api:3.1.1"
+javaParser = { module = "com.github.javaparser:javaparser-core", version.ref = "javaParserVersion" }
 javaxElApi = "javax.el:javax.el-api:3.0.0"
 jaxb2BasicsRuntime = "org.jvnet.jaxb2_commons:jaxb2-basics-runtime:2.0.12"
 jaxbApi = "jakarta.xml.bind:jakarta.xml.bind-api:4.0.5"
-jaxbImpl = "com.sun.xml.bind:jaxb-impl:4.0.6"
+jaxbImpl = "com.sun.xml.bind:jaxb-impl:4.0.9"
 jdom2 = "org.jdom:jdom2:2.0.6.1"
 jimFs = "com.google.jimfs:jimfs:1.3.1"
 jmh = { module = "org.openjdk.jmh:jmh-core", version.ref = "jmhCore" }
@@ -161,7 +163,7 @@ jsonUnitAssertj = { module = "net.javacrumbs.json-unit:json-unit-assertj", versi
 jsonUnitJsonPath = { module = "net.javacrumbs.json-unit:json-unit-json-path", version.ref = "jsonUnitVersion" }
 jsonassert = "org.skyscreamer:jsonassert:1.5.3"
 jsonpath = { module = "com.jayway.jsonpath:json-path", version.ref = "jsonPathVersion" }
-jsonrpc4j = "com.mgmtp.a12.jsonrpc4j:jsonrpc4j:2.0.0-dev.0"
+jsonrpc4j = "com.mgmtp.a12.jsonrpc4j:jsonrpc4j:2.0.0"
 jsr181 = "javax.jws:jsr181-api:1.0-MR1"
 junitApi = "javax.measure:unit-api:2.2"
 jwsApi = "jakarta.jws:jakarta.jws-api:3.0.0"
@@ -183,13 +185,13 @@ lombokMapstruct = "org.projectlombok:lombok-mapstruct-binding:0.2.0"
 mapstruct = { module = "org.mapstruct:mapstruct", version.ref = "mapstructVersion" }
 mapsturctAnnotationProcessor = { module = "org.mapstruct:mapstruct-processor", version.ref = "mapstructVersion" }
 mgmModelApi = { module = "com.mgmtp.a12.base:base-model-api", version.ref = "a12BaseVersion" }
-micrometerRegistryPrometheus = "io.micrometer:micrometer-registry-prometheus:1.16.3"
-mockServer = "org.mock-server:mockserver-netty-no-dependencies:5.15.0"
-mockitoCore = "org.mockito:mockito-core:5.21.0"
+micrometerRegistryPrometheus = "io.micrometer:micrometer-registry-prometheus:1.17.0"
+mockServer = "org.mock-server:mockserver-netty-no-dependencies:7.4.0"
+mockitoCore = "org.mockito:mockito-core:5.23.0"
 mockitoTestNG = "org.mockito:mockito-testng:0.5.4"
 modelAssert = "uk.org.webcompere:model-assert:1.1.0"
 modelMarshalling = { module = "com.mgmtp.a12.base:base-model-marshalling", version.ref = "a12BaseVersion" }
-perfTestTool = "com.mgmtp.a12.dataservices.internal.tooling:perf-test-tool:0.3.0"
+perfTestTool = "com.mgmtp.a12.dataservices.internal.tooling:perf-test-tool:0.3.3"
 persistenceApi = "jakarta.persistence:jakarta.persistence-api:3.2.0"
 picocli = { module = "info.picocli:picocli-spring-boot-starter", version.ref = "picocliVersion" }
 picocliGroovy = { module = "info.picocli:picocli-groovy", version.ref = "picocliVersion" }
@@ -203,7 +205,7 @@ pluginDockerRemoteApi = { module = "com.bmuschko:gradle-docker-plugin", version.
 # @keep this library because it is used in build-gradle project
 pluginHtmlSanityCheck = { module = "org.aim42.htmlSanityCheck:org.aim42.htmlSanityCheck.gradle.plugin", version.ref = "htmlSanityCheckVersion" }
 # @keep this library because it is used in build-gradle project
-pluginJiraReport = "de.virtimo.jira-report:de.virtimo.jira-report.gradle.plugin:1.0.0"
+pluginJiraReport = "de.virtimo.jira-report:de.virtimo.jira-report.gradle.plugin:1.0.1"
 # @keep this because of it's used in the oss version
 pluginLombok = { module = "io.freefair.lombok:io.freefair.lombok.gradle.plugin", version.ref = "lombokPluginVersion" }
 # @keep this because of it's used in the oss version
@@ -230,13 +232,13 @@ reflections = "org.reflections:reflections:0.10.2"
 resilience4jRetry = { module = "io.github.resilience4j:resilience4j-retry", version.ref = "resilience4jVersion" }
 restServerConnectorSpringBootAutoconfigure = { module = "com.mgmtp.a12.utils:utils-rest-server-connector-spring-boot-autoconfigure", version.ref = "a12UaaUtilsVersion" }
 # @keep this library because it is used in build-gradle project
-revapiBasicFeatures = "org.revapi:revapi-basic-features:0.13.0"
+revapiBasicFeatures = "org.revapi:revapi-basic-features:0.13.1"
 # @keep this library because it is used in build-gradle project
-revapiJava = "org.revapi:revapi-java:0.28.1"
+revapiJava = "org.revapi:revapi-java:0.28.4"
 # @keep this library because it is used in build-gradle project
-revapiReporterJson = "org.revapi:revapi-reporter-json:0.5.0"
+revapiReporterJson = "org.revapi:revapi-reporter-json:0.5.1"
 # @keep this library because it is used in build-gradle project
-revapiReporterText = "org.revapi:revapi-reporter-text:0.15.0"
+revapiReporterText = "org.revapi:revapi-reporter-text:0.15.1"
 rewriteJava = { module = "org.openrewrite:rewrite-java", version.ref = "rewriteVersion" }
 rmc = { module = "com.mgmtp.a12.rmc:conversion", version.ref = "a12RmcVersion" }
 semver4j = "com.vdurmont:semver4j:3.1.0"
@@ -246,7 +248,7 @@ slf4jJcl = { module = "org.slf4j:jcl-over-slf4j", version.ref = "slf4jVersion" }
 slf4jJul = { module = "org.slf4j:jul-to-slf4j", version.ref = "slf4jVersion" }
 slf4jSimple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4jVersion" }
 # @keep this library because it is used in build-gradle project
-snakeyaml = "org.yaml:snakeyaml:2.2"
+snakeyaml = "org.yaml:snakeyaml:2.6"
 springAop = { module = "org.springframework:spring-aop", version.ref = "springVersion" }
 springBoot = { module = "org.springframework.boot:spring-boot", version.ref = "springBootVersion" }
 springBootActuator = { module = "org.springframework.boot:spring-boot-actuator", version.ref = "springBootVersion" }
@@ -307,7 +309,6 @@ uaaBom = { module = "com.mgmtp.a12.uaa:uaa-bom", version.ref = "a12UaaVersion" }
 uaaRestClient = { module = "com.mgmtp.a12.uaa:uaa-rest-client", version.ref = "a12UaaVersion" }
 uaaRestClientSpringBootAutoconfigure = { module = "com.mgmtp.a12.uaa:uaa-rest-client-spring-boot-autoconfigure", version.ref = "a12UaaVersion" }
 victoolsJacksonJsonSchemaGenerator = { module = "com.github.victools:jsonschema-generator", version.ref = "com-github-victools" }
-victoolsJacksonJsonSchemaModule = "com.github.victools:jsonschema-module-jackson:4.38.0"
 wcf = { module = "com.mgmtp.a12.dataservices.wcf:dataservices-wcf-core", version.ref = "a12WcfVersion" }
 wcfCli = { module = "com.mgmtp.a12.dataservices.wcf:dataservices-wcf-cli", version.ref = "a12WcfVersion" }
 webpImageio = { module = "com.twelvemonkeys.imageio:imageio-webp", version.ref = "twelvemonkeysVersion" }
@@ -341,28 +342,28 @@ tika = [
 ]
 
 [plugins]
-a12Publish = "com.mgmtp.a12.bd.artifact-publish:0.4.2"
+a12Publish = "com.mgmtp.a12.bd.artifact-publish:0.5.0"
 # @keep this library because it is used in build-gradle project
 asciidoctorPdfPlugin = { id = "org.asciidoctor.jvm.pdf", version.ref = "asciidoctorPluginVersion" }
 asciidoctorPlugin = { id = "org.asciidoctor.jvm.convert", version.ref = "asciidoctorPluginVersion" }
-catalogUpdatePlugin = "nl.littlerobots.version-catalog-update:1.0.1"
+catalogUpdatePlugin = "nl.littlerobots.version-catalog-update:1.1.0"
+devtools-thirdPartyNotices = { id = "com.mgmtp.a12.devtools.plugins.third-party-notices", version.ref = "thirdPartyNoticesPlugin" }
 dockerComposePlugin = { id = "com.avast.gradle.docker-compose", version.ref = "dockerComposeVersion" }
 dockerRemoteApiPlugin = { id = "com.bmuschko.docker-remote-api", version.ref = "dockerRemoteApiVersion" }
-dsAi = "com.mgmtp.a12.dataservices.gradle.internal.ai:2.0.0"
 dsAnsible = "com.mgmtp.a12.dataservices.gradle.internal.ansible:2.0.0"
-dsAppserver = "com.mgmtp.a12.dataservices.gradle.internal.appserver:2.0.0"
-dsAtlas = "com.mgmtp.a12.dataservices.gradle.internal.atlas:2.0.4"
+dsAppserver = "com.mgmtp.a12.dataservices.gradle.internal.appserver:2.1.0"
+dsAtlas = "com.mgmtp.a12.dataservices.gradle.internal.atlas:2.0.6"
 dsBitbucket = "com.mgmtp.a12.dataservices.gradle.internal.bitbucket:2.0.0"
 dsCodechecks = "com.mgmtp.a12.dataservices.gradle.internal.codechecks:2.0.1"
-dsCompose = "com.mgmtp.a12.dataservices.gradle.internal.compose:2.1.0"
+dsCompose = "com.mgmtp.a12.dataservices.gradle.internal.compose:2.2.0"
 dsCoverage = "com.mgmtp.a12.dataservices.gradle.internal.coverage:2.0.0"
 dsDocker = "com.mgmtp.a12.dataservices.gradle.internal.docker:2.0.0"
-dsDocumentation = "com.mgmtp.a12.dataservices.gradle.internal.documentation:2.0.1"
+dsDocumentation = "com.mgmtp.a12.dataservices.gradle.internal.documentation:2.0.2"
 dsIntegration = "com.mgmtp.a12.dataservices.gradle.internal.test.integration:3.0.1"
 dsJava = "com.mgmtp.a12.dataservices.gradle.internal.java:4.0.1"
-dsJira = "com.mgmtp.a12.dataservices.gradle.internal.jira:2.0.0"
-dsK8s = "com.mgmtp.a12.dataservices.gradle.internal.k8s:2.2.1"
-dsPerformance = "com.mgmtp.a12.dataservices.gradle.internal.performance:2.2.4"
+dsJira = "com.mgmtp.a12.dataservices.gradle.internal.jira:2.0.1"
+dsK8s = "com.mgmtp.a12.dataservices.gradle.internal.k8s:2.3.2"
+dsPerformance = "com.mgmtp.a12.dataservices.gradle.internal.performance:2.3.1"
 dsPublishing = "com.mgmtp.a12.dataservices.gradle.internal.publishing:2.0.1"
 dsQftest = "com.mgmtp.a12.dataservices.gradle.internal.qftest:2.0.0"
 dsRevapi = "com.mgmtp.a12.dataservices.gradle.internal.revapi:2.0.1"
@@ -370,14 +371,14 @@ dsSpringboot = "com.mgmtp.a12.dataservices.gradle.internal.springboot:4.0.0"
 dsTestReport = "com.mgmtp.a12.dataservices.gradle.internal.test.report:2.0.0"
 dsTypescript = "com.mgmtp.a12.dataservices.gradle.internal.typescript:2.0.2"
 # @keep this plugin
-jiraReportPlugin = "de.virtimo.jira-report:1.0.0"
+jiraReportPlugin = "de.virtimo.jira-report:1.0.1"
 # @keep this because of it's used in the oss version
 lombokPlugin = { id = "io.freefair.lombok", version.ref = "lombokPluginVersion" }
-nebulaLintPlugin = "nebula.lint:21.1.3"
+nebulaLintPlugin = "nebula.lint:21.2.1"
 nodePlugin = { id = "com.github.node-gradle.node", version.ref = "nodePluginVersion" }
 owaspPlugin = { id = "org.owasp.dependencycheck", version.ref = "owaspPluginVersion" }
 plantumlPlugin = { id = "io.freefair.plantuml", version.ref = "plantumlPluginVersion" }
-rewritePlugin = "org.openrewrite.rewrite:7.25.0"
+rewritePlugin = "org.openrewrite.rewrite:7.37.0"
 shadowJar = "com.gradleup.shadow:9.3.1"
 sonarPlugin = { id = "org.sonarqube", version.ref = "sonarQubePluginVersion" }
 spotlessPlugin = { id = "com.diffplug.spotless", version.ref = "spotlessPluginVersion" }

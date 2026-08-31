@@ -36,11 +36,14 @@ import java.io.InputStream;
 import org.apache.commons.io.IOUtils;
 
 import lombok.SneakyThrows;
+import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 public abstract class AbstractSerializationTest {
-	protected ObjectMapper objectMapper = JsonMapper.builder().build();
+	protected ObjectMapper objectMapper = JsonMapper.builder()
+		.enable(MapperFeature.EXTERNAL_TYPE_ID_ALWAYS_VISIBLE)      // needed to keep behaviour before Jackson 3.2
+		.build();
 
 	@SneakyThrows
 	protected <T> T deserializeResource(String resource, Class<T> type) {

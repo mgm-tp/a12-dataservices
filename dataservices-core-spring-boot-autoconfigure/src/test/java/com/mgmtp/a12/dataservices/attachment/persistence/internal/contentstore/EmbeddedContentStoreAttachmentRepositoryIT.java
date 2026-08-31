@@ -41,7 +41,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.TestPropertySource;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -57,11 +56,6 @@ import com.mgmtp.a12.dataservices.constants.PathConstants;
 import static org.testng.Assert.assertTrue;
 
 @ContextConfiguration(initializers = EmbeddedPostgresInitializer.class)
-@TestPropertySource(properties = {
-	"spring.datasources.dataservices.embedded-postgres.enabled=true",
-	"spring.quartz.properties.org.quartz.jobStore.driverDelegateClass=org.quartz.impl.jdbcjobstore.PostgreSQLDelegate",
-	"spring.datasources.contentstore.embedded-postgres.enabled=true"
-})
 @SpringBootTest(properties = { "mgmtp.a12.dataservices.attachments.ext.contentstore.embedded.enabled=true" })
 public class EmbeddedContentStoreAttachmentRepositoryIT extends AbstractSpringContextIT {
 

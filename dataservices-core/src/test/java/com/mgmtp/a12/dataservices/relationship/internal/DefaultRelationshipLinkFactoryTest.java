@@ -55,7 +55,7 @@ import static org.mockito.Mockito.when;
 public class DefaultRelationshipLinkFactoryTest extends AbstractDataServicesCoreTest {
 
 	@Mock private RelationshipRankService relationshipRankService;
-	@Mock private RelationshipValidationSupport relationshipValidationSupport;
+	@Mock private DefaultRelationshipValidationSupport relationshipValidationSupport;
 
 	@InjectMocks private DefaultRelationshipLinkFactory relationshipLinkFactory;
 

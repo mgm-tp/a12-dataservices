@@ -38,6 +38,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.mgmtp.a12.dataservices.authorization.ModelPermissionEvaluator;
+import com.mgmtp.a12.dataservices.authorization.internal.UaaConnector;
 import com.mgmtp.a12.dataservices.model.ModelService;
 import com.mgmtp.a12.dataservices.model.ModelTypeService;
 import com.mgmtp.a12.dataservices.model.relationship.persistence.RelationshipModelLoader;
@@ -62,7 +63,13 @@ import static com.mgmtp.a12.dataservices.model.internal.ModelCacheManager.MODEL_
 			modelTypeServiceOpt, modelPermissionEvaluator);
 	}
 
-	@Cacheable(value = MODEL_GRAPH_CACHE, key = "{#username, T(com.mgmtp.a12.dataservices.authorization.internal.UaaConnector).getCurrentUserAuthoritiesAsString()}")
+	/**
+	 * Cache key uses `#root.target.currentUserAuthoritiesAsString()` instead of `T(UaaConnector)` — `#root.target`
+	 * is the bean instance on which this method is invoked, so SpEL resolves the method call through the bean's
+	 * classloader rather than `StandardTypeLocator`. See {@link #currentUserAuthoritiesAsString()} for the full
+	 * classloader rationale.
+	 */
+	@Cacheable(value = MODEL_GRAPH_CACHE, key = "{#username, #root.target.currentUserAuthoritiesAsString()}")
 	@Transactional(readOnly = true)
 	@Override public ModelGraphRoot constructModelGraph(String username) {
 		return super.constructModelGraph(username);
@@ -71,5 +78,17 @@ import static com.mgmtp.a12.dataservices.model.internal.ModelCacheManager.MODEL_
 	@Transactional(readOnly = true)
 	@Override public ModelGraphRoot constructModelGraph() {
 		return super.constructModelGraph();
+	}
+
+	/**
+	 * Delegates to {@link UaaConnector#getCurrentUserAuthoritiesAsString()} via `#root.target` SpEL reference.
+	 *
+	 * `T(UaaConnector)` in a `@Cacheable` key fails on Tomcat HTTP request threads because Spring Boot's fat-JAR
+	 * classloader (`LaunchedURLClassLoader`) is not the thread's context classloader there — `StandardTypeLocator`
+	 * cannot find classes inside `BOOT-INF/classes/`. Calling a method on `#root.target` (this bean) avoids
+	 * `StandardTypeLocator` entirely and resolves through the bean's own classloader instead.
+	 */
+	public String currentUserAuthoritiesAsString() {
+		return UaaConnector.getCurrentUserAuthoritiesAsString();
 	}
 }

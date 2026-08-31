@@ -31,6 +31,7 @@
  */
 package com.mgmtp.a12.dataservices.relationship.internal.ranks;
 
+import org.quartz.DisallowConcurrentExecution;
 import org.quartz.Job;
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
@@ -45,6 +46,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RequiredArgsConstructor
+@DisallowConcurrentExecution
 public class DefragmentRanksJob implements Job {
 
 	public static final String RM_TO_REORDER = "rmToReorder";
@@ -56,24 +58,31 @@ public class DefragmentRanksJob implements Job {
 
 	@Transactional
 	@Override public void execute(JobExecutionContext context) throws JobExecutionException {
-		backendAuthenticationService.executeWithBackendAuthentication(
-			dataServicesCoreProperties.getAuthorization().getBackendJob().getPrincipal().getUsername(),
-			() -> {
-				JobDataMap mergedJobDataMap = context.getMergedJobDataMap();
-				if (mergedJobDataMap.getBoolean(ENABLED)) {
-					String rmToReorder = mergedJobDataMap.getString(RM_TO_REORDER);
-					for (String rm : rmToReorder.split("\\s*,\\s*")) {
-						try {
-							log.info("Recalculated {} ranks for {}.", relationshipRankService.refreshRanks(rm), rm);
-						} catch (Throwable t) {
-							log.error("Something went wrong recalculating the %s ranks".formatted(rm), t);
+		try {
+			backendAuthenticationService.executeWithBackendAuthentication(
+				dataServicesCoreProperties.getAuthorization().getBackendJob().getPrincipal().getUsername(),
+				() -> {
+					JobDataMap mergedJobDataMap = context.getMergedJobDataMap();
+					if (mergedJobDataMap.getBoolean(ENABLED)) {
+						log.info("DefragmentRanks job started.");
+						String rmToReorder = mergedJobDataMap.getString(RM_TO_REORDER);
+						for (String rm : rmToReorder.split("\\s*,\\s*")) {
+							try {
+								log.info("Recalculated {} ranks for {}.", relationshipRankService.refreshRanks(rm), rm);
+							} catch (Throwable t) {
+								log.error("Something went wrong recalculating the %s ranks".formatted(rm), t);
+							}
 						}
+						log.info("DefragmentRanks job finished.");
+					} else {
+						log.warn("recalculation or ranks triggered, but it is disabled by configuration => No action performed.");
 					}
-				} else {
-					log.warn("recalculation or ranks triggered, but it is disabled by configuration => No action performed.");
-				}
 
-				return null;
-			});
+					return null;
+				});
+		} catch (Exception e) {
+			log.error("DefragmentRanks job failed.", e);
+			throw new JobExecutionException(e);
+		}
 	}
 }

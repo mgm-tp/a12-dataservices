@@ -53,7 +53,6 @@ import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelResolver;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
@@ -76,9 +75,8 @@ import static org.testng.Assert.assertSame;
  * - `null` JsonNode inputs are handled gracefully
  *
  * Implementation Note:
- * The current implementation converts the JsonNode to a String internally using `toString()`,
- * then deserializes via the standard Reader-based path. This centralizes the conversion logic
- * in one place for consistency.
+ * The implementation deserializes directly from the `JsonNode` via the serializer's
+ * `deserializeV2(JsonNode, ...)` overload, avoiding an intermediate `toString()` String allocation.
  *
  * @see DefaultDocumentSupport
  * @see com.mgmtp.a12.dataservices.document.operation.internal.AddDocumentOperation
@@ -108,8 +106,8 @@ public class DocumentSupportJsonNodeTest {
 	 *
 	 * Expected Behavior:
 	 * When a valid JsonNode is provided, the `convertJSONToDocument(String, JsonNode)` method
-	 * should successfully deserialize it to a DocumentV2 instance. The method converts the
-	 * JsonNode to a String internally and delegates to the Reader-based deserialization.
+	 * should successfully deserialize it to a DocumentV2 instance. The method deserializes the
+	 * JsonNode directly via the serializer's JsonNode-based overload.
 	 *
 	 * Test Scenario:
 	 *
@@ -121,7 +119,7 @@ public class DocumentSupportJsonNodeTest {
 	 * Configuration Dependencies:
 	 *
 	 * - Default DocumentDeserializationConfig should be used (same as Reader-based method)
-	 * - Serializer should accept Reader input
+	 * - Serializer should accept JsonNode input
 	 */
 	@Test(enabled = true, description = "Should deserialize document from JsonNode without toString() conversion")
 	public void shouldDeserializeDocumentFromJsonNode() {
@@ -132,7 +130,7 @@ public class DocumentSupportJsonNodeTest {
 
 		// And: The serializer is configured to return a mock DocumentV2
 		DocumentV2 expectedDoc = mock(DocumentV2.class);
-		when(serializer.deserializeV2(any(Reader.class), eq("TestModel"), eq(defaultDeserConfig), any()))
+		when(serializer.deserializeV2(any(JsonNode.class), eq("TestModel"), eq(defaultDeserConfig), any()))
 			.thenReturn(expectedDoc);
 
 		// When: We call the new JsonNode-based conversion method
@@ -145,7 +143,7 @@ public class DocumentSupportJsonNodeTest {
 		// And: The serializer's deserializeV2 method should be called with correct model name
 		ArgumentCaptor<String> modelCaptor = ArgumentCaptor.forClass(String.class);
 		ArgumentCaptor<DocumentDeserializationConfig> configCaptor = ArgumentCaptor.forClass(DocumentDeserializationConfig.class);
-		verify(serializer).deserializeV2(any(Reader.class), modelCaptor.capture(), configCaptor.capture(), any());
+		verify(serializer).deserializeV2(any(JsonNode.class), modelCaptor.capture(), configCaptor.capture(), any());
 
 		assertEquals(modelCaptor.getValue(), "TestModel", "Model name should match");
 		assertSame(configCaptor.getValue(), defaultDeserConfig, "Should use default deserialization config");
@@ -183,7 +181,7 @@ public class DocumentSupportJsonNodeTest {
 
 		// And: The serializer is configured to return a mock DocumentV2
 		DocumentV2 expectedDoc = mock(DocumentV2.class);
-		when(serializer.deserializeV2(any(Reader.class), eq("Contract"), eq(defaultDeserConfig), any()))
+		when(serializer.deserializeV2(any(JsonNode.class), eq("Contract"), eq(defaultDeserConfig), any()))
 			.thenReturn(expectedDoc);
 
 		// When: We call the JsonNode-based conversion method with DocumentReference
@@ -194,7 +192,7 @@ public class DocumentSupportJsonNodeTest {
 		assertSame(result, expectedDoc, "Result should be the document returned by serializer");
 
 		// And: The serializer's deserializeV2 method should be called
-		verify(serializer).deserializeV2(any(Reader.class), eq("Contract"), eq(defaultDeserConfig), any());
+		verify(serializer).deserializeV2(any(JsonNode.class), eq("Contract"), eq(defaultDeserConfig), any());
 	}
 
 	/**
@@ -225,7 +223,7 @@ public class DocumentSupportJsonNodeTest {
 		jsonNode.put("invalidField", "invalidValue");
 
 		// And: The serializer is configured to throw an exception
-		when(serializer.deserializeV2(any(Reader.class), eq("TestModel"), eq(defaultDeserConfig), any()))
+		when(serializer.deserializeV2(any(JsonNode.class), eq("TestModel"), eq(defaultDeserConfig), any()))
 			.thenThrow(new DocumentSerializationException("Deserialization failed: invalid field type"));
 
 		// When: We call the JsonNode-based conversion method with invalid input
@@ -265,8 +263,10 @@ public class DocumentSupportJsonNodeTest {
 		jsonNode.put("field2", 42);
 		String jsonString = jsonNode.toString();
 
-		// And: The serializer is configured to return a mock DocumentV2
+		// And: The serializer is configured to return a mock DocumentV2 for both input types
 		DocumentV2 expectedDoc = mock(DocumentV2.class);
+		when(serializer.deserializeV2(any(JsonNode.class), eq("TestModel"), eq(defaultDeserConfig), any()))
+			.thenReturn(expectedDoc);
 		when(serializer.deserializeV2(any(Reader.class), eq("TestModel"), eq(defaultDeserConfig), any()))
 			.thenReturn(expectedDoc);
 
@@ -282,8 +282,9 @@ public class DocumentSupportJsonNodeTest {
 		assertSame(resultFromJsonNode, expectedDoc, "JsonNode-based method should return expected document");
 		assertSame(resultFromReader, expectedDoc, "Reader-based method should return expected document");
 
-		// And: Both should have called the serializer with the same configuration (2 times total)
-		verify(serializer, times(2)).deserializeV2(any(Reader.class), eq("TestModel"), eq(defaultDeserConfig), any());
+		// And: Each overload should have been called exactly once
+		verify(serializer).deserializeV2(any(JsonNode.class), eq("TestModel"), eq(defaultDeserConfig), any());
+		verify(serializer).deserializeV2(any(Reader.class), eq("TestModel"), eq(defaultDeserConfig), any());
 	}
 
 	/**

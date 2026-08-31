@@ -69,7 +69,7 @@ import lombok.NonNull;
 	}
 
 	@Override protected String getModelTypeForMessage() {
-		return "generic model";
+		return "Generic model";
 	}
 
 	@Override protected GenericModel buildModelFromHeaderAndContent(@NonNull Header header, @NonNull String modelContent) {

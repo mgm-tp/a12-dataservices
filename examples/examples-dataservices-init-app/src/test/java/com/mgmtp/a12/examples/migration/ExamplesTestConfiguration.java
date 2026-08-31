@@ -39,7 +39,6 @@ import com.mgmtp.a12.dataservices.EmbeddedPostgresInitializer;
 @ContextConfiguration(initializers = EmbeddedPostgresInitializer.class)
 @TestPropertySource(properties = {
 	"spring.datasources.dataservices.embedded-postgres.enabled=true",
-	"spring.quartz.properties.org.quartz.jobStore.driverDelegateClass=org.quartz.impl.jdbcjobstore.PostgreSQLDelegate",
 	"spring.datasources.contentstore.embedded-postgres.enabled=true"
 })
 public class ExamplesTestConfiguration {

@@ -63,6 +63,8 @@ import lombok.extern.slf4j.Slf4j;
  * * Altering the value of an existing field, including setting it to null (which results in deletion).
  * * Adding a new field within an existing group.
  * * Adding a new field within a non-existent group, which implicitly creates all missing groups.
+ * * Adding a new group or replacing an existing group.
+ * * Appending an entry at the end of a repeatable group.
  * * Deleting a group or field.
  *
  * The operation fires the following events during modification of the document: <<events,`DocumentBeforeUpdateEvent, DocumentAfterUpdateEvent,
@@ -77,17 +79,18 @@ public class PartialModifyDocumentOperation extends AbstractDocumentOperation {
 	}
 
 	/**
-	 * @param documentReference The reference to the document that should be updated in the format `DocumentModel/DocumentId`.
+	 * @param docRef The reference to the document that should be updated in the format `DocumentModel/DocumentId`.
 	 * @param documentPart A {@link Set} of {@link DocumentPart} describing the entity instances to be changed.
 	 * A DocumentPart encapsulates information about a specific segment or attribute within a document, defining how it should be altered.
 	 *
 	 *  It consists of:
 	 *
-	 * * path: The path to the segment or attribute within the document structure.
-	 * * value: The new value to be assigned to the specified segment or attribute. This can be null, indicating deletion or removal.
-	 * * repetitions: An optional array specifying the repetition indices for multivalued attributes.
+	 * * path: The path to the field or group within the document structure.
+	 * * value: The new value to be assigned to the specified field or group. This can be null, indicating deletion or removal.
+	 * * repetitions: An array specifying the repetition indices for multivalued attributes. A repetition array with the wildcard index `0` as last entry
+	 * indicates that the operation should append an entry at the end of a repeatable group.
 	 *
-	 * Example:
+	 * Examples:
 	 * [source, json]
 	 * ----
 	 * "documentPart": [
@@ -95,6 +98,20 @@ public class PartialModifyDocumentOperation extends AbstractDocumentOperation {
 	 *         "path": "/Person/PersonalData/Nationality",
 	 *         "value": "German",
 	 *         "repetitions": [1,1,1]
+	 *     }
+	 * ]
+	 * "documentPart": [
+	 *     {
+	 *         "path": "/Person/PersonalData",
+	 *         "value": {"Nationality": "French", "Age": 61},
+	 *         "repetitions": [1,1]
+	 *     }
+	 * ]
+	 * "documentPart": [
+	 *     {
+	 *         "path": "/Person/Hobbies",
+	 *         "value": {"Activity": "Rowing", "Experience": "Beginner"},
+	 *         "repetitions": [1,0]
 	 *     }
 	 * ]
 	 * ----

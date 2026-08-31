@@ -36,6 +36,7 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
@@ -46,7 +47,12 @@ import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.entity.R
 
 public interface RelationshipLinkJpaRepository extends JpaRepository<RelationshipLinkEntity, String> {
 
-	@Query("SELECT count(r) FROM RelationshipLinkEntity r JOIN r.roles e where r.relationshipModel = :relationshipModel AND e.name = :role AND e.docRef = :docRef")
+	@Query("SELECT count(e) "
+		+ " FROM RelationshipLinkEntity e "
+		+ " JOIN e.roles r "
+		+ " WHERE e.relationshipModel = :relationshipModel "
+		+ "   AND r.name = :role "
+		+ "   AND r.docRef = :docRef")
 	long countMultiplicityForRole(
 		@Param(value = "relationshipModel") String relationshipModel,
 		@Param(value = "role") String role,
@@ -96,6 +102,42 @@ public interface RelationshipLinkJpaRepository extends JpaRepository<Relationshi
 		@Param(value = "relationshipModel") String relationshipModel,
 		@Param(value = "roleName") String roleName,
 		@Param(value = "docRef") String docRef,
+		Pageable pageable
+	);
+
+	/**
+	 * Returns a low cost `Slice` object of these relationship links where the order is specified within the `Pageable` parameter.
+	 * It can be used to easily find the first or last link (aka the boundary) of this relationship depending on the sort specification.
+	 *
+	 * @param relationshipModel The relationship model
+	 * @param roleName The role name
+	 * @param docRef The document reference
+	 * @param pageable The pagination information, including the sort specification
+	 * @return A slice of the specified relationship links
+	 */
+	@NativeQuery("SELECT link.id, link.created_at, link.link_document_docref, link.relationship_model,"
+			+ "       o1.role_order as source_role_order, o2.role_order as target_role_order  "
+			+ "FROM relationship_link link "
+			+ "         left join relationship_role r1 "
+			+ "                   on link.id = r1.relationship_id "
+			+ "                       and r1.role_name = :roleName "
+			+ "                       and r1.role_docref = :docRef "
+			+ "                       and link.relationship_model = :relationshipModel "
+			+ "         left join relationship_order o1 "
+			+ "                    on o1.id = r1.id "
+			+ "         left join relationship_role r2 "
+			+ "                   on link.id = r2.relationship_id "
+			+ "                       and r2.role_name != :roleName "
+			+ "                       and link.relationship_model = :relationshipModel "
+			+ "         left join relationship_order o2 "
+			+ "                    on o2.id = r2.id "
+			+ "WHERE link.relationship_model = :relationshipModel"
+			+ "     and r1.role_docref = :docRef"
+			+ "     and r1.role_name = :roleName")
+	Slice<RelationshipLinkEntity> findBoundaryByRelationshipModelAndRoleNameAndRoleDocRef(
+		@Param("relationshipModel") String relationshipModel,
+		@Param("roleName") String roleName,
+		@Param("docRef") String docRef,
 		Pageable pageable
 	);
 

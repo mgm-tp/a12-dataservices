@@ -249,3 +249,5 @@ recipeList:
   # Notes: Multiple fields removed from RelationshipModel.Content.
   # CUSTOM entry bc-39_0_0_SNAPSHOT-0015: AssociationType enum removed from RelationshipModel — implement manually
   # CUSTOM entry bc-39_0_0_SNAPSHOT-0016: Storage enum removed from RelationshipModel — implement manually
+  # CUSTOM entry bc-39_0_0_SNAPSHOT-0023: ClientAutoConfiguration(ClientProperties, RestPostConnector, ObjectMapper) deprecated — implement manually
+  # Notes: ObjectMapper argument removed; subtype registration now done via clientQueryTypesModule bean.
