@@ -75,6 +75,7 @@ public class DataServicesCoreProperties {
 	private Cdd cdd = new Cdd();
 	private Authorization authorization = new Authorization();
 	private Enumeration enumeration = new Enumeration();
+	private Relationships relationships = new Relationships();
 
 	/**
 	 * @topic enumeration
@@ -1376,6 +1377,36 @@ public class DataServicesCoreProperties {
 			 * @default `UTF-8`
 			 */
 			private String charset = "UTF-8";
+		}
+	}
+
+	/**
+	 * @topic relationships
+	 */
+	@Data
+	public static class Relationships {
+
+		private SequenceRank sequenceRank = new SequenceRank();
+
+		@Data
+		public static class SequenceRank {
+
+			/**
+			 * When `true`, all new relationship links use a global PostgreSQL sequence
+			 * (`relationship_link_rank_seq`) for rank computation instead of the
+			 * string-based algorithm. This eliminates boundary queries and defragmentation,
+			 * providing O(1) insert latency regardless of link count.
+			 *
+			 * This configuration is only applied for non-ordered relationships. For ordered relationships ranking will
+			 * be automatically applied even if this configuration is set to true.
+			 *
+			 * When active, `LinkPosition` and `predecessorLinkRef` in the ADD_LINK request
+			 * are silently ignored. Incompatible with ordered relationships.
+			 *
+			 * @default `false`
+			 * @topic relationships
+			 */
+			private boolean enabled = false;
 		}
 	}
 

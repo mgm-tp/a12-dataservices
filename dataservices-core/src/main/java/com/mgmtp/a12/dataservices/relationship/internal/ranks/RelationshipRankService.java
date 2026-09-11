@@ -44,13 +44,17 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.model.persistence.IModelLoader;
 import com.mgmtp.a12.dataservices.relationship.OffsetBasedPageRequest;
 import com.mgmtp.a12.dataservices.relationship.Order;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.RelationshipRole;
+import com.mgmtp.a12.dataservices.relationship.model.EntityCharacteristics;
+import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.DefaultRelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipRoleSpec;
@@ -72,6 +76,8 @@ import static com.mgmtp.a12.dataservices.relationship.spec.LinkPosition.TOP;
 @RequiredArgsConstructor
 public class RelationshipRankService {
 	private final DefaultRelationshipLinkRepository relationshipLinkRepository;
+	private final DataServicesCoreProperties dataServicesCoreProperties;
+	private final IModelLoader<RelationshipModel> relationshipModelLoader;
 
 	private static String extractOrder(Optional<? extends RelationshipLink> link, String role) {
 		return link
@@ -113,15 +119,39 @@ public class RelationshipRankService {
 	/**
 	 * Computes the rank for the specified relationship link, representing the order of a relationship.
 	 *
+	 * When the global sequence rank strategy is active AND the source role of the relationship is not
+	 * ordered, both the source rank and the complementary rank are obtained from the PostgreSQL sequence
+	 * `relationship_link_rank_seq` and returned as 19-digit zero-padded decimal strings. `LinkPosition`
+	 * and `predecessorLinkRef` are silently ignored in this mode.
+	 *
+	 * For ordered relationships the sequence rank strategy is never applied regardless of the flag,
+	 * because ordered relationships rely on `LinkPosition` and `predecessorLinkRef` to control placement.
+	 *
+	 * When the strategy is inactive or the role is ordered, the existing string-based algorithm is used.
+	 *
 	 * @param linkDescriptor the relationship link description
 	 * @return the computed rank as a string representation
 	 */
 	@Transactional
 	public ComputedRank computeRank(LinkDescriptor linkDescriptor) {
+		if (dataServicesCoreProperties.getRelationships().getSequenceRank().isEnabled()
+				&& !isSourceRoleOrdered(linkDescriptor)) {
+			return new ComputedRank(computeSequenceRank(), computeSequenceRank());
+		}
 		String orderRank = computeOrderRank(linkDescriptor);
 		String complementaryOrderRank = computeComplementaryOrderRank(linkDescriptor);
 
 		return new ComputedRank(orderRank, complementaryOrderRank);
+	}
+
+	private boolean isSourceRoleOrdered(LinkDescriptor linkDescriptor) {
+		RelationshipModel model = relationshipModelLoader.loadModel(linkDescriptor.getRelationshipModel());
+		EntityCharacteristics ec = model.getEntityCharacteristicsFromRole(linkDescriptor.getSourceRole().getRole());
+		return Boolean.TRUE.equals(ec.getOrdered());
+	}
+
+	private String computeSequenceRank() {
+		return String.format("%019d", relationshipLinkRepository.nextRankSequenceValue());
 	}
 
 	private String computeOrderRank(LinkDescriptor linkDescriptor) {

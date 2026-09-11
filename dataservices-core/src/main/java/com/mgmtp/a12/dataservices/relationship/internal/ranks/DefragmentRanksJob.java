@@ -57,6 +57,11 @@ public class DefragmentRanksJob implements Job {
 		backendAuthenticationService.executeWithBackendAuthentication(
 			dataServicesCoreProperties.getAuthorization().getBackendJob().getPrincipal().getUsername(),
 			() -> {
+				if (dataServicesCoreProperties.getRelationships().getSequenceRank().isEnabled()) {
+					log.warn("DefragmentRanks job skipped: sequence rank strategy is active. Ordered relationships with "
+						+ "higher number of links will not be defragmented");
+					return null;
+				}
 				JobDataMap mergedJobDataMap = context.getMergedJobDataMap();
 				if (mergedJobDataMap.getBoolean(ENABLED)) {
 					String rmToReorder = mergedJobDataMap.getString(RM_TO_REORDER);

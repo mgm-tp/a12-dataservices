@@ -1,6 +1,6 @@
 {
 	"name": "@com.mgmtp.a12.dataservices/dataservices-codemod",
-	"version": "38.4.3",
+	"version": "38.4.5",
 	"description": "Codemod for Data Services",
 	"author": "mgm technology partners",
 	"license": "(EUPL-1.2 OR LicenseRef-commercial)",

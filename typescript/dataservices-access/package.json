@@ -1,6 +1,6 @@
 {
 	"name": "@com.mgmtp.a12.dataservices/dataservices-access",
-	"version": "38.4.3",
+	"version": "38.4.5",
 	"description": "A12 Data Services access descriptor & utilities",
 	"license": "(EUPL-1.2 OR LicenseRef-commercial)",
 	"author": "mgm technology partners",
@@ -39,12 +39,12 @@
 		"typescript-fsa": "^3.0.0"
 	},
 	"devDependencies": {
-		"@com.mgmtp.a12.base/base-model-api": "29.3.1",
+		"@com.mgmtp.a12.base/base-model-api": "29.3.2",
 		"@com.mgmtp.a12.devtools/tsconfig": "^1.1.0",
 		"@com.mgmtp.a12.devtools/eslint-config": "^3.1.0",
 		"@com.mgmtp.a12.devtools/prettier-config": "^1.1.0",
-		"@com.mgmtp.a12.utils/utils-connector": "8.2.3",
-		"@com.mgmtp.a12.utils/utils-localization": "7.2.0",
+		"@com.mgmtp.a12.utils/utils-connector": "8.2.4",
+		"@com.mgmtp.a12.utils/utils-localization": "7.2.1",
 		"@cyclonedx/cyclonedx-npm": "^4.1.2",
 		"@types/mocha": "^10.0.10",
 		"@types/node": "^22.13.14",

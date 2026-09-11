@@ -379,5 +379,16 @@
 		"justification": "This is not a breaking change",
 		"annotation": "@com.mgmtp.a12.dataservices.configuration.ExposePropertiesToActuator",
 		"annotationType": "com.mgmtp.a12.dataservices.configuration.ExposePropertiesToActuator"
+	},
+	{
+		"code": "java.method.numberOfParametersChanged",
+		"name": "number of parameters changed",
+		"description": "The number of parameters of the method have changed.",
+		"justification": "Bean initialization is not a breaking change",
+		"package": "com.mgmtp.a12.dataservices.autoconfigure",
+		"classQualifiedName": "com.mgmtp.a12.dataservices.autoconfigure.DataServicesCoreAutoconfiguration",
+		"classSimpleName": "DataServicesCoreAutoconfiguration",
+		"methodName": "relationshipRankService",
+		"elementKind": "method"
 	}
 ]

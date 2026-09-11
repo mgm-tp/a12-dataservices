@@ -167,6 +167,10 @@ import static com.mgmtp.a12.dataservices.relationship.internal.RelationshipSortC
 		return relationshipLinkJpaRepository.countByLinkDocumentDocRefIn(documentReferences);
 	}
 
+	public long nextRankSequenceValue() {
+		return ((Number) entityManager.createNativeQuery("SELECT NEXTVAL('relationship_link_rank_seq')").getSingleResult()).longValue();
+	}
+
 	public int reorder(String relationshipModelName, String role, DocumentReference roleDocRef, LongFunction<List<String>> reorderFunction) {
 		List<? extends RelationshipRoleEntity> roles = relationshipLinkJpaRepository.findByRelationshipModelAndRoleNameAndRoleDocRef(
 				relationshipModelName,

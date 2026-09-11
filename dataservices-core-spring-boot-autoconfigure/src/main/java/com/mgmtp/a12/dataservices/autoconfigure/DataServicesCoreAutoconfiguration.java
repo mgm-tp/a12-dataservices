@@ -502,10 +502,16 @@ import lombok.RequiredArgsConstructor;
 	 * Provides the {@link RelationshipRankService}.
 	 *
 	 * @param relationshipLinkRepository Repository for relationship links.
+	 * @param dataServicesCoreProperties Configuration properties.
+	 * @param relationshipModelLoader Loader for relationship models, used to inspect the `ordered` flag per role.
 	 * @return The {@link RelationshipRankService}.
 	 */
-	@Bean public RelationshipRankService relationshipRankService(DefaultRelationshipLinkRepository relationshipLinkRepository) {
-		return new RelationshipRankService(relationshipLinkRepository);
+	@Bean public RelationshipRankService relationshipRankService(
+		DefaultRelationshipLinkRepository relationshipLinkRepository,
+		DataServicesCoreProperties dataServicesCoreProperties,
+		IModelLoader<RelationshipModel> relationshipModelLoader
+	) {
+		return new RelationshipRankService(relationshipLinkRepository, dataServicesCoreProperties, relationshipModelLoader);
 	}
 
 	/**

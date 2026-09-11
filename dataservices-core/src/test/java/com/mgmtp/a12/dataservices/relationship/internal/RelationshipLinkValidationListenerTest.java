@@ -50,6 +50,8 @@ import com.mgmtp.a12.dataservices.rpc.RpcException;
 import com.mgmtp.a12.model.header.Header;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
@@ -138,6 +140,165 @@ public class RelationshipLinkValidationListenerTest {
 			assertTrue(message.contains(String.valueOf(upperLimit)), "Message should contain upper limit: " + message);
 			assertTrue(message.contains(String.valueOf(upperLimit + 1)), "Message should contain current link count: " + message);
 			assertTrue(message.contains(docRef.toString()), "Message should contain document reference: " + message);
+		}
+	}
+
+	@Test(enabled = true, description = "Should not call countByRole when upperLimit is null")
+	public void shouldNotCallCountByRoleWhenUpperLimitIsNull() {
+		// Given: a relationship role with unbounded = false and upperLimit = null
+		String sourceRoleName = "policyholder";
+		String constrainedRoleName = "insured";
+		String relationshipModelId = "myLinkModel";
+
+		Header header = mock(Header.class);
+		when(header.getId()).thenReturn(relationshipModelId);
+
+		Multiplicity multiplicity = new Multiplicity();
+		multiplicity.setUnbounded(false);
+		multiplicity.setUpperLimit(null);
+
+		LinkConstraints linkConstraints = new LinkConstraints();
+		linkConstraints.setMultiplicity(multiplicity);
+
+		EntityCharacteristics sourceChar = new EntityCharacteristics();
+		sourceChar.setRole(sourceRoleName);
+
+		EntityCharacteristics targetChar = new EntityCharacteristics();
+		targetChar.setRole(constrainedRoleName);
+		targetChar.setLinkConstraints(linkConstraints);
+
+		RelationshipModelContent content = new RelationshipModelContent();
+		content.setEntityCharacteristics(List.of(sourceChar, targetChar));
+
+		RelationshipModel relationshipModel = new RelationshipModel(header, content);
+
+		RelationshipRole role = mock(RelationshipRole.class);
+		when(role.getName()).thenReturn(sourceRoleName);
+
+		com.mgmtp.a12.dataservices.relationship.RelationshipLink link = mock(com.mgmtp.a12.dataservices.relationship.RelationshipLink.class);
+		java.util.Map<String, RelationshipRole> rolesMap = new java.util.HashMap<>();
+		rolesMap.put(sourceRoleName, role);
+		org.mockito.Mockito.doReturn(rolesMap).when(link).getRoles();
+		when(link.getRelationshipModel()).thenReturn(relationshipModelId);
+
+		RelationshipLinkAfterCreateEvent event = mock(RelationshipLinkAfterCreateEvent.class);
+		when(event.getRelationshipModel()).thenReturn(relationshipModel);
+		when(event.getLink()).thenReturn(link);
+
+		listener.linkAddedEventListener(event);
+
+		// When
+		listener.validateLinks();
+
+		// Then: countByRole is never invoked because upperLimit is null
+		verify(relationshipLinkService, never()).countByRole(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+	}
+
+	@Test(description = "Should not call countByRole when unbounded is true")
+	public void shouldNotCallCountByRoleWhenUnboundedIsTrue() {
+		// Given: a relationship role with unbounded = true
+		String sourceRoleName = "policyholder";
+		String constrainedRoleName = "insured";
+		String relationshipModelId = "myLinkModel";
+		Header header = mock(Header.class);
+
+		Multiplicity multiplicity = new Multiplicity();
+		multiplicity.setUnbounded(true);
+		multiplicity.setUpperLimit(5);
+
+		LinkConstraints linkConstraints = new LinkConstraints();
+		linkConstraints.setMultiplicity(multiplicity);
+
+		EntityCharacteristics sourceChar = new EntityCharacteristics();
+		sourceChar.setRole(sourceRoleName);
+
+		EntityCharacteristics targetChar = new EntityCharacteristics();
+		targetChar.setRole(constrainedRoleName);
+		targetChar.setLinkConstraints(linkConstraints);
+
+		RelationshipModelContent content = new RelationshipModelContent();
+		content.setEntityCharacteristics(List.of(sourceChar, targetChar));
+
+		RelationshipModel relationshipModel = new RelationshipModel(header, content);
+
+		RelationshipRole role = mock(RelationshipRole.class);
+
+		com.mgmtp.a12.dataservices.relationship.RelationshipLink link = mock(com.mgmtp.a12.dataservices.relationship.RelationshipLink.class);
+		java.util.Map<String, RelationshipRole> rolesMap = new java.util.HashMap<>();
+		rolesMap.put(sourceRoleName, role);
+		org.mockito.Mockito.doReturn(rolesMap).when(link).getRoles();
+		when(link.getRelationshipModel()).thenReturn(relationshipModelId);
+
+		RelationshipLinkAfterCreateEvent event = mock(RelationshipLinkAfterCreateEvent.class);
+		when(event.getRelationshipModel()).thenReturn(relationshipModel);
+		when(event.getLink()).thenReturn(link);
+
+		listener.linkAddedEventListener(event);
+
+		// When
+		listener.validateLinks();
+
+		// Then: countByRole is never invoked because unbounded is true
+		verify(relationshipLinkService, never()).countByRole(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+	}
+
+	@Test(enabled = true, description = "Should call countByRole and enforce limit when upperLimit is set")
+	public void shouldCallCountByRoleAndEnforceLimitWhenUpperLimitIsSet() {
+		// Given: a relationship role with unbounded = false and upperLimit = 5, current count = 6
+		String sourceRoleName = "policyholder";
+		String constrainedRoleName = "insured";
+		String relationshipModelId = "myLinkModel";
+		DocumentReference docRef = new DocumentReference("Policy", "abc123");
+		int upperLimit = 5;
+
+		Header header = mock(Header.class);
+		when(header.getId()).thenReturn(relationshipModelId);
+
+		Multiplicity multiplicity = new Multiplicity();
+		multiplicity.setUnbounded(false);
+		multiplicity.setUpperLimit(upperLimit);
+
+		LinkConstraints linkConstraints = new LinkConstraints();
+		linkConstraints.setMultiplicity(multiplicity);
+
+		EntityCharacteristics sourceChar = new EntityCharacteristics();
+		sourceChar.setRole(sourceRoleName);
+
+		EntityCharacteristics targetChar = new EntityCharacteristics();
+		targetChar.setRole(constrainedRoleName);
+		targetChar.setLinkConstraints(linkConstraints);
+
+		RelationshipModelContent content = new RelationshipModelContent();
+		content.setEntityCharacteristics(List.of(sourceChar, targetChar));
+
+		RelationshipModel relationshipModel = new RelationshipModel(header, content);
+
+		RelationshipRole role = mock(RelationshipRole.class);
+		when(role.getName()).thenReturn(sourceRoleName);
+		when(role.getDocRef()).thenReturn(docRef);
+
+		com.mgmtp.a12.dataservices.relationship.RelationshipLink link = mock(com.mgmtp.a12.dataservices.relationship.RelationshipLink.class);
+		java.util.Map<String, RelationshipRole> rolesMap = new java.util.HashMap<>();
+		rolesMap.put(sourceRoleName, role);
+		org.mockito.Mockito.doReturn(rolesMap).when(link).getRoles();
+		when(link.getRelationshipModel()).thenReturn(relationshipModelId);
+
+		// Current count exceeds upper limit
+		when(relationshipLinkService.countByRole(relationshipModelId, sourceRoleName, docRef)).thenReturn((long) (upperLimit + 1));
+
+		RelationshipLinkAfterCreateEvent event = mock(RelationshipLinkAfterCreateEvent.class);
+		when(event.getRelationshipModel()).thenReturn(relationshipModel);
+		when(event.getLink()).thenReturn(link);
+
+		listener.linkAddedEventListener(event);
+
+		// When / Then
+		try {
+			listener.validateLinks();
+			fail("Expected RpcException to be thrown");
+		} catch (RpcException e) {
+			// Then: countByRole was invoked
+			verify(relationshipLinkService).countByRole(relationshipModelId, sourceRoleName, docRef);
 		}
 	}
 }
