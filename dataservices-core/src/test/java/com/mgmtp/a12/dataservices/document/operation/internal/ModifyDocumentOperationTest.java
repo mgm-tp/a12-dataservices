@@ -31,6 +31,9 @@
  */
 package com.mgmtp.a12.dataservices.document.operation.internal;
 
+import java.util.List;
+import java.util.function.Consumer;
+
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -43,13 +46,18 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
+import com.mgmtp.a12.dataservices.document.DataServicesDocument;
+import com.mgmtp.a12.dataservices.document.DocumentModificationResult;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentService;
+import com.mgmtp.a12.dataservices.document.DocumentReport;
+import com.mgmtp.a12.dataservices.document.DocumentValidationResult;
 import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.rpc.RpcException;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.fail;
 
@@ -73,13 +81,16 @@ public class ModifyDocumentOperationTest {
 	}
 
 	@Test public void modifyDocument_success() {
+		DataServicesDocument savedDocument = Mockito.mock(DataServicesDocument.class);
 		Mockito.when(documentSupport.convertJSONToDocument(Mockito.anyString(), Mockito.any(tools.jackson.databind.JsonNode.class), Mockito.any(DocumentReference.class)))
 			.thenReturn(DocumentV2.empty("model"));
+		Mockito.when(documentService.update(Mockito.any(), Mockito.any(DocumentV2.class), Mockito.any(), Mockito.any()))
+			.thenReturn(savedDocument);
 
 		modifyDocumentOperation.rpc(documentReference.toString(), jsonDocument, null);
 
 		Mockito.verify(documentSupport, Mockito.times(1)).convertJSONToDocument(Mockito.anyString(), Mockito.any(tools.jackson.databind.JsonNode.class), Mockito.any(DocumentReference.class));
-		Mockito.verify(documentService, Mockito.times(1)).update(Mockito.any(), Mockito.any(DocumentV2.class), Mockito.any());
+		Mockito.verify(documentService, Mockito.times(1)).update(Mockito.any(), Mockito.any(DocumentV2.class), Mockito.any(), Mockito.any());
 	}
 
 	@Test public void modifyDocument_documentNotFound() {
@@ -87,7 +98,7 @@ public class ModifyDocumentOperationTest {
 			.thenReturn(DocumentV2.empty("model"));
 		Mockito.doThrow(NotFoundException.class)
 			.when(documentService)
-			.update(Mockito.any(), Mockito.any(DocumentV2.class), Mockito.any());
+			.update(Mockito.any(), Mockito.any(DocumentV2.class), Mockito.any(), Mockito.any());
 
 		try {
 			modifyDocumentOperation.rpc(documentReference.toString(), jsonDocument, null);
@@ -97,5 +108,22 @@ public class ModifyDocumentOperationTest {
 		} catch (Exception e) {
 			fail("Expected RpcException");
 		}
+	}
+
+	@Test(description = "Should return the validation results of the saved document when the modification succeeds")
+	public void shouldReturnValidationResultsWhenModifySucceeds() {
+		List<DocumentValidationResult> validationResults = List.of(DocumentValidationResult.builder().errorText("Check this field").build());
+		DataServicesDocument savedDocument = Mockito.mock(DataServicesDocument.class);
+		Mockito.when(documentSupport.convertJSONToDocument(Mockito.anyString(), Mockito.any(tools.jackson.databind.JsonNode.class), Mockito.any(DocumentReference.class)))
+			.thenReturn(DocumentV2.empty("model"));
+		Mockito.when(documentService.update(Mockito.any(), Mockito.any(DocumentV2.class), Mockito.any(), Mockito.any())).thenAnswer(invocation -> {
+			Consumer<DocumentReport> reportConsumer = invocation.getArgument(3);
+			validationResults.forEach(reportConsumer);
+			return savedDocument;
+		});
+
+		DocumentModificationResult result = modifyDocumentOperation.rpc(documentReference.toString(), jsonDocument, null);
+
+		assertThat(result.validationResults()).isEqualTo(validationResults);
 	}
 }

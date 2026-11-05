@@ -31,6 +31,8 @@
  */
 package com.mgmtp.a12.dataservices.utils.internal;
 
+import java.util.Set;
+
 import com.mgmtp.a12.dataservices.common.events.CommonDataServicesEventListener;
 
 import org.springframework.scheduling.annotation.Async;
@@ -39,7 +41,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StopWatch;
 
 import com.mgmtp.a12.dataservices.model.persistence.GenericModelReadRepository;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.internal.ModelIdsCache;
 import com.mgmtp.a12.dataservices.initialization.events.DataServicesInitializationFinishedEvent;
 
 import lombok.RequiredArgsConstructor;
@@ -56,7 +58,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @Component public class CachePreloader {
 
-	private final ModelHeaderJpaRepository modelHeaderRepository;
+	private final ModelIdsCache modelIdsCache;
 	private final GenericModelReadRepository genericModelReadRepository;
 	/**
 	 * After the server is started all models will get loaded into the eh cache.
@@ -66,11 +68,10 @@ import lombok.extern.slf4j.Slf4j;
 		StopWatch stopWatch = new StopWatch();
 		stopWatch.start();
 
-		Long modelsCount = modelHeaderRepository.findAll().stream()
-			.map(header -> genericModelReadRepository.readModel(header.getId()))
-			.count();
+		Set<String> modelIds = modelIdsCache.allIds();
+		modelIds.forEach(genericModelReadRepository::readModel);
 
 		stopWatch.stop();
-		log.debug("Pre-loading of models finished in {} ms, pre-loaded {} Models.", stopWatch.getTotalTimeMillis(), modelsCount);
+		log.debug("Pre-loading of models finished in {} ms, pre-loaded {} Models.", stopWatch.getTotalTimeMillis(), modelIds.size());
 	}
 }

@@ -42,4 +42,5 @@ public interface Constants {
 	String PERSISTENT_TYPE_PARAM = "persistentType";
 	String FILENAME_PARAM = "filename";
 	String MIME_TYPE_PARAM = "mimeType";
+	String CUSTOM_HEADERS_PARAM = "customHeaders";
 }

@@ -31,16 +31,25 @@
  */
 package com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository;
 
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
 
-import com.mgmtp.a12.dataservices.model.internal.ModelCacheManager;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.entity.ModelFieldEntity;
 
 public interface ModelFieldsJpaRepository extends JpaRepository<ModelFieldEntity, Long> {
 
 	long deleteByModelName(String modelName);
 
-	@Cacheable(ModelCacheManager.MODEL_INDEXED_FIELDS_CACHE)
-	ModelFieldEntity getByModelNameAndFieldName(String model, String path);
+	@Query("select f.fieldName as fieldName, f.id as id from ModelFieldEntity f where f.modelName = :modelName")
+	List<FieldIdProjection> findFieldIdsByModelName(@Param("modelName") String modelName);
+
+	interface FieldIdProjection {
+
+		String getFieldName();
+
+		long getId();
+	}
 }

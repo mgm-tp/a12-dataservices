@@ -68,6 +68,7 @@ export interface ErrorResponse {
 	shortMessage?: ErrorResponse.LocalizedEntry;
 	longMessage?: ErrorResponse.LocalizedEntry;
 	errorDetail?: ErrorResponse.ErrorDetail;
+	extraDetails?: Record<string, unknown>;
 }
 
 export namespace ErrorResponse {
@@ -120,7 +121,8 @@ export namespace ErrorResponse {
 			isOptionalFieldOfType(obj, "operationId", isString) &&
 			isOptionalFieldOfType(obj, "shortMessage", ErrorResponse.LocalizedEntry.isInstance) &&
 			isOptionalFieldOfType(obj, "longMessage", ErrorResponse.LocalizedEntry.isInstance) &&
-			isOptionalFieldOfType(obj, "errorDetail", ErrorResponse.ErrorDetail.isInstance)
+			isOptionalFieldOfType(obj, "errorDetail", ErrorResponse.ErrorDetail.isInstance) &&
+			isOptionalFieldOfType(obj, "extraDetails", isObject)
 		);
 	}
 }

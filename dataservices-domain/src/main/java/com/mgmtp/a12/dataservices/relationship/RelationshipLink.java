@@ -69,7 +69,7 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 
 	/**
 	 * Gets the roles of this relationship link.
-	 * @return Map<String, ? extends RelationshipRole> the roles
+	 * @return the roles, keyed by role name
 	 */
 	Map<String, ? extends RelationshipRole> getRoles();
 

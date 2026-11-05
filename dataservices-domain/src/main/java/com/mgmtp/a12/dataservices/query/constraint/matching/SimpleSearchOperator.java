@@ -41,9 +41,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.mgmtp.a12.dataservices.query.annotation.QueryOperator;
-import com.mgmtp.a12.dataservices.query.constraint.ILogicOperator;
 import com.mgmtp.a12.dataservices.query.constraint.ValueAware;
 import com.mgmtp.a12.dataservices.query.constraint.ValuesAware;
+import com.mgmtp.a12.dataservices.query.constraint.internal.FieldsAwareOperator;
 
 import lombok.Builder;
 import lombok.Data;
@@ -61,8 +61,8 @@ import lombok.experimental.SuperBuilder;
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 @JsonClassDescription("This operator performs a simple search across multiple fields. " +
 	"It allows for searching a single value or multiple values across specified fields.")
-@Data @NoArgsConstructor @EqualsAndHashCode @ToString(callSuper = true) @SuperBuilder
-@QueryOperator("simple_search") public class SimpleSearchOperator implements ValueAware<String>, ValuesAware<String>, ILogicOperator {
+@Data @NoArgsConstructor @EqualsAndHashCode @ToString(callSuper = true) @SuperBuilder(toBuilder = true)
+@QueryOperator("simple_search") public class SimpleSearchOperator implements ValueAware<String>, ValuesAware<String>, FieldsAwareOperator {
 
 	@JsonPropertyDescription("The value to be searched for in the specified fields. Either this or 'values' must be provided.")
 	private String value;
@@ -75,6 +75,10 @@ import lombok.experimental.SuperBuilder;
 	private List<String> fields = new ArrayList<>();
 	@Builder.Default
 	@JsonIgnore Map<String, String> fieldsTypes = new HashMap<>();
+
+	@Override public SimpleSearchOperator withFields(List<String> fields) {
+		return toBuilder().fields(fields).build();
+	}
 
 	// TODO: A12S-5373: We can remove this field once we enable the new search configuration based on ts_vector
 	/**

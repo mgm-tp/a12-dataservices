@@ -7,6 +7,7 @@ plugins {
 }
 
 dependencies {
+	implementation project(':dataservices-internal-kernel-spring-boot-autoconfigure')
 	api project(':dataservices-core')
 	api project(':dataservices-common:dataservices-common-api')
 	implementation project(':content-store:dataservices-content-store-core-spring-boot-autoconfigure')
@@ -55,6 +56,7 @@ dependencies {
 	testImplementation libs.jacksonDataformatYaml
 	testImplementation(testFixtures(project(':dataservices-core')))
 
+	testFixturesCompileOnly libs.jetbrainsAnnotations
 	testFixturesImplementation(testFixtures(project(':dataservices-core')))
 	testFixturesImplementation libs.testng
 	testFixturesImplementation libs.hamcrest

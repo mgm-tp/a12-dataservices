@@ -340,4 +340,41 @@ public class DefaultQueryEnricherTest extends AbstractQueryContextAwareTest {
 
 		assertThrows(QueryInvalidInputException.class, () -> queryEnricher.enrichQuery(query, context));
 	}
+
+	/**
+	 * Tests locale enrichment with an explicit locale in {@link DefaultQueryEnricher#enrichQuery(QueryRoot, QueryContext)}.
+	 */
+	@Test(description = "Should accept an explicit locale that matches the Document Model locales when enriching a query")
+	public void shouldAcceptExplicitLocaleWhenLocaleMatchesDocumentModelLocales() {
+		// Given
+		QueryRoot query = QueryRoot.builder()
+			.targetDocumentModel(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL)
+			.constraint(ExactMatchOperator.builder().field("/ContractRoot/ContractName").value("foo").build())
+			.build();
+		QueryContext context = newQueryContextWithLocale(DocumentModelConstants.SearchConstants.EN_LOCALE);
+
+		// When
+		queryEnricher.enrichQuery(query, context);
+
+		// Then
+		assertEquals(
+			context.getEnrichments().getModelLocale(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL),
+			DocumentModelConstants.SearchConstants.EN_LOCALE);
+	}
+
+	/**
+	 * Tests locale enrichment with an explicit locale in {@link DefaultQueryEnricher#enrichQuery(QueryRoot, QueryContext)}.
+	 */
+	@Test(description = "Should throw when an explicit locale does not match any Document Model locale when enriching a query")
+	public void shouldThrowWhenExplicitLocaleDoesNotMatchDocumentModelLocales() {
+		// Given
+		QueryRoot query = QueryRoot.builder()
+			.targetDocumentModel(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL)
+			.constraint(ExactMatchOperator.builder().field("/ContractRoot/ContractName").value("foo").build())
+			.build();
+		QueryContext context = newQueryContextWithLocale("fr");
+
+		// When / Then
+		assertThrows(QueryInvalidInputException.class, () -> queryEnricher.enrichQuery(query, context));
+	}
 }

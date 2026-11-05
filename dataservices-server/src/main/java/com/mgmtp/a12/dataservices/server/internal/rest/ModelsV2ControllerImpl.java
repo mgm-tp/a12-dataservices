@@ -70,7 +70,7 @@ import lombok.RequiredArgsConstructor;
  * All below-mentioned endpoints work only with JSON, and they share context path `/v2/models`. All models that adhere to the
  * metadata definition can be persisted and served via following REST endpoints. No other models will be accepted.
  *
- * All below-mentioned CRUD operations are extensible via <<i-model-repository,IModelRepository>> concept.
+ * All below-mentioned CRUD operations are extensible via the xref:i-model-repository[IModelRepository] concept.
  *
  * @topic Models
  * @title Models REST API V2

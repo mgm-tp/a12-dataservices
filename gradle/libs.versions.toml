@@ -1,16 +1,16 @@
 [versions]
 # @pin upgrade just manually
-a12BaseVersion = "30.0.2"
+a12BaseVersion = "30.1.1"
 # @pin upgrade just manually
-a12KernelVersion = "31.1.1"
+a12KernelVersion = "31.3.1"
 # @pin upgrade just manually
-a12RmcVersion = "0.5.0"
+a12RmcVersion = "1.0.1"
 # @pin upgrade just manually
-a12UaaUtilsVersion = "9.0.3"
+a12UtilsConnectorVersion = "9.0.4"
 # @pin upgrade just manually
-a12UaaVersion = "10.0.1"
+a12UaaVersion = "10.1.1"
 # @pin upgrade just manually
-a12WcfVersion = "1.1.3"
+a12WcfVersion = "1.2.1"
 apacheHttpVersion = "4.5.14"
 apacheJMeterVersion = "5.6.3"
 archunitVersion = "1.4.2"
@@ -28,14 +28,14 @@ embeddedPostgresServerVersion = "16.2.0"
 freemarkerVersion = "2.3.34"
 groovyVersion = "3.0.25"
 hazelcastVersion = "5.7.0"
+helmPluginVersion = "3.1.2"
 hibernateVersion = "7.4.5.Final"
 htmlSanityCheckVersion = "1.1.6"
 httpCore5Version = "5.4.3"
 infinispanVersion = "16.2.1"
 ivyVersion = "2.6.0"
-jackson2Version = "2.21.5"
-jacksonAnnotationsVersion = "2.21"
-jacksonVersion = "3.2.1"
+jackson2Version = "2.22.4"
+jacksonVersion = "3.2.4"
 javaParserVersion = "3.28.2"
 jmhCore = "1.37"
 jmhGeneratorAnnprocessor = "1.37"
@@ -56,13 +56,13 @@ slf4jVersion = "2.0.18"
 sonarQubePluginVersion = "5.1.0.4882"
 spotlessPluginVersion = "8.8.0"
 # @pin upgrade just manually
-springBootVersion = "4.1.0"
+springBootVersion = "4.1.1"
 # @pin upgrade just manually
-springDataVersion = "4.1.0"
+springDataVersion = "4.1.1"
 # @pin upgrade just manually
-springSecurityVersion = "7.1.0"
+springSecurityVersion = "7.1.1"
 # @pin upgrade just manually
-springVersion = "7.0.8"
+springVersion = "7.0.9"
 sshPluginVersion = "2.12.0"
 testngVersion = "7.12.0"
 tikaVersion = "3.3.1"
@@ -138,7 +138,7 @@ infinispanSpringBoot4StarterEmbedded = { module = "org.infinispan:infinispan-spr
 influxdb = "org.influxdb:influxdb-java:2.25"
 instancio = "org.instancio:instancio-core:5.6.0"
 ivy = { module = "org.apache.ivy:ivy", version.ref = "ivyVersion" }
-jacksonAnnotations = { module = "com.fasterxml.jackson.core:jackson-annotations", version.ref = "jackson2Version" }
+jacksonAnnotations = { module = "com.fasterxml.jackson.core:jackson-annotations"}
 jacksonBom = { module = "tools.jackson:jackson-bom", version.ref = "jacksonVersion" }
 jacksonDatabind = { module = "tools.jackson.core:jackson-databind", version.ref = "jacksonVersion" }
 jacksonDatabindV2 = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson2Version" }
@@ -155,6 +155,7 @@ jaxb2BasicsRuntime = "org.jvnet.jaxb2_commons:jaxb2-basics-runtime:2.0.12"
 jaxbApi = "jakarta.xml.bind:jakarta.xml.bind-api:4.0.5"
 jaxbImpl = "com.sun.xml.bind:jaxb-impl:4.0.9"
 jdom2 = "org.jdom:jdom2:2.0.6.1"
+jetbrainsAnnotations = "org.jetbrains:annotations:26.0.2"
 jimFs = "com.google.jimfs:jimfs:1.3.1"
 jmh = { module = "org.openjdk.jmh:jmh-core", version.ref = "jmhCore" }
 jmhAnnprocessor = { module = "org.openjdk.jmh:jmh-generator-annprocess", version.ref = "jmhGeneratorAnnprocessor" }
@@ -177,7 +178,7 @@ kernelMdDocumentV2 = { module = "com.mgmtp.a12.kernel:kernel-md-document-v2", ve
 kernelMdFacade = { module = "com.mgmtp.a12.kernel:kernel-md-facade", version.ref = "a12KernelVersion" }
 kernelMdModel = { module = "com.mgmtp.a12.kernel:kernel-md-model", version.ref = "a12KernelVersion" }
 kernelMdModelApi = { module = "com.mgmtp.a12.kernel:kernel-md-model-api", version.ref = "a12KernelVersion" }
-kernelRuntime = { module = "com.mgmtp.a12.kernel:kernel-core-runtime-31-1", version.ref = "a12KernelVersion" }
+kernelRuntime = { module = "com.mgmtp.a12.kernel:kernel-core-runtime-31-3", version.ref = "a12KernelVersion" }
 # @pin upgrade just manually
 liquibaseCore = "org.liquibase:liquibase-core:4.33.0"
 lombok = { module = "org.projectlombok:lombok", version.ref = "lombokVersion" }
@@ -230,7 +231,7 @@ postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresqlVe
 quartz = "org.quartz-scheduler:quartz:2.5.2"
 reflections = "org.reflections:reflections:0.10.2"
 resilience4jRetry = { module = "io.github.resilience4j:resilience4j-retry", version.ref = "resilience4jVersion" }
-restServerConnectorSpringBootAutoconfigure = { module = "com.mgmtp.a12.utils:utils-rest-server-connector-spring-boot-autoconfigure", version.ref = "a12UaaUtilsVersion" }
+restServerConnectorSpringBootAutoconfigure = { module = "com.mgmtp.a12.utils:utils-rest-server-connector-spring-boot-autoconfigure", version.ref = "a12UtilsConnectorVersion" }
 # @keep this library because it is used in build-gradle project
 revapiBasicFeatures = "org.revapi:revapi-basic-features:0.13.1"
 # @keep this library because it is used in build-gradle project
@@ -352,7 +353,7 @@ dockerComposePlugin = { id = "com.avast.gradle.docker-compose", version.ref = "d
 dockerRemoteApiPlugin = { id = "com.bmuschko.docker-remote-api", version.ref = "dockerRemoteApiVersion" }
 dsAnsible = "com.mgmtp.a12.dataservices.gradle.internal.ansible:2.0.0"
 dsAppserver = "com.mgmtp.a12.dataservices.gradle.internal.appserver:2.1.0"
-dsAtlas = "com.mgmtp.a12.dataservices.gradle.internal.atlas:2.0.6"
+dsAtlas = "com.mgmtp.a12.dataservices.gradle.internal.atlas:2.0.7"
 dsBitbucket = "com.mgmtp.a12.dataservices.gradle.internal.bitbucket:2.0.0"
 dsCodechecks = "com.mgmtp.a12.dataservices.gradle.internal.codechecks:2.0.1"
 dsCompose = "com.mgmtp.a12.dataservices.gradle.internal.compose:2.2.0"
@@ -365,11 +366,13 @@ dsJira = "com.mgmtp.a12.dataservices.gradle.internal.jira:2.0.1"
 dsK8s = "com.mgmtp.a12.dataservices.gradle.internal.k8s:2.3.2"
 dsPerformance = "com.mgmtp.a12.dataservices.gradle.internal.performance:2.3.1"
 dsPublishing = "com.mgmtp.a12.dataservices.gradle.internal.publishing:2.0.1"
-dsQftest = "com.mgmtp.a12.dataservices.gradle.internal.qftest:2.0.0"
+dsQftest = "com.mgmtp.a12.dataservices.gradle.internal.qftest:2.0.1"
 dsRevapi = "com.mgmtp.a12.dataservices.gradle.internal.revapi:2.0.1"
 dsSpringboot = "com.mgmtp.a12.dataservices.gradle.internal.springboot:4.0.0"
 dsTestReport = "com.mgmtp.a12.dataservices.gradle.internal.test.report:2.0.0"
 dsTypescript = "com.mgmtp.a12.dataservices.gradle.internal.typescript:2.0.2"
+helmPlugin = { id = "io.github.build-extensions-oss.helm", version.ref = "helmPluginVersion" }
+helmPublishPlugin = { id = "io.github.build-extensions-oss.helm-publish", version.ref = "helmPluginVersion" }
 # @keep this plugin
 jiraReportPlugin = "de.virtimo.jira-report:1.0.1"
 # @keep this because of it's used in the oss version

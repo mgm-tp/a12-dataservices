@@ -80,7 +80,8 @@ public class AddDocumentIT extends AbstractITBase {
 					.value("NewUpdatedValue")
 					.build())
 				.paging(Paging.builder().pageSize(10).pageNumber(0).build())
-				.build()
+				.build(),
+			null
 		);
 
 		Assert.assertEquals(result.getFullSize(), 1);

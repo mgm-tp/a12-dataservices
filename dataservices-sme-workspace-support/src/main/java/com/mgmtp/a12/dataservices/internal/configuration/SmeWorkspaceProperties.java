@@ -40,7 +40,7 @@ import static org.apache.commons.lang3.SystemProperties.USER_HOME;
  * Configuration class for SME Workspace initialization.
  * This class defines the structure and properties for managing SME Workspace, including import, export, delete, and metadata settings.
  *
- * @topic SME Workspace
+ * @topic sme_workspace
  */
 @Data
 public class SmeWorkspaceProperties {
@@ -56,6 +56,8 @@ public class SmeWorkspaceProperties {
 
 	/**
 	 * Nested class representing initialization settings.
+	 *
+	 * @topic sme_workspace
 	 */
 	@Data
 	public static class Initialization {
@@ -67,6 +69,17 @@ public class SmeWorkspaceProperties {
 		private boolean enabled = false;
 
 		private SmeWorkspaceFile smeWorkspaceFile = new SmeWorkspaceFile();
+
+		/**
+		 * Nested class representing the seed file settings.
+		 */
+		@Data
+		public static class SmeWorkspaceFile {
+			/**
+			 * Path to the seed file.
+			 */
+			private String path = "";
+		}
 	}
 
 	/**
@@ -89,6 +102,8 @@ public class SmeWorkspaceProperties {
 
 	/**
 	 * Nested class representing import settings.
+	 *
+	 * @topic sme_workspace
 	 */
 	@Data
 	public static class Import {
@@ -100,6 +115,8 @@ public class SmeWorkspaceProperties {
 
 	/**
 	 * Nested class representing export settings.
+	 *
+	 * @topic sme_workspace
 	 */
 	@Data
 	public static class Export {
@@ -111,6 +128,8 @@ public class SmeWorkspaceProperties {
 
 	/**
 	 * Nested class representing delete settings.
+	 *
+	 * @topic sme_workspace
 	 */
 	@Data
 	public static class Delete {
@@ -122,6 +141,8 @@ public class SmeWorkspaceProperties {
 
 	/**
 	 * Nested class representing metadata settings.
+	 *
+	 * @topic sme_workspace
 	 */
 	@Data
 	public static class MetaData {
@@ -135,11 +156,4 @@ public class SmeWorkspaceProperties {
 		private String path = System.getProperty(USER_HOME).concat("/a12/dataservices/meta/workspacedata_items.json");
 	}
 
-	@Data
-	public static class SmeWorkspaceFile {
-		/**
-		 * Path to the seed file.
-		 */
-		private String path = "";
-	}
 }

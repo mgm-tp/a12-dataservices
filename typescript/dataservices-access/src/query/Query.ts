@@ -76,6 +76,15 @@ export namespace Aggregation {
 	 */
 	export interface Request {
 		readonly queryRoot: Query.QueryRoot;
+		/**
+		 * The explicit locale used to resolve localized content for the aggregation.
+		 *
+		 * When present and non-blank, this takes precedence over the deprecated
+		 * `Accept-Language` header. When absent, the server falls back to
+		 * `Accept-Language`.
+		 * @readonly
+		 */
+		readonly locale?: string;
 	}
 
 	export namespace Request {
@@ -88,14 +97,22 @@ export namespace Aggregation {
 		 * Note: The backend automatically sets `projectionName` and `paging` fields,
 		 * so these should NOT be included in the queryRoot sent by the client.
 		 *
+		 * When `locale` is present and non-blank, it is appended to the request URL as
+		 * a `locale` query parameter.
+		 *
 		 * @param request the aggregation request containing the query root
 		 * @return a REST request payload ready for dispatch
 		 * @see AggregationController#loadAggregations
 		 */
 		export function build(request: Request): RestRequestPayload {
+			const relativeUrl =
+				request.locale != null && request.locale.trim().length > 0
+					? `/aggregation?locale=${encodeURIComponent(request.locale)}`
+					: `/aggregation`;
+
 			return {
 				method: "POST",
-				relativeUrl: `/aggregation`,
+				relativeUrl,
 				body: JSON.stringify(request.queryRoot),
 				customHeaders: [
 					["Accept", "application/json"],

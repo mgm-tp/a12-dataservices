@@ -35,11 +35,8 @@ import java.util.concurrent.TimeUnit;
 
 import org.apache.commons.lang3.time.StopWatch;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.googlecode.jsonrpc4j.JsonRpcParam;
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
@@ -52,7 +49,6 @@ import com.mgmtp.a12.dataservices.request.internal.QueryPagingHelper;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.rpc.query.PagedResultSet;
 
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -73,11 +69,32 @@ import lombok.extern.slf4j.Slf4j;
 	/**
 	 * Executes the query operation to fetch document tree results based on the provided query parameters.
 	 *
+	 * Resolves the locale from the `Accept-Language` request header. Callers invoking this operation
+	 * directly on the Java level should switch to {@link #rpc(QueryRoot, String)} and pass the locale
+	 * explicitly.
+	 *
 	 * @param query The query parameters for fetching document results.
+	 * @return The result set of document tree results.
+	 * @deprecated Use {@link #rpc(QueryRoot, String)} instead.
+	 */
+	@Deprecated(since = "39.0.3")
+	@Transactional(readOnly = true)
+	public <T> PagedResultSet<T> rpc(@NonNull @JsonRpcParam("query") QueryRoot query) {
+		return rpc(query, null);
+	}
+
+	/**
+	 * Executes the query operation to fetch document tree results based on the provided query parameters.
+	 *
+	 * @param query The query parameters for fetching document results.
+	 * @param locale The explicit locale to use for this query. When present and non-blank, takes precedence
+	 * over any other locale resolving strategy.
 	 * @return The result set of document tree results.
 	 */
 	@Transactional(readOnly = true)
-	public <T> PagedResultSet<T> rpc(@NonNull @JsonRpcParam("query") QueryRoot query) {
+	public <T> PagedResultSet<T> rpc(
+			@NonNull @JsonRpcParam("query") QueryRoot query,
+			@JsonRpcParam("locale") String locale) {
 		log.debug("{} called with parameters [{}]",
 			CoreOperationConstants.QUERY_OPERATION,
 			anonymizer.apply(query.toString()));
@@ -85,9 +102,8 @@ import lombok.extern.slf4j.Slf4j;
 		StopWatch stopWatch = StopWatch.createStarted();
 
 		QueryRoot modifiedQuery = publishBeforeEvent(query);
-		HttpServletRequest httpRequest = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
 		PagedResultSet<T> pagedResultSet =
-			QueryPagingHelper.pageToResultSet(queryService.query(modifiedQuery, httpRequest.getHeader(HttpHeaders.ACCEPT_LANGUAGE)),
+			QueryPagingHelper.pageToResultSet(queryService.query(modifiedQuery, locale),
 				modifiedQuery.isExclude());
 
 		log.debug("{} documents have been loaded in [{} ms]. Total number of matched documents {}", pagedResultSet.getEntries().size(),

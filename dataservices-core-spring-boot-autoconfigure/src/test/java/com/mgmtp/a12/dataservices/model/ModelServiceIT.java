@@ -124,7 +124,7 @@ public class ModelServiceIT extends AbstractSpringContextIT {
 
 	@Test(expectedExceptions = InvalidInputException.class, expectedExceptionsMessageRegExp = """
 		Relationship model \\[PartnerAddresses] is not valid:
-		\\[Entity: PartiallyKnownDocumentMultiPointerImpl\\[/content/duplicatesAllowed, \\[1, 1\\]\\] Type: OMISSION_ERROR Message: This field is required. ErrorCode: mandatoryField Rule: formalePruefung]""")
+		\\[Entity: /content\\[1]/duplicatesAllowed\\[1] Type: OMISSION_ERROR Message: This field is required. ErrorCode: mandatoryField Rule: formalePruefung]""")
 	public void createInvalidRelationshipModel() throws HeaderParseException {
 		String relationshipModel =
 			loadResourceFromClasspathAsString(PARTNER_ADDRESSES_RELATIONSHIP_MODEL_PATH).replace("\"duplicatesAllowed\": false,", "");
@@ -134,7 +134,7 @@ public class ModelServiceIT extends AbstractSpringContextIT {
 
 	@Test(expectedExceptions = InvalidInputException.class, expectedExceptionsMessageRegExp = """
 		Relationship model \\[PartnerAddresses] is not valid:
-		\\[Entity: PartiallyKnownDocumentMultiPointerImpl\\[/content/entityCharacteristics/linkConstraints/multiplicity/upperLimit, \\[1, 1, 1, 1, 1\\]\\] Type: OMISSION_ERROR Message: When not unbounded, upperLimit must have a value .*]""")
+		\\[Entity: /content\\[1]/entityCharacteristics\\[1]/linkConstraints\\[1]/multiplicity\\[1]/upperLimit\\[1] Type: OMISSION_ERROR Message: When not unbounded, upperLimit must have a value .*]""")
 	public void createRelationshipModelBoundedWithoutUpperLimit() throws HeaderParseException {
 		String relationshipModel = loadResourceFromClasspathAsString(PARTNER_ADDRESSES_RELATIONSHIP_MODEL_PATH)
 			.replace("\"unbounded\": true", "\"unbounded\": false");

@@ -1,0 +1,17 @@
+plugins {
+	id 'com.mgmtp.a12.dataservices.java-conventions'
+}
+
+dependencies {
+	api libs.kernelMdFacade
+	implementation libs.springBootAutoconfigure
+	annotationProcessor libs.springBootConfigurationProcessor
+
+	testImplementation libs.testng
+	testImplementation libs.assertjCore
+	testImplementation libs.springBootTest
+	testImplementation libs.springTest
+	testImplementation libs.mockitoCore
+}
+
+description = 'Spring Boot AutoConfiguration for Data Services kernel components'

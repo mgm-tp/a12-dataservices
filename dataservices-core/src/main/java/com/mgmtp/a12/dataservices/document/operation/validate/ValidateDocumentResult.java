@@ -50,14 +50,28 @@ public class ValidateDocumentResult implements Serializable {
 	private final List<DocumentValidationResult> validationErrors;
 
 	/**
-	 * Creates a wrapper from a kernel {@link IDocumentValidationResult} by mapping messages to {@link DocumentValidationError}.
+	 * Creates a wrapper from a kernel {@link IDocumentValidationResult} by mapping messages to
+	 * {@link DocumentValidationResult}.
+	 *
+	 * The localization key of a message can only be derived from the id of the document model, so the mapped results
+	 * carry no `errorTextKey`. Prefer {@link #ValidateDocumentResult(IDocumentValidationResult, String)}.
 	 *
 	 * @param documentValidationResult the kernel validation result to wrap; must not be null
 	 */
 	public ValidateDocumentResult(IDocumentValidationResult documentValidationResult) {
+		this(documentValidationResult, null);
+	}
+
+	/**
+	 * Creates a wrapper from a kernel {@link IDocumentValidationResult} by mapping messages to {@link DocumentValidationResult}.
+	 *
+	 * @param documentValidationResult the kernel validation result to wrap; must not be null
+	 * @param documentModelId the id of the document model the validated document belongs to; may be null
+	 */
+	public ValidateDocumentResult(IDocumentValidationResult documentValidationResult, String documentModelId) {
 		validationErrors = documentValidationResult.getMessages()
 			.stream()
-			.map(DocumentValidationResultMapper::toDocumentValidationResult)
+			.map(message -> DocumentValidationResultMapper.toDocumentValidationResult(message, documentModelId))
 			.toList();
 	}
 }

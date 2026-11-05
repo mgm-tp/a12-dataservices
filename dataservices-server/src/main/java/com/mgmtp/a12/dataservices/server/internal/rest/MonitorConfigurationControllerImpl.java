@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.mgmtp.a12.dataservices.configuration.internal.MonitorPropertiesData;
+import com.mgmtp.a12.dataservices.configuration.internal.MonitoredPropertiesData;
 
 import lombok.RequiredArgsConstructor;
 
@@ -50,7 +50,7 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("#{@dataServicesCoreProperties.server.contextPath}")
 @RestController public class MonitorConfigurationControllerImpl {
 
-	private final MonitorPropertiesData monitorPropertiesData;
+	private final MonitoredPropertiesData monitoredPropertiesData;
 
 	/**
 	 * Retrieves monitored configuration properties and their current values.
@@ -66,6 +66,6 @@ import lombok.RequiredArgsConstructor;
 	 */
 	@GetMapping(path = { "/monitored-properties" })
 	public Object getMonitorProperties() {
-		return monitorPropertiesData.getMonitorProperties();
+		return monitoredPropertiesData.getMonitoredProperties();
 	}
 }

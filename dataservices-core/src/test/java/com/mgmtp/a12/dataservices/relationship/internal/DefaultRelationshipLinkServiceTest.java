@@ -35,6 +35,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.apache.commons.lang3.RandomStringUtils;
@@ -62,12 +63,14 @@ import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLinkSpecification;
 import com.mgmtp.a12.dataservices.relationship.RelationshipRole;
 import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterCreateEvent;
+import com.mgmtp.a12.dataservices.relationship.exception.RelationshipInvalidLinkException;
 import com.mgmtp.a12.dataservices.relationship.factory.RelationshipLinkFactory;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.persistence.RelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.entity.RelationshipLinkEntity;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipRoleSpec;
+import com.mgmtp.a12.dataservices.relationship.validation.RelationshipValidationSupport;
 import com.mgmtp.a12.model.header.Header;
 
 import static com.mgmtp.a12.dataservices.relationship.internal.RelationshipSortConstants.ORDER_BY_ROLES_SORT_COLUMNS;
@@ -79,6 +82,7 @@ public class DefaultRelationshipLinkServiceTest extends AbstractDataServicesCore
 	private DataServicesCoreProperties dataServicesCoreProperties = Mockito.spy(DataServicesCoreProperties.class);
 
 	private @Mock DocumentService documentService;
+	private @Mock RelationshipValidationSupport relationshipValidationSupport;
 
 	private @InjectMocks DefaultRelationshipLinkService defaultRelationshipLinkService;
 
@@ -335,6 +339,165 @@ public class DefaultRelationshipLinkServiceTest extends AbstractDataServicesCore
 
 		// Then
 		Mockito.verify(relationshipModelLoader, Mockito.times(1)).loadModel(Mockito.any());
+	}
+
+	/**
+	 * Verifies that update() delegates the three link-validation checks to the injected RelationshipValidationSupport instance.
+	 */
+	@Test(description = "Should invoke the injected RelationshipValidationSupport when updating a link")
+	public void shouldInvokeInjectedValidationSupportWhenUpdatingLink() {
+		// Given
+		LinkDescriptor linkDescriptor = mockLinkDescriptor();
+		RelationshipLink existingLink = mockRelationshipLink("existing-link-id");
+		RelationshipModel relationshipModel = mockRelationshipModel(makeTestModelHeader());
+
+		doReturn(Optional.of(existingLink)).when(repository).findById("existing-link-id");
+		doReturn(relationshipModel).when(relationshipModelLoader).loadModel(linkDescriptor.getRelationshipModel());
+		doReturn(existingLink).when(repository).update("existing-link-id", existingLink);
+
+		// When
+		defaultRelationshipLinkService.update("existing-link-id", linkDescriptor, null);
+
+		// Then
+		Mockito.verify(relationshipValidationSupport, Mockito.times(1)).validateLinkCharacteristic(linkDescriptor);
+		Mockito.verify(relationshipValidationSupport, Mockito.times(1)).validateLink(existingLink, linkDescriptor);
+		Mockito.verify(relationshipValidationSupport, Mockito.times(1)).validateLinkDocument(null, relationshipModel);
+	}
+
+	/**
+	 * Verifies that relink() delegates the link-characteristic check to the injected RelationshipValidationSupport instance.
+	 */
+	@Test(description = "Should invoke the injected RelationshipValidationSupport when relinking")
+	public void shouldInvokeInjectedValidationSupportWhenRelinking() {
+		// Given
+		LinkDescriptor targetLinkDescriptor = mockLinkDescriptor();
+		RelationshipLink originalLink = mockRelationshipLink("original-link-id");
+		Header targetModelHeader = Mockito.mock(Header.class);
+		Mockito.when(targetModelHeader.getId()).thenReturn(originalLink.getRelationshipModel());
+		RelationshipModel targetRelationshipModel = mockRelationshipModel(targetModelHeader);
+		RelationshipLink createdLink = mockRelationshipLink(null);
+		RelationshipLink savedLink = mockRelationshipLink(RandomStringUtils.secure().nextAlphanumeric(5));
+
+		doReturn(Optional.of(originalLink)).when(repository).findById("original-link-id");
+		doReturn(targetRelationshipModel).when(relationshipModelLoader).loadModel(targetLinkDescriptor.getRelationshipModel());
+		Mockito.when(relationshipLinkFactory.createLink(targetLinkDescriptor, originalLink.getLinkDocumentDocRef())).thenReturn(createdLink);
+		Mockito.when(repository.create(createdLink)).thenReturn(savedLink);
+
+		// When
+		defaultRelationshipLinkService.relink(targetLinkDescriptor, "original-link-id");
+
+		// Then
+		Mockito.verify(relationshipValidationSupport, Mockito.times(1)).validateLinkCharacteristic(targetLinkDescriptor);
+	}
+
+	/**
+	 * Verifies that an exception thrown by the injected RelationshipValidationSupport during update() propagates
+	 * and that the repository is never updated.
+	 */
+	@Test(description = "Should propagate the exception and not update the repository when the injected RelationshipValidationSupport rejects the link")
+	public void shouldPropagateExceptionAndNotUpdateRepositoryWhenInjectedValidationSupportRejectsLink() {
+		// Given
+		LinkDescriptor linkDescriptor = mockLinkDescriptor();
+		RelationshipLink existingLink = mockRelationshipLink("existing-link-id");
+		RelationshipModel relationshipModel = mockRelationshipModel(makeTestModelHeader());
+
+		doReturn(Optional.of(existingLink)).when(repository).findById("existing-link-id");
+		doReturn(relationshipModel).when(relationshipModelLoader).loadModel(linkDescriptor.getRelationshipModel());
+		Mockito.doThrow(new RelationshipInvalidLinkException(1))
+			.when(relationshipValidationSupport).validateLinkCharacteristic(linkDescriptor);
+
+		// When / Then
+		try {
+			defaultRelationshipLinkService.update("existing-link-id", linkDescriptor, null);
+			Assert.fail("Expected RelationshipInvalidLinkException to be thrown");
+		} catch (RelationshipInvalidLinkException e) {
+			// expected
+		}
+
+		Mockito.verify(repository, Mockito.never()).update(Mockito.any(), Mockito.any());
+	}
+
+	/**
+	 * Verifies that countByLinkDocumentDocRefIn() delegates to the injected RelationshipLinkRepository and returns its
+	 * result unchanged.
+	 */
+	@Test(description = "Should delegate to the repository when counting links by link document doc refs")
+	public void shouldDelegateToRepositoryWhenCountingLinksByLinkInDocumentDocRefs() {
+		// Given
+		DocumentReference documentReference = DocumentReference.builder()
+			.documentModelName(DocumentModelConstants.PRODUCT_MODEL_NAME)
+			.documentId(UUID.randomUUID().toString())
+			.build();
+		List<DocumentReference> documentReferences = List.of(documentReference);
+		doReturn(5L).when(repository).countByLinkInDocumentDocRefs(documentReferences);
+
+		// When
+		long result = defaultRelationshipLinkService.countByLinkDocumentDocRefIn(documentReferences);
+
+		// Then
+		Assert.assertEquals(result, 5L);
+		Mockito.verify(repository, Mockito.times(1)).countByLinkInDocumentDocRefs(documentReferences);
+	}
+
+	/**
+	 * Verifies that countLinksInDirection() delegates to the injected RelationshipLinkRepository and returns its result unchanged.
+	 */
+	@Test(description = "Should delegate to the repository when counting links by roles")
+	public void shouldDelegateToRepositoryWhenCountingLinksByRoles() {
+		// Given
+		String modelName = RelationshipModelConstants.PRODUCT_BUNDLE_RM;
+		RelationshipRole sourceRole =
+			new DataServicesRelationshipRole(RelationshipModelConstants.RoleConstants.PRODUCT_ROLE, null, "1");
+		RelationshipRole targetRole =
+			new DataServicesRelationshipRole(RelationshipModelConstants.RoleConstants.BUNDLE_ROLE, null, "2");
+		doReturn(3L).when(repository).countByRoles(modelName, sourceRole, targetRole);
+
+		// When
+		long result = defaultRelationshipLinkService.countLinksInDirection(modelName, sourceRole, targetRole);
+
+		// Then
+		Assert.assertEquals(result, 3L);
+		Mockito.verify(repository, Mockito.times(1)).countByRoles(modelName, sourceRole, targetRole);
+	}
+
+	/**
+	 * Verifies that countLinksForDocumentInRole() delegates to the injected RelationshipLinkRepository and returns its result unchanged.
+	 */
+	@Test(description = "Should delegate to the repository when counting links by role")
+	public void shouldDelegateToRepositoryWhenCountingLinksByRole() {
+		// Given
+		String modelName = RelationshipModelConstants.PRODUCT_BUNDLE_RM;
+		String role = RelationshipModelConstants.RoleConstants.PRODUCT_ROLE;
+		DocumentReference docRef = DocumentReference.builder()
+			.documentModelName(DocumentModelConstants.PRODUCT_MODEL_NAME)
+			.documentId(UUID.randomUUID().toString())
+			.build();
+		doReturn(2L).when(repository).countByRole(modelName, role, docRef);
+
+		// When
+		long result = defaultRelationshipLinkService.countLinksForDocumentInRole(modelName, role, docRef);
+
+		// Then
+		Assert.assertEquals(result, 2L);
+		Mockito.verify(repository, Mockito.times(1)).countByRole(modelName, role, docRef);
+	}
+
+	/**
+	 * Verifies that countByRelationshipModel() delegates to the injected RelationshipLinkRepository and returns its result
+	 * unchanged.
+	 */
+	@Test(description = "Should delegate to the repository when counting links by relationship model")
+	public void shouldDelegateToRepositoryWhenCountingLinksByRelationshipModel() {
+		// Given
+		String modelName = RelationshipModelConstants.PRODUCT_BUNDLE_RM;
+		doReturn(7L).when(repository).countByRelationshipModel(modelName);
+
+		// When
+		long result = defaultRelationshipLinkService.countByRelationshipModel(modelName);
+
+		// Then
+		Assert.assertEquals(result, 7L);
+		Mockito.verify(repository, Mockito.times(1)).countByRelationshipModel(modelName);
 	}
 
 }

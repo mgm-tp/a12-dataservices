@@ -83,7 +83,30 @@ import lombok.extern.slf4j.Slf4j;
 	 * - /data/links/ContractBusinessPartner/8ad0b2eds-2csa-2wsa-asf2-c8e8712c83b3.json
 	 * - /data/user/users.yaml
 	 *
-	 * Importing SME Workspace is specifically designed for empty databases. Attempting to import into a non-empty database may result in unexpected errors or data corruption.
+	 * The archive does not have to describe a complete workspace. It may carry only a subset of the models
+	 * (`/data/models/...`), in which case the import performs a partial model sync: every model contained in the
+	 * archive is created if it does not exist yet and unconditionally overwritten if it does, while all models that
+	 * are absent from the archive remain untouched. Overwriting is always applied and cannot be disabled by
+	 * configuration.
+	 *
+	 * Importing documents, links and attachments is still specifically designed for empty databases. Attempting to
+	 * import those into a non-empty database may result in unexpected errors or data corruption, because link and
+	 * document rank values from the archive are restored as-is and may collide with existing ones. A model-only
+	 * archive is not affected by this and may be imported into a populated database.
+	 *
+	 * Partial (delta) model archives are not validated for completeness — assembling a consistent subset is the
+	 * responsibility of the client that produces the archive. In particular:
+	 *
+	 * - **Missing includes:** if a model in the archive references an `include` that is neither part of the archive nor
+	 *   already resolvable in the target database, the conversion of that model fails; there is no best-effort fallback.
+	 * - **Incomplete same-type dependencies:** shipping only some models of a related group can leave the remaining
+	 *   models of that group inconsistent with the updated ones.
+	 * - **Broken cross-type dependencies:** updating one model type without its dependents can desynchronize related
+	 *   model types — for example UI models no longer matching a changed document model, or documents becoming
+	 *   unreadable because document or relationship models no longer describe them correctly.
+	 *
+	 * Every regular file found below `resources/fonts` and `resources/static-images` in the archive is additionally copied into the correspondingly
+	 * configured resource directory, preserving relative sub-paths.
 	 *
 	 * @param content the compressed archive of the SME Workspace
 	 * @title Import Workspace as Stream

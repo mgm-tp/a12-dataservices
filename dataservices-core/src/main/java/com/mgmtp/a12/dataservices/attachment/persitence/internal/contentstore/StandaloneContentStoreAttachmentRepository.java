@@ -32,12 +32,14 @@
 package com.mgmtp.a12.dataservices.attachment.persitence.internal.contentstore;
 
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 import org.apache.hc.core5.http.HttpStatus;
 import org.springframework.web.client.ResourceAccessException;
 
+import com.mgmtp.a12.contentstore.client.configuration.ContentStoreClientProperties;
 import com.mgmtp.a12.contentstore.client.content.ContentStorePrivateClient;
 import com.mgmtp.a12.contentstore.client.content.ContentStoreTicketClient;
 import com.mgmtp.a12.contentstore.client.exception.A12ClientException;
@@ -48,29 +50,49 @@ import com.mgmtp.a12.dataservices.attachment.persitence.AttachmentPersistenceRes
 import com.mgmtp.a12.dataservices.attachment.persitence.IAttachmentRepository;
 import com.mgmtp.a12.dataservices.attachment.persitence.internal.ThumbnailUtil;
 import com.mgmtp.a12.dataservices.common.LocalizedEntry;
+import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
+import com.mgmtp.a12.dataservices.common.quantity.internal.QuantityParsers;
 import com.mgmtp.a12.dataservices.exception.ContentStoreClientException;
+import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.utils.AttachmentConstants;
 import com.mgmtp.a12.dataservices.utils.internal.AttachmentUtil;
 
 import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-@RequiredArgsConstructor
 public class StandaloneContentStoreAttachmentRepository implements IAttachmentRepository {
 
 	private final ContentStoreTicketClient ticketClient;
 	private final ContentStorePrivateClient privateClient;
 	private final ContentStoreMapper contentStoreMapper;
+	private final long customHeadersLimitSize;
+	private final String customHeadersLimitSizeString;
 
 	private static final String UNEXPECTED_ERROR_MESSAGE = "Unable to reach content store server";
 	private static final String CONNECT_ERROR_MESSAGE = "Cannot connect to content store server";
+	// Deliberately duplicates com.mgmtp.a12.contentstore.utils.Constants.CUSTOM_HEADERS_SIZE_CANNOT_EXCEED_LIMIT_PATTERN:
+	// in standalone mode the Content Store core is not on the classpath, so the message cannot be shared.
+	private static final String CUSTOM_HEADERS_SIZE_ERROR_PATTERN = "Custom headers size cannot exceed %s";
+
+	public StandaloneContentStoreAttachmentRepository(ContentStoreTicketClient ticketClient, ContentStorePrivateClient privateClient,
+		ContentStoreMapper contentStoreMapper, ContentStoreClientProperties contentStoreClientProperties) {
+		this.ticketClient = ticketClient;
+		this.privateClient = privateClient;
+		this.contentStoreMapper = contentStoreMapper;
+		this.customHeadersLimitSizeString = contentStoreClientProperties.getContent().getCustomHeadersLimitSize();
+		this.customHeadersLimitSize = QuantityParsers.parseDataQuantity(customHeadersLimitSizeString);
+	}
 
 	@Override public AttachmentPersistenceResult create(@NonNull String id, @NonNull InputStream is,
 		@NonNull String filename, @NonNull TypeOfTheContent type, String mimeType) {
+		return create(id, is, filename, type, mimeType, (String) null);
+	}
+
+	@Override public AttachmentPersistenceResult create(@NonNull String id, @NonNull InputStream is,
+		@NonNull String filename, @NonNull TypeOfTheContent type, String mimeType, String customHeaders) {
 		return switch (type) {
-			case ATTACHMENT_SECURED, ATTACHMENT_PUBLIC -> createAttachment(id, is, filename, type.getPersistentType(), mimeType);
+			case ATTACHMENT_SECURED, ATTACHMENT_PUBLIC -> createAttachment(id, is, filename, type.getPersistentType(), mimeType, customHeaders);
 			case ATTACHMENT_THUMBNAIL -> createThumbnail(id, is);
 		};
 	}
@@ -92,9 +114,25 @@ public class StandaloneContentStoreAttachmentRepository implements IAttachmentRe
 		);
 	}
 
-	private AttachmentPersistenceResult createAttachment(String attachmentId, InputStream is, String filename, String persistentType, String mimeType) {
+	private AttachmentPersistenceResult createAttachment(String attachmentId, InputStream is, String filename, String persistentType, String mimeType,
+		String customHeaders) {
+		validateCustomHeadersSize(customHeaders);
 		return tryCatchClientError(() -> contentStoreMapper.toAttachmentPersistenceResult(
-			privateClient.uploadContent(is, attachmentId, persistentType, filename, mimeType)));
+			privateClient.uploadContent(is, attachmentId, persistentType, filename, mimeType, customHeaders)));
+	}
+
+	/**
+	 * Rejects oversized custom headers up front.
+	 *
+	 * Oversized headers would blow the request line of the upload call, which a servlet container or a reverse proxy
+	 * rejects before the request reaches the Content Store, leaving no usable diagnostic. All other header validation
+	 * is done by the Content Store itself.
+	 */
+	private void validateCustomHeadersSize(String customHeaders) {
+		if (customHeaders != null && customHeaders.getBytes(StandardCharsets.UTF_8).length > customHeadersLimitSize) {
+			throw new InvalidInputException(ExceptionKeys.INVALID_INPUT_ERROR_KEY,
+				CUSTOM_HEADERS_SIZE_ERROR_PATTERN.formatted(customHeadersLimitSizeString));
+		}
 	}
 
 	private AttachmentPersistenceResult createThumbnail(String id, InputStream is) {

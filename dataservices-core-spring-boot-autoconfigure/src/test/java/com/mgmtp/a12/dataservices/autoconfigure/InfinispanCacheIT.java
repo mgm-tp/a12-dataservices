@@ -53,6 +53,7 @@ import static com.mgmtp.a12.dataservices.model.internal.ModelCacheManager.DOCUME
 import static com.mgmtp.a12.dataservices.model.internal.ModelCacheManager.GENERIC_MODEL_READ_CACHE;
 import static com.mgmtp.a12.dataservices.model.internal.ModelCacheManager.MODEL_GRAPH_CACHE;
 import static com.mgmtp.a12.dataservices.model.internal.ModelCacheManager.MODEL_HIERARCHY_CACHE;
+import static com.mgmtp.a12.dataservices.model.internal.ModelCacheManager.MODEL_IDS_CACHE;
 import static com.mgmtp.a12.dataservices.model.internal.ModelCacheManager.MODEL_INDEXED_FIELDS_CACHE;
 import static com.mgmtp.a12.dataservices.model.internal.ModelCacheManager.MODEL_IS_INDEXED_FIELD_CACHE;
 import static com.mgmtp.a12.dataservices.model.internal.ModelCacheManager.RELATIONSHIP_MODEL_READ_CACHE;
@@ -83,6 +84,7 @@ public class InfinispanCacheIT extends AbstractSpringContextIT {
 		COMPOSE_DOCUMENT_MODEL_READ_CACHE,
 		MODEL_INDEXED_FIELDS_CACHE,
 		MODEL_IS_INDEXED_FIELD_CACHE,
+		MODEL_IDS_CACHE,
 		MODEL_GRAPH_CACHE,
 		MODEL_HIERARCHY_CACHE,
 		DOCUMENT_MODEL_SEARCH_SERVICE_CACHE,

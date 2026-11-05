@@ -44,7 +44,14 @@ import com.mgmtp.a12.dataservices.client.rpc.internal.JsonRpc2RequestBuilder;
 import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.rpc.JsonRpc2Response;
 
+import tools.jackson.databind.JsonNode;
+
 public class JsonRpc2ClientDocumentIT extends AbstractSpringContextIT {
+
+	private static final String INSURANCE_CLAIM_SUPER_MODEL_NAME = "InsuranceClaimSuper";
+	private static final String INSURANCE_CLAIM_SUPER_MODEL_FILE = "models/document/InsuranceClaimSuper.json";
+	private static final String PROPERTY_CLAIM_MODEL_NAME = "PropertyClaim";
+	private static final String PROPERTY_CLAIM_MODEL_FILE = "models/document/PropertyClaim.json";
 
 	@BeforeMethod public void setUp() {
 		createModelFromFile(CONTRACT_MODEL_FILE);
@@ -80,5 +87,50 @@ public class JsonRpc2ClientDocumentIT extends AbstractSpringContextIT {
 		responseList.stream().filter(e -> "GetDocument".equals(e.getId())).findFirst().ifPresent(e -> {
 			JSONAssert.assertEquals(documentFileContent, e.getResult().get("document").toPrettyString(), false);
 		});
+	}
+
+	@Test(description = "Should pass extraDetails with constraintName and modelName to the client when a unique constraint is violated")
+	public void extraDetailsPropagatedOnUniqueConstraintViolationTest() {
+		createModelFromFile(INSURANCE_CLAIM_SUPER_MODEL_FILE);
+		createModelFromFile(PROPERTY_CLAIM_MODEL_FILE);
+
+		try {
+			JsonNode claimDocument = objectMapper.readTree(
+				"""
+				{"InsuranceClaimRoot":{
+					"ClaimDetails":{"ClaimNumber":"CLAIM-UNIQUE-001"},
+					"PolicyInfo":{"PolicyHolderId":"PH-001"},
+					"PropertyDetails":{"PropertyAddress":"123 Main St"}
+				}}
+				""");
+
+			JsonRpc2RequestBuilder firstAddDocument = requestBuilderFactory.newJsonRpc2RequestBuilder();
+			firstAddDocument
+				.addMethodCall(CoreOperationConstants.ADD_DOCUMENT_OPERATION)
+				.id("AddDocument")
+				.putParameter("documentModelName", PROPERTY_CLAIM_MODEL_NAME)
+				.putParameter("document", claimDocument);
+			List<JsonRpc2Response> firstResponseList = rpcOperationsClient.invoke(firstAddDocument.build());
+			Assert.assertTrue(firstResponseList.getFirst().isSuccess(), "First ADD_DOCUMENT must succeed");
+
+			JsonRpc2RequestBuilder secondAddDocument = requestBuilderFactory.newJsonRpc2RequestBuilder();
+			secondAddDocument
+				.addMethodCall(CoreOperationConstants.ADD_DOCUMENT_OPERATION)
+				.id("AddDocument")
+				.putParameter("documentModelName", PROPERTY_CLAIM_MODEL_NAME)
+				.putParameter("document", claimDocument);
+			List<JsonRpc2Response> secondResponseList = rpcOperationsClient.invoke(secondAddDocument.build());
+
+			JsonRpc2Response secondResponse = secondResponseList.getFirst();
+			Assert.assertFalse(secondResponse.isSuccess(), "Second ADD_DOCUMENT with duplicate ClaimNumber must fail");
+
+			JsonNode extraDetails = secondResponse.getError().getData().at("/extraDetails");
+			Assert.assertFalse(extraDetails.isMissingNode(), "extraDetails should be present in the client-received error data");
+			Assert.assertEquals(extraDetails.path("constraintName").asText(), "uniqueByClaimNumber");
+			Assert.assertEquals(extraDetails.path("modelName").asText(), INSURANCE_CLAIM_SUPER_MODEL_NAME);
+		} finally {
+			cleanUpByDocumentModel(PROPERTY_CLAIM_MODEL_NAME);
+			modelsClient.deleteModel(INSURANCE_CLAIM_SUPER_MODEL_NAME);
+		}
 	}
 }

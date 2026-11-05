@@ -197,4 +197,42 @@ import lombok.NonNull;
 	 * @event {@link DocumentAfterRepositoryLoadEvent}
 	 */
 	void deleteByRoleDocRefs(Collection<DocumentReference> documentReferences);
+
+	/**
+	 * Counts the number of relationship links where the link document's document reference
+	 * is among the specified collection.
+	 *
+	 * @param documentReferences the collection of document references; must not be `null`
+	 * @return the number of matching relationship links
+	 */
+	long countByLinkDocumentDocRefIn(Collection<DocumentReference> documentReferences);
+
+	/**
+	 * Counts the number of relationship links between the specific document pair identified by
+	 * `sourceRole` and `targetRole`, each of which carries both a role name and a document reference.
+	 *
+	 * @param relationshipModelName the name of the relationship model; must not be `null`
+	 * @param sourceRole            the source role name and document reference; must not be `null`
+	 * @param targetRole            the target role name and document reference; must not be `null`
+	 * @return the number of relationship links between the specified document pair in the specified roles
+	 */
+	long countLinksInDirection(String relationshipModelName, RelationshipRole sourceRole, RelationshipRole targetRole);
+
+	/**
+	 * Counts the number of relationship links in which the given document occupies the given role.
+	 *
+	 * @param relationshipModelName the name of the relationship model; must not be `null`
+	 * @param role                  the name of the role the document occupies; must not be `null`
+	 * @param docRef                the document reference; must not be `null`
+	 * @return the number of relationship links in which the document occupies the specified role
+	 */
+	long countLinksForDocumentInRole(String relationshipModelName, String role, DocumentReference docRef);
+
+	/**
+	 * Counts the total number of relationship links for the given relationship model.
+	 *
+	 * @param relationshipModelName the name of the relationship model; must not be `null`
+	 * @return the total number of relationship links for the specified model
+	 */
+	long countByRelationshipModel(String relationshipModelName);
 }

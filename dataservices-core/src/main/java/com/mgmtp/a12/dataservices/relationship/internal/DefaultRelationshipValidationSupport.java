@@ -71,7 +71,8 @@ public class DefaultRelationshipValidationSupport implements RelationshipValidat
 	private final AggregatedDocumentRepository aggregatedDocumentRepository;
 	private final DefaultModelTypeService modelTypeService;
 
-	public static void validateLinkCharacteristic(LinkDescriptor linkDescriptor) {
+	@Override
+	public void validateLinkCharacteristic(LinkDescriptor linkDescriptor) {
 		int size = linkDescriptor.getEntities().size();
 		if (size != 2) {
 			throw new RelationshipInvalidLinkException(size).withAnonymityMessage("Relationship model is not valid.");
@@ -90,7 +91,8 @@ public class DefaultRelationshipValidationSupport implements RelationshipValidat
 		}
 	}
 
-	public static void validateLinkDocument(String linkDocument, RelationshipModel model) {
+	@Override
+	public void validateLinkDocument(String linkDocument, RelationshipModel model) {
 		if (StringUtils.isBlank(model.getContent().getLinkDocumentModel()) && (StringUtils.isNotBlank(linkDocument))) {
 			throw new RelationshipLinkDocumentNotAllowedException(linkDocument).withAnonymityMessage("Link document is not valid.");
 		}
@@ -100,7 +102,8 @@ public class DefaultRelationshipValidationSupport implements RelationshipValidat
 		}
 	}
 
-	public static void validateLink(RelationshipLink relationshipLink, LinkDescriptor linkDescriptor) {
+	@Override
+	public void validateLink(RelationshipLink relationshipLink, LinkDescriptor linkDescriptor) {
 		List<RelationshipRoleSpec> roles = linkDescriptor.getEntities();
 		String linkId = relationshipLink.getId();
 		boolean relationshipModelNotMatch = Optional.of(relationshipLink)

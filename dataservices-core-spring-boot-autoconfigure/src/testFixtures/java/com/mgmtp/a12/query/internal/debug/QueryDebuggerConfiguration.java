@@ -42,6 +42,7 @@ import java.util.Optional;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.support.NoOpCacheManager;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -66,6 +67,7 @@ import com.mgmtp.a12.dataservices.model.internal.IndexedModelFieldCache;
 import com.mgmtp.a12.dataservices.model.persistence.IModelLoader;
 import com.mgmtp.a12.dataservices.model.persistence.IModelReadRepository;
 import com.mgmtp.a12.dataservices.model.persistence.IModelRepository;
+import com.mgmtp.a12.dataservices.model.internal.ModelIdsCache;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelJpaRepository;
 import com.mgmtp.a12.dataservices.model.relationship.persistence.RelationshipModelLoader;
@@ -101,6 +103,7 @@ import com.mgmtp.a12.dataservices.relationship.internal.RelationshipUtils;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModelSerializer;
 import com.mgmtp.a12.dataservices.relationship.model.internal.DefaultRelationshipModelSerializer;
+import com.mgmtp.a12.dataservices.request.internal.LocaleProvider;
 import com.mgmtp.a12.dataservices.utils.internal.DocumentModelUtils;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 import com.mgmtp.a12.kernel.md.facade.DocumentModelServiceFactory;
@@ -155,7 +158,8 @@ import tools.jackson.dataformat.yaml.YAMLWriteFeature;
 	@Bean RelationshipModelLoader relationshipModelLoader(ModelPermissionEvaluator<RelationshipModel> modelPermissionEvaluator,
 		ApplicationEventPublisher eventPublisher, IModelReadRepository<RelationshipModel> relationshipModelReadRepository,
 		ModelHeaderJpaRepository headerJpaRepository) {
-		return new DefaultRelationshipModelLoader(modelPermissionEvaluator, eventPublisher, relationshipModelReadRepository, headerJpaRepository);
+		return new DefaultRelationshipModelLoader(modelPermissionEvaluator, eventPublisher, relationshipModelReadRepository,
+			new ModelIdsCache(headerJpaRepository, new NoOpCacheManager()));
 	}
 
 	@Bean DocumentModelServiceFactory documentModelServiceFactory() {
@@ -356,11 +360,12 @@ import tools.jackson.dataformat.yaml.YAMLWriteFeature;
 		DocumentModelServiceFactory documentModelServiceFactory, DocumentPermissionEvaluator documentPermissionEvaluator,
 		ProjectionProvider projectionProvider, QueryValidator queryValidator, DataServicesCoreProperties dataServicesCoreProperties,
 		QueryRepository queryRepository, QueryEnricher queryEnricher, Optional<IQueryResultAuthorization> queryResultAuthorization,
-		ApplicationEventPublisher applicationEventPublisher, QueryContextHelper queryContextHelper, IndexedModelFieldCache indexedModelFieldCache) {
+		ApplicationEventPublisher applicationEventPublisher, QueryContextHelper queryContextHelper, IndexedModelFieldCache indexedModelFieldCache,
+		Optional<LocaleProvider> localeProvider) {
 		return new DefaultQueryService(documentModelLoader, relationshipModelLoader, documentModelServiceFactory, documentPermissionEvaluator,
 			projectionProvider,
 			queryValidator, dataServicesCoreProperties, queryRepository, queryEnricher, queryResultAuthorization, applicationEventPublisher,
-			queryContextHelper, indexedModelFieldCache);
+			queryContextHelper, indexedModelFieldCache, localeProvider);
 	}
 
 	@Bean QueryContextFactory queryContextFactory(IModelLoader<IDocumentModel> documentModelLoader, IModelLoader<RelationshipModel> relationshipModelLoader,

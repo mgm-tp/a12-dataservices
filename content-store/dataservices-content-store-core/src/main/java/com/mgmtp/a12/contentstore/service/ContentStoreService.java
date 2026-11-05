@@ -113,6 +113,37 @@ import lombok.NonNull;
 		String mimeType);
 
 	/**
+	 * Persists a content stream to the storage system after validating its size, together with a set of custom headers that are
+	 * stored alongside the content and emitted on the download response.
+	 *
+	 * The custom headers are passed as a single multi-line string, one header per line, name and value separated by `": "` - build it with
+	 * {@link com.mgmtp.a12.dataservices.common.content.CustomHeaders#builder()}. The string is used to initialize the `customHeaders` of the
+	 * published {@link com.mgmtp.a12.contentstore.events.ContentBeforeCreateEvent}, so a listener of that event can still append further
+	 * headers behind them before the content is persisted, and is stored verbatim.
+	 *
+	 * @note Header names and values are validated after the event has been published and before they are persisted: the name must be a
+	 * valid HTTP header name, the value must not contain control characters, and headers describing the transport of the response itself
+	 * (for example `Content-Length` or `Set-Cookie`) as well as the `Access-Control-` family are rejected. The number of headers and the
+	 * size of the string are limited by `mgmtp.a12.dataservices.contentstore.custom-headers.max-count` and
+	 * `mgmtp.a12.dataservices.contentstore.custom-headers.limit-size`. A violation fails the content creation.
+	 * @note Names and values that pass validation are stored and later emitted verbatim; they are neither escaped nor otherwise
+	 * sanitized. They overwrite the built-in `Content-Type`, `Content-Disposition` and `Cache-Control` response headers without exception. A
+	 * name carried on several lines yields several response headers of that name.
+	 *
+	 * @param contentId unique UUID of the content to store.
+	 * @param persistentType type of the content to be stored (e.g., public or private).
+	 * @param inputStream binary stream of the content; must not be null and must be readable.
+	 * @param filename original filename used to improve MIME type detection; may be null.
+	 * @param mimeType MIME type of the uploading content; only honored if
+	 *                 `mgmtp.a12.dataservices.contentstore.server.api.mimeType.trustExternalMimeType.enabled` is true; may be null.
+	 * @param customHeaders multi-line string of the custom headers to persist alongside the content; `null` or blank for none.
+	 * @return result including content size and public URL if applicable.
+	 */
+	@ContentStoreTransactional
+	ContentPersistenceResult saveContent(@NonNull String contentId, String persistentType, @NonNull InputStream inputStream, String filename,
+		String mimeType, String customHeaders);
+
+	/**
 	 * Deletes content by id.
 	 *
 	 * @param contentId unique UUID of the content to delete; must not be null.

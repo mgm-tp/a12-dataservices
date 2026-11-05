@@ -40,24 +40,22 @@ import org.springframework.stereotype.Component;
 import com.mgmtp.a12.dataservices.authorization.ModelPermissionEvaluator;
 import com.mgmtp.a12.dataservices.model.persistence.IModelReadRepository;
 import com.mgmtp.a12.dataservices.model.persistence.internal.AbstractModelLoader;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.internal.ModelIdsCache;
 import com.mgmtp.a12.dataservices.model.relationship.persistence.RelationshipModelLoader;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
-import com.mgmtp.a12.model.header.Header;
 
 @Component public class DefaultRelationshipModelLoader extends AbstractModelLoader<RelationshipModel> implements RelationshipModelLoader {
 
-	private final ModelHeaderJpaRepository headerJpaRepository;
+	private final ModelIdsCache modelIdsCache;
 
 	public DefaultRelationshipModelLoader(ModelPermissionEvaluator<RelationshipModel> modelPermissionEvaluator, ApplicationEventPublisher eventPublisher,
-		IModelReadRepository<RelationshipModel> relationshipModelReadRepository, ModelHeaderJpaRepository headerJpaRepository) {
+		IModelReadRepository<RelationshipModel> relationshipModelReadRepository, ModelIdsCache modelIdsCache) {
 		super(modelPermissionEvaluator, relationshipModelReadRepository, eventPublisher);
-		this.headerJpaRepository = headerJpaRepository;
+		this.modelIdsCache = modelIdsCache;
 	}
 
 	@Override public Set<RelationshipModel> loadAllRelationshipModels() {
-		return headerJpaRepository.findByModelType(RelationshipModel.RELATIONSHIP_MODEL_TYPE).stream()
-			.map(Header::getId)
+		return modelIdsCache.idsByType(RelationshipModel.RELATIONSHIP_MODEL_TYPE).stream()
 			.map(this::loadModelInsecure)
 			.filter(modelPermissionEvaluator::hasModelReadPermission)
 			.collect(Collectors.toSet());

@@ -5,6 +5,7 @@
 	"compilerOptions": {
 		"rootDir": "./src",
 		"outDir": "./lib",
-		"lib": ["DOM", "ES2025", "ESNext.Disposable"]
+		"lib": ["DOM", "ES2025", "ESNext.Disposable"],
+		"types": ["node"]
 	},
 }

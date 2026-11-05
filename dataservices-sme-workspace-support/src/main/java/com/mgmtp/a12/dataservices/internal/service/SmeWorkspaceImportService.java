@@ -66,6 +66,7 @@ import com.mgmtp.a12.dataservices.internal.service.exporter.DocumentExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.LinkExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.MetadataExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.ModelExporter;
+import com.mgmtp.a12.dataservices.internal.service.exporter.ResourceExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.RoleExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.UserExporter;
 import com.mgmtp.a12.dataservices.model.internal.ModelCacheManager;
@@ -75,6 +76,7 @@ import com.mgmtp.a12.dataservices.query.indexing.QueryIndexManager;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.ModelFieldsJpaRepository;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.repository.RelationshipLinkJpaRepository;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.repository.RelationshipRoleJpaRepository;
+import com.mgmtp.a12.dataservices.utils.ResourceFileService;
 import com.mgmtp.a12.dataservices.wcf.WorkspaceConversionService;
 import com.mgmtp.a12.uaa.authentication.backend.BackendAuthenticationService;
 
@@ -87,6 +89,7 @@ import lombok.extern.slf4j.Slf4j;
 
 	private final BackendAuthenticationService backendAuthenticationService;
 	private final DataServicesCoreProperties dataServicesCoreProperties;
+	private final ResourceFileService resourceFileService;
 	private final CacheManager cacheManager;
 	private final ModelCacheManager modelCacheManager;
 	private final RelationshipLinkJpaRepository relationshipLinkJpaRepository;
@@ -112,12 +115,22 @@ import lombok.extern.slf4j.Slf4j;
 	private final DocumentExporter documentExporter;
 	private final AttachmentExporter attachmentExporter;
 	private final LinkExporter linkExporter;
+	private final ResourceExporter resourceExporter;
 
 	/**
 	 * Imports data from the provided InputStream, which is expected to be a GZIP-compressed TAR archive. This operation is performed with backend authentication.
 	 *
-	 * The target database must be empty before running an import. Importing into a non-empty database produces undefined results because link rank values from the
-	 * archive are restored as-is and may conflict with existing rank values in the database.
+	 * The archive may contain a complete workspace or only a subset of it. Models contained in the archive are always
+	 * created or fully overwritten, independently of any configuration; models that are absent from the archive are
+	 * left untouched, which makes a model-only archive a partial model sync.
+	 *
+	 * The target database must be empty before importing documents, links or attachments. Importing those into a
+	 * non-empty database produces undefined results because link rank values from the archive are restored as-is and
+	 * may conflict with existing rank values in the database. A model-only archive is not subject to this restriction.
+	 *
+	 * Besides the database import, every regular file found below `resources/fonts` and `resources/static-images` in the archive is copied into the
+	 * correspondingly configured resource directory by {@link DataServicesSmeWorkspaceConverter}, preserving relative sub-paths. This filesystem
+	 * write is not transactional and is not rolled back if a later step of the same import fails.
 	 *
 	 * @param inputStream The InputStream containing the GZIP-compressed TAR archive.
 	 * @throws IOException If an I/O error occurs during the import process.
@@ -130,7 +143,7 @@ import lombok.extern.slf4j.Slf4j;
 			backendAuthenticationService.executeWithBackendAuthentication(
 				dataServicesCoreProperties.getAuthorization().getBackendJob().getPrincipal().getUsername(),
 				() -> {
-					prepareWorkspace(inputStream, tempDirectory);
+					processImport(inputStream, tempDirectory);
 					entityManager.flush();
 					log.debug("SME Workspace imported in {}", sw.formatTime());
 					return true;
@@ -146,7 +159,7 @@ import lombok.extern.slf4j.Slf4j;
 		}
 	}
 
-	private void prepareWorkspace(InputStream inputStream, Path tempDirectory) {
+	private void processImport(InputStream inputStream, Path tempDirectory) {
 
 		Path inputPath = tempDirectory.resolve("in");
 		Path outputPath = tempDirectory.resolve("out");
@@ -166,6 +179,10 @@ import lombok.extern.slf4j.Slf4j;
 	 * Exports all data, including metadata, documents, attachments, links, and users,
 	 * to the provided TAR archive output stream.
 	 *
+	 * The export also includes every regular file of the configured resource directories, fonts and static images, under `resources/fonts` and
+	 * `resources/static-images` in the archive, preserving relative sub-paths. A configured directory that does not exist or is empty contributes no entries.
+	 * This step only reads from the configured directories - it performs no filesystem write or delete, so there is no rollback concern for export itself.
+	 *
 	 * @param outputStream The OutputStream to which the TAR archive will be written.
 	 * @param includeModels `true` if the exported data should include model definitions; `false` otherwise.
 	 */
@@ -179,6 +196,9 @@ import lombok.extern.slf4j.Slf4j;
 	/**
 	 * Deletes all data, including relationships, documents, attachments, and models,
 	 * and clears relevant caches. This operation is performed with backend authentication.
+	 *
+	 * The content of both configured resource directories, fonts and static images, is also deleted, while the configured root directories
+	 * themselves are kept. This filesystem deletion is not transactional and is not rolled back if a later step of the same operation fails.
 	 */
 	@Transactional
 	public void deleteAllData() {
@@ -190,6 +210,7 @@ import lombok.extern.slf4j.Slf4j;
 				deleteAttachments();
 				deleteModels();
 				clearCaches();
+				clearResources();
 				entityManager.flush();
 				return true;
 			});
@@ -218,6 +239,7 @@ import lombok.extern.slf4j.Slf4j;
 			linkExporter.doExport(tars);
 			roleExporter.doExport(tars);
 			userExporter.doExport(tars);
+			resourceExporter.doExport(tars);
 
 			log.debug("SME Workspace exported in {}", sw.formatTime());
 
@@ -262,5 +284,32 @@ import lombok.extern.slf4j.Slf4j;
 	private void deleteRelationships() {
 		relationshipRoleJpaRepository.deleteAllInBatch();
 		relationshipLinkJpaRepository.deleteAllInBatch();
+	}
+
+	/**
+	 * Deletes the content of both configured resource directories, keeping the directories themselves.
+	 *
+	 * The configured root directory of each resource kind is intentionally never deleted or re-created, only its content, so that permissions or
+	 * ownership set up on a mounted volume for the root directory survive a clear operation. A configured directory that does not exist is tolerated
+	 * and produces no filesystem change.
+	 *
+	 * @throws InvalidInputException if a configured path is blank, is the filesystem root, or escapes after normalization
+	 */
+	private void clearResources() {
+		clearResourceDirectory(resourceFileService.fontsRoot());
+		clearResourceDirectory(resourceFileService.staticImagesRoot());
+	}
+
+	private void clearResourceDirectory(Path directory) {
+		if (!Files.isDirectory(directory)) {
+			log.debug("Resource directory {} does not exist, nothing to clear", directory);
+			return;
+		}
+
+		try {
+			FileUtils.cleanDirectory(directory.toFile());
+		} catch (IOException e) {
+			throw new UnexpectedException("Error clearing resource directory " + directory, e);
+		}
 	}
 }

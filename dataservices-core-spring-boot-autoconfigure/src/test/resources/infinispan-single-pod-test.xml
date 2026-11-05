@@ -40,15 +40,19 @@
   Cache definitions are NOT declared here; InfinispanCacheConfiguration detects
   the presence of transport (isClustered() == true) and applies infinispan-caches.xml
   (INVALIDATION mode) automatically — exercising the same code path as production.
+
+  Mirrors the hardening of the clustered production stack (enable_diagnostics="false"
+  on the transport, explicit FD_SOCK2 bind_addr), so that a rename or removal of these
+  JGroups attributes fails this test instead of silently reopening the sockets.
 -->
 <infinispan xmlns="urn:infinispan:config:15.0">
 
 	<jgroups>
 		<stack name="tcp-dns-nopeer">
-			<TCP bind_addr="127.0.0.1" bind_port="0"/>
+			<TCP bind_addr="127.0.0.1" bind_port="0" diag.enabled="${jgroups.diag.enabled:false}"/>
 			<org.jgroups.protocols.dns.DNS_PING dns_query="nonexistent.invalid" dns_record_type="A"/>
 			<MERGE3/>
-			<FD_SOCK2/>
+			<FD_SOCK2 bind_addr="127.0.0.1"/>
 			<FD_ALL3/>
 			<VERIFY_SUSPECT2/>
 			<pbcast.NAKACK2/>

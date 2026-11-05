@@ -32,17 +32,20 @@
 package com.mgmtp.a12.dataservices.relationship.persistence;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.LongFunction;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.RelationshipRole;
-import com.mgmtp.a12.model.utils.OnlyForUsage;
 
 import lombok.NonNull;
 
@@ -59,7 +62,6 @@ import lombok.NonNull;
  * @see RelationshipLink
  * @see DocumentReference
  */
-@OnlyForUsage
 public interface RelationshipLinkRepository {
 
 	/**
@@ -238,4 +240,155 @@ public interface RelationshipLinkRepository {
 	 * @return the number of matching relationship links
 	 */
 	long countByLinkInDocumentDocRefs(@NonNull Collection<DocumentReference> documentReferences);
+
+	/**
+	 * Returns the single boundary link (topmost or bottommost) for the given relationship model,
+	 * source role, and document reference, determined by `sort`. Returns empty if no matching
+	 * link exists.
+	 *
+	 * The default implementation delegates to
+	 * {@link #findByRelationshipModelNameAndSource(String, String, DocumentReference, Pageable)}
+	 * requesting a single sorted element. Override it for a more efficient query.
+	 *
+	 * @param relationshipModelName the name of the relationship model; must not be `null`
+	 * @param sourceRole            the name of the source role; must not be `null`
+	 * @param sourceDocRef          the document reference of the source entity; must not be `null`
+	 * @param sort                  the sort order used to determine which end of the ordering is
+	 *                              the boundary
+	 * @return an `Optional` containing the boundary relationship link, or empty if no matching
+	 *         link exists
+	 */
+	default Optional<? extends RelationshipLink> findFirstByRelationshipModelNameAndSource(
+		@NonNull String relationshipModelName,
+		@NonNull String sourceRole,
+		@NonNull DocumentReference sourceDocRef,
+		Sort sort
+	) {
+		Pageable pageable = sort == null ? PageRequest.of(0, 1) : PageRequest.of(0, 1, sort);
+		return findByRelationshipModelNameAndSource(relationshipModelName, sourceRole, sourceDocRef, pageable)
+			.stream()
+			.findFirst();
+	}
+
+	/**
+	 * Returns the next value from the rank sequence used to assign a globally unique,
+	 * monotonically increasing rank to relationship links.
+	 *
+	 * The default implementation throws `UnsupportedOperationException`; implementations that
+	 * support rank-ordered relationship links must override it with a data-store specific
+	 * sequence.
+	 *
+	 * @return the next rank sequence value
+	 * @throws UnsupportedOperationException if the implementation does not provide a rank sequence
+	 */
+	default long nextRankSequenceValue() {
+		throw new UnsupportedOperationException(
+			"nextRankSequenceValue is not supported by " + getClass().getName()
+		);
+	}
+
+	/**
+	 * Reorders the roles with the given name and document reference within the specified
+	 * relationship model, applying `reorderFunction` to compute the new order values.
+	 *
+	 * The default implementation throws `UnsupportedOperationException`; implementations that
+	 * support ordered relationship links must override it.
+	 *
+	 * @param relationshipModelName the name of the relationship model; must not be `null`
+	 * @param role                  the name of the role to reorder; must not be `null`
+	 * @param roleDocRef            the document reference of the role to reorder; must not be `null`
+	 * @param reorderFunction       a function that, given the number of roles to reorder, returns
+	 *                              the list of new order values to assign, in the existing order;
+	 *                              must not be `null`
+	 * @return the number of roles that were reordered
+	 * @throws UnsupportedOperationException if the implementation does not support reordering
+	 */
+	default int reorder(
+		@NonNull String relationshipModelName,
+		@NonNull String role,
+		@NonNull DocumentReference roleDocRef,
+		@NonNull LongFunction<List<String>> reorderFunction
+	) {
+		throw new UnsupportedOperationException(
+			"reorder is not supported by " + getClass().getName()
+		);
+	}
+
+	/**
+	 * Returns the order value of the boundary role complementary to the given target role, for the
+	 * specified relationship model and document reference. Returns empty if no complementary role
+	 * exists.
+	 *
+	 * The default implementation throws `UnsupportedOperationException`; implementations that
+	 * support ordered relationship links must override it.
+	 *
+	 * @param relationshipModelName the name of the relationship model; must not be `null`
+	 * @param targetRole            the name of the target role; must not be `null`
+	 * @param targetRoleDocRef      the document reference of the target role; must not be `null`
+	 * @return an `Optional` containing the complementary boundary order value, or empty if none exists
+	 * @throws UnsupportedOperationException if the implementation does not support role ordering
+	 */
+	default Optional<String> findComplementaryBoundaryOrder(
+		@NonNull String relationshipModelName,
+		@NonNull String targetRole,
+		@NonNull DocumentReference targetRoleDocRef
+	) {
+		throw new UnsupportedOperationException(
+			"findComplementaryBoundaryOrder is not supported by " + getClass().getName()
+		);
+	}
+
+	/**
+	 * Returns the `ROLE_ORDER` value for the named role in the link identified by `linkId`, scoped
+	 * to the given relationship model and document reference. Returns empty if no matching role is
+	 * found.
+	 *
+	 * The default implementation loads the link via {@link #findById(String)} and reads the order
+	 * from its roles. Override it for a more efficient projection query.
+	 *
+	 * @param linkId   the ID of the relationship link; must not be `null`
+	 * @param model    the name of the relationship model; must not be `null`
+	 * @param roleName the name of the role; must not be `null`
+	 * @param docRef   the document reference of the role; must not be `null`
+	 * @return an `Optional` containing the role's order value, or empty if no matching role is found
+	 */
+	default Optional<String> findRoleOrder(
+		@NonNull String linkId,
+		@NonNull String model,
+		@NonNull String roleName,
+		@NonNull DocumentReference docRef
+	) {
+		return findById(linkId)
+			.filter(link -> model.equals(link.getRelationshipModel()))
+			.<RelationshipRole>map(link -> link.getRoles().get(roleName))
+			.filter(role -> docRef.equals(role.getDocRef()))
+			.map(RelationshipRole::getOrder);
+	}
+
+	/**
+	 * Returns the smallest `ROLE_ORDER` value strictly greater than `orderValue` for the given
+	 * relationship model, role name, and document reference. Returns empty if `orderValue` is
+	 * already the last rank (that is, the predecessor is the final link in the role).
+	 *
+	 * The default implementation throws `UnsupportedOperationException`; implementations that
+	 * support ordered relationship links must override it.
+	 *
+	 * @param model      the name of the relationship model; must not be `null`
+	 * @param roleName   the name of the role; must not be `null`
+	 * @param docRef     the document reference of the role; must not be `null`
+	 * @param orderValue the order value to search after; must not be `null`
+	 * @return an `Optional` containing the next order value after `orderValue`, or empty if
+	 *         `orderValue` is already the last rank
+	 * @throws UnsupportedOperationException if the implementation does not support role ordering
+	 */
+	default Optional<String> findRoleOrderAfter(
+		@NonNull String model,
+		@NonNull String roleName,
+		@NonNull DocumentReference docRef,
+		@NonNull String orderValue
+	) {
+		throw new UnsupportedOperationException(
+			"findRoleOrderAfter is not supported by " + getClass().getName()
+		);
+	}
 }

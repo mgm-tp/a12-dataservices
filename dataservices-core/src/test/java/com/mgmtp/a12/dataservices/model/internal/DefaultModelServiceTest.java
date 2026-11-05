@@ -31,8 +31,12 @@
  */
 package com.mgmtp.a12.dataservices.model.internal;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.apache.commons.lang3.RandomStringUtils;
@@ -48,9 +52,13 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.AbstractDataServicesCoreTest;
+import com.mgmtp.a12.dataservices.TestHeader;
 import com.mgmtp.a12.dataservices.authorization.AuthConstants;
 import com.mgmtp.a12.dataservices.authorization.ModelPermissionEvaluator;
+import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
+import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.DocumentModelFieldsIndexer;
+import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.exception.ModelSerializationException;
 import com.mgmtp.a12.dataservices.model.GenericModel;
 import com.mgmtp.a12.dataservices.model.events.ModelAfterCreateEvent;
@@ -63,12 +71,17 @@ import com.mgmtp.a12.dataservices.model.events.ModelBeforeUpdateEvent;
 import com.mgmtp.a12.dataservices.model.events.ModelsAfterLoadEvent;
 import com.mgmtp.a12.dataservices.model.persistence.GenericModelReadRepository;
 import com.mgmtp.a12.dataservices.model.persistence.IModelRepository;
+import com.mgmtp.a12.dataservices.model.persistence.internal.ModelExistenceVerifier;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.entity.ModelHeaderEntity;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
 import com.mgmtp.a12.model.Model;
 import com.mgmtp.a12.model.header.Header;
 import com.mgmtp.a12.model.header.HeaderParseException;
 import com.mgmtp.a12.model.header.HeaderParser;
+
+import static com.mgmtp.a12.dataservices.model.ModelConstants.DOCUMENT_MODEL_TYPE;
+import static com.mgmtp.a12.dataservices.relationship.model.RelationshipModel.SUB_TYPES_ANNOTATION_KEY;
+import static com.mgmtp.a12.dataservices.relationship.model.RelationshipModel.SUPER_TYPES_ANNOTATION_KEY;
 
 public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 
@@ -77,6 +90,8 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 	@Spy private List<IModelRepository> modelRepositories;
 	@Mock private ModelHeaderJpaRepository modelHeaderJpaRepository;
 	@Mock private GenericModelReadRepository genericModelReadRepository;
+	@Mock private ModelIdsCache modelIdsCache;
+	@Mock private ModelExistenceVerifier modelExistenceVerifier;
 	@Mock private ModelPermissionEvaluator<GenericModel> modelPermissionEvaluator;
 	@Mock private DocumentModelFieldsIndexer documentModelFieldsIndexer;
 	@Mock private UniqueConstraintModelValidator uniqueConstraintModelValidator;
@@ -86,7 +101,7 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 	@BeforeMethod
 	public void clearAndSetup() {
 		Mockito.reset(eventPublisher, modelHeaderJpaRepository, modelRepository, modelPermissionEvaluator, uniqueConstraintModelValidator);
-		Mockito.when(modelRepositories.stream()).thenAnswer(a -> Stream.of(modelRepository));
+		Mockito.lenient().when(modelRepositories.stream()).thenAnswer(a -> Stream.of(modelRepository));
 	}
 
 	@Test
@@ -170,7 +185,7 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 		GenericModel updatedModel = new GenericModel();
 		updatedModel.setHeader(header);
 
-		Mockito.when(modelHeaderJpaRepository.findById(header.getId())).thenReturn(Optional.of(oldHeader));
+		Mockito.when(genericModelReadRepository.readModel(header.getId())).thenReturn(oldModel);
 		Mockito.when(headerParser.parseJson(updatedModelContent)).thenReturn(header);
 		Mockito.when(modelRepository.supports(header)).thenReturn(true);
 		Mockito.when(modelRepository.load(header)).thenReturn(Optional.of(oldModel));
@@ -215,7 +230,7 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 		GenericModel updatedModel = new GenericModel();
 		updatedModel.setHeader(header);
 
-		Mockito.when(modelHeaderJpaRepository.findById(header.getId())).thenReturn(Optional.of(oldHeader));
+		Mockito.when(genericModelReadRepository.readModel(header.getId())).thenReturn(oldModel);
 		Mockito.when(headerParser.parseJson(updatedModelContent)).thenReturn(header);
 		Mockito.doThrow(new AccessDeniedException(AuthConstants.ACCESS_DENIED))
 			.when(modelPermissionEvaluator).checkModelUpdatePermission(ArgumentMatchers.any(Header.class));
@@ -223,9 +238,7 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 		AccessDeniedException e = Assert.expectThrows(AccessDeniedException.class, () -> defaultModelService.update(updatedModelContent));
 
 		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelUpdatePermission(oldHeader);
-		Mockito.verifyNoInteractions(eventPublisher, modelRepository);
-		Mockito.verify(modelHeaderJpaRepository, Mockito.times(1)).findById(header.getId());
-		Mockito.verifyNoMoreInteractions(modelHeaderJpaRepository);
+		Mockito.verifyNoInteractions(eventPublisher, modelRepository, modelHeaderJpaRepository);
 		Assert.assertEquals(e.getMessage(), AuthConstants.ACCESS_DENIED);
 	}
 
@@ -273,7 +286,7 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 		GenericModel updatedModel = new GenericModel();
 		updatedModel.setHeader(header);
 
-		Mockito.when(modelHeaderJpaRepository.findById(header.getId())).thenReturn(Optional.of(oldHeader));
+		Mockito.when(genericModelReadRepository.readModel(header.getId())).thenReturn(oldModel);
 		Mockito.when(headerParser.parseJson(updatedModelContent)).thenReturn(header);
 		Mockito.when(modelRepository.supports(header)).thenReturn(true);
 		Mockito.when(modelRepository.load(header)).thenReturn(Optional.of(oldModel));
@@ -295,7 +308,7 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 		GenericModel oldModel = new GenericModel();
 		oldModel.setHeader(oldHeader);
 
-		Mockito.when(modelHeaderJpaRepository.findById(header.getId())).thenReturn(Optional.of(oldHeader));
+		Mockito.when(genericModelReadRepository.readModel(header.getId())).thenReturn(oldModel);
 		Mockito.when(headerParser.parseJson(updatedModelContent)).thenReturn(header);
 		Mockito.when(modelRepository.supports(header)).thenReturn(true);
 		Mockito.when(modelRepository.load(header)).thenReturn(Optional.of(oldModel));
@@ -314,7 +327,7 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 		modelHeaderEntity.setId(modelId);
 		GenericModel genericModel = new GenericModel();
 		genericModel.setHeader(modelHeaderEntity);
-		Mockito.when(modelHeaderJpaRepository.findById(modelId)).thenReturn(Optional.of(modelHeaderEntity));
+		Mockito.when(genericModelReadRepository.readModel(modelId)).thenReturn(genericModel);
 		Mockito.when(modelRepository.supports(modelHeaderEntity)).thenReturn(true);
 		Mockito.when(modelRepository.load(modelHeaderEntity)).thenReturn(Optional.of(genericModel));
 		Mockito.when(modelRepository.delete(modelHeaderEntity)).thenReturn(true);
@@ -344,7 +357,7 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 		modelHeaderEntity.setId(modelId);
 		GenericModel genericModel = new GenericModel();
 		genericModel.setHeader(modelHeaderEntity);
-		Mockito.when(modelHeaderJpaRepository.findById(modelId)).thenReturn(Optional.of(modelHeaderEntity));
+		Mockito.when(genericModelReadRepository.readModel(modelId)).thenReturn(genericModel);
 		Mockito.when(modelRepository.supports(modelHeaderEntity)).thenReturn(true);
 		Mockito.when(modelRepository.load(modelHeaderEntity)).thenReturn(Optional.of(genericModel));
 		Mockito.doThrow(new AccessDeniedException(AuthConstants.ACCESS_DENIED))
@@ -354,11 +367,8 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 
 		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelDeletePermission(modelHeaderEntity);
 
-		Mockito.verifyNoInteractions(eventPublisher);
-		Mockito.verify(modelHeaderJpaRepository, Mockito.times(1)).findById(modelId);
-		Mockito.verifyNoMoreInteractions(modelHeaderJpaRepository);
+		Mockito.verifyNoInteractions(eventPublisher, modelHeaderJpaRepository);
 		Mockito.verify(modelRepository, Mockito.times(1)).supports(modelHeaderEntity);
-		Mockito.verifyNoMoreInteractions(modelRepository);
 		Assert.assertEquals(e.getMessage(), AuthConstants.ACCESS_DENIED);
 	}
 
@@ -401,8 +411,8 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 		String modelId1 = model1.getHeader().getId();
 		String modelId2 = model2.getHeader().getId();
 
-		Mockito.when(modelHeaderJpaRepository.existsById(modelId1)).thenReturn(true);
-		Mockito.when(modelHeaderJpaRepository.existsById(modelId2)).thenReturn(true);
+		Mockito.when(modelExistenceVerifier.existsVerified(modelId1)).thenReturn(true);
+		Mockito.when(modelExistenceVerifier.existsVerified(modelId2)).thenReturn(true);
 		Mockito.when(genericModelReadRepository.readModel(modelId1)).thenReturn(model1);
 		Mockito.when(genericModelReadRepository.readModel(modelId2)).thenReturn(model2);
 		Mockito.when(modelPermissionEvaluator.hasModelReadPermission(model1)).thenReturn(true);
@@ -414,7 +424,7 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 
 		Mockito.verify(modelPermissionEvaluator, Mockito.times(2)).hasModelReadPermission(ArgumentMatchers.any(GenericModel.class));
 		Mockito.verify(genericModelReadRepository, Mockito.times(2)).readModel(ArgumentMatchers.any());
-		Mockito.verify(modelHeaderJpaRepository, Mockito.times(2)).existsById(ArgumentMatchers.any());
+		Mockito.verify(modelExistenceVerifier, Mockito.times(2)).existsVerified(ArgumentMatchers.any());
 
 		ArgumentCaptor<ModelsAfterLoadEvent> afterLoadEventArgumentCaptor = ArgumentCaptor.forClass(ModelsAfterLoadEvent.class);
 		Mockito.verify(eventPublisher, Mockito.times(1)).publishEvent(afterLoadEventArgumentCaptor.capture());
@@ -432,7 +442,7 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 		String modelId1 = model1.getHeader().getId();
 		String modelId2 = model2.getHeader().getId();
 
-		Mockito.when(modelHeaderJpaRepository.existsById(modelId1)).thenReturn(true);
+		Mockito.when(modelExistenceVerifier.existsVerified(modelId1)).thenReturn(true);
 		Mockito.when(genericModelReadRepository.readModel(modelId1)).thenReturn(model1);
 		Mockito.when(modelPermissionEvaluator.hasModelReadPermission(model1)).thenThrow(
 			new AccessDeniedException(AuthConstants.ACCESS_DENIED)
@@ -441,13 +451,295 @@ public class DefaultModelServiceTest extends AbstractDataServicesCoreTest {
 
 		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).hasModelReadPermission(ArgumentMatchers.any(GenericModel.class));
 		Mockito.verify(genericModelReadRepository, Mockito.times(1)).readModel(ArgumentMatchers.any());
-		Mockito.verify(modelHeaderJpaRepository, Mockito.times(1)).existsById(ArgumentMatchers.any());
+		Mockito.verify(modelExistenceVerifier, Mockito.times(1)).existsVerified(ArgumentMatchers.any());
 		Mockito.verifyNoInteractions(eventPublisher);
 		Assert.assertEquals(e.getMessage(), AuthConstants.ACCESS_DENIED);
 	}
 
+	@Test(description = "Zero header-repository findById calls when updating a model")
+	public void shouldNotReadHeaderFromRepositoryWhenUpdatingModel() throws HeaderParseException {
+		String updatedModelContent = RandomStringUtils.randomAlphabetic(20);
+		Header newHeader = makeTestModelHeader();
+		GenericModel oldModel = new GenericModel();
+		oldModel.setHeader(makeTestModelHeader(newHeader.getModelType()));
+
+		GenericModel updatedModel = new GenericModel();
+		updatedModel.setHeader(newHeader);
+
+		Mockito.when(headerParser.parseJson(updatedModelContent)).thenReturn(newHeader);
+		Mockito.when(genericModelReadRepository.readModel(newHeader.getId())).thenReturn(oldModel);
+		Mockito.when(modelRepository.supports(newHeader)).thenReturn(true);
+		Mockito.when(modelRepository.load(newHeader)).thenReturn(Optional.of(oldModel));
+		Mockito.when(modelRepository.update(newHeader, updatedModelContent)).thenReturn(updatedModel);
+
+		defaultModelService.update(updatedModelContent);
+
+		Mockito.verify(modelHeaderJpaRepository, Mockito.never()).findById(ArgumentMatchers.anyString());
+	}
+
+	@Test(description = "Zero header-repository findById calls when deleting a model")
+	public void shouldNotReadHeaderFromRepositoryWhenDeletingModel() {
+		GenericModel model = mockModel();
+		Header header = model.getHeader();
+		String modelId = header.getId();
+
+		Mockito.when(genericModelReadRepository.readModel(modelId)).thenReturn(model);
+		Mockito.when(modelRepository.supports(header)).thenReturn(true);
+		Mockito.when(modelRepository.load(header)).thenReturn(Optional.of(model));
+		Mockito.when(modelRepository.delete(header)).thenReturn(true);
+
+		defaultModelService.delete(modelId);
+
+		Mockito.verify(modelHeaderJpaRepository, Mockito.never()).findById(ArgumentMatchers.anyString());
+	}
+
+	@Test(description = "Updating an unknown model throws NotFoundException with the model-not-found error key")
+	public void shouldThrowModelNotFoundWhenUpdatingUnknownModel() throws HeaderParseException {
+		String updatedModelContent = RandomStringUtils.randomAlphabetic(20);
+		Header newHeader = makeTestModelHeader();
+
+		Mockito.when(headerParser.parseJson(updatedModelContent)).thenReturn(newHeader);
+		Mockito.when(genericModelReadRepository.readModel(newHeader.getId()))
+			.thenThrow(new NotFoundException(ExceptionKeys.MODEL_NOT_FOUND_ERROR_KEY, "Model header not found"));
+
+		Assert.expectThrows(NotFoundException.class, () -> defaultModelService.update(updatedModelContent));
+	}
+
+	@Test(description = "Updating a model whose content row is missing propagates the failure instead of reporting a misleading not-found error")
+	public void shouldPropagateReadFailureWhenUpdatingModelWithMissingContent() throws HeaderParseException {
+		String updatedModelContent = RandomStringUtils.randomAlphabetic(20);
+		Header newHeader = makeTestModelHeader();
+
+		Mockito.when(headerParser.parseJson(updatedModelContent)).thenReturn(newHeader);
+		Mockito.when(genericModelReadRepository.readModel(newHeader.getId()))
+			.thenThrow(new IllegalStateException("Model not found for existing header %s".formatted(newHeader.getId())));
+
+		Assert.expectThrows(IllegalStateException.class, () -> defaultModelService.update(updatedModelContent));
+
+		Mockito.verifyNoInteractions(eventPublisher, modelHeaderJpaRepository, modelRepository);
+	}
+
+	@Test(description = "Deleting an already-missing model still returns true")
+	public void shouldReturnTrueWhenDeletingAlreadyMissingModel() {
+		String modelId = RandomStringUtils.randomAlphabetic(10);
+		Mockito.when(genericModelReadRepository.readModel(modelId))
+			.thenThrow(new NotFoundException(ExceptionKeys.MODEL_NOT_FOUND_ERROR_KEY, "Model header not found"));
+
+		boolean result = defaultModelService.delete(modelId);
+
+		Assert.assertTrue(result);
+	}
+
+	@Test(description = "Deleting a model whose content row is missing propagates the failure instead of silently reporting success")
+	public void shouldNotReturnTrueWhenDeletingModelWithMissingContent() {
+		String modelId = RandomStringUtils.randomAlphabetic(10);
+		Mockito.when(genericModelReadRepository.readModel(modelId))
+			.thenThrow(new IllegalStateException("Model not found for existing header %s".formatted(modelId)));
+
+		Assert.expectThrows(IllegalStateException.class, () -> defaultModelService.delete(modelId));
+
+		Mockito.verifyNoInteractions(eventPublisher, modelHeaderJpaRepository, modelRepository);
+	}
+
+	@Test(description = "The write path does not mutate a header instance shared with the model read cache")
+	public void shouldNotMutateCachedHeaderInstanceWhenUpdatingModel() throws HeaderParseException {
+		String updatedModelContent = RandomStringUtils.randomAlphabetic(20);
+		Header newHeader = makeTestModelHeader();
+		GenericModel oldModel = new GenericModel();
+		oldModel.setHeader(makeTestModelHeader(newHeader.getModelType()));
+		Header cachedHeader = oldModel.getHeader();
+		List<String> annotationsBeforeUpdate = cachedHeader.getAnnotations().stream().map(Object::toString).toList();
+
+		GenericModel updatedModel = new GenericModel();
+		updatedModel.setHeader(newHeader);
+
+		Mockito.when(headerParser.parseJson(updatedModelContent)).thenReturn(newHeader);
+		Mockito.when(genericModelReadRepository.readModel(newHeader.getId())).thenReturn(oldModel);
+		Mockito.when(modelRepository.supports(newHeader)).thenReturn(true);
+		Mockito.when(modelRepository.load(newHeader)).thenReturn(Optional.of(oldModel));
+		Mockito.when(modelRepository.update(newHeader, updatedModelContent)).thenReturn(updatedModel);
+
+		defaultModelService.update(updatedModelContent);
+
+		List<String> annotationsAfterUpdate = cachedHeader.getAnnotations().stream().map(Object::toString).toList();
+		Assert.assertEquals(annotationsAfterUpdate, annotationsBeforeUpdate);
+	}
+
+	@Test(description = "A model id that is not verified to exist is silently omitted from the result")
+	public void shouldOmitModelWhenNegativeExistenceIsConfirmed() {
+		String modelId = RandomStringUtils.randomAlphabetic(10);
+
+		Mockito.when(modelExistenceVerifier.existsVerified(modelId)).thenReturn(false);
+
+		Collection<GenericModel> result = defaultModelService.load(List.of(modelId));
+
+		Assert.assertTrue(result.isEmpty());
+		Mockito.verify(genericModelReadRepository, Mockito.never()).readModel(ArgumentMatchers.anyString());
+	}
+
+	@Test(description = "All headers are resolved through the model cache rather than a repository scan")
+	public void shouldResolveHeadersFromModelCacheWhenFindingAllHeaders() {
+		Header header1 = makeTestModelHeader();
+		Header header2 = makeTestModelHeader();
+		GenericModel model1 = mockModelWithHeader(header1);
+		GenericModel model2 = mockModelWithHeader(header2);
+
+		Mockito.when(modelIdsCache.allIds()).thenReturn(Set.of(header1.getId(), header2.getId()));
+		Mockito.when(genericModelReadRepository.readModel(header1.getId())).thenReturn(model1);
+		Mockito.when(genericModelReadRepository.readModel(header2.getId())).thenReturn(model2);
+		Mockito.when(modelPermissionEvaluator.hasModelReadPermission(header1)).thenReturn(true);
+		Mockito.when(modelPermissionEvaluator.hasModelReadPermission(header2)).thenReturn(true);
+
+		Collection<Header> result = defaultModelService.findAllHeaders();
+
+		Assert.assertEquals(Set.copyOf(result), Set.of(header1, header2));
+		Mockito.verifyNoInteractions(modelHeaderJpaRepository);
+	}
+
+	@Test(description = "Headers for one model type are resolved through the model cache rather than a repository scan")
+	public void shouldResolveHeadersFromModelCacheWhenFindingAllHeadersByType() {
+		String modelType = RandomStringUtils.randomAlphabetic(10);
+		Header header1 = makeTestModelHeader(modelType);
+		Header header2 = makeTestModelHeader(modelType);
+		GenericModel model1 = mockModelWithHeader(header1);
+		GenericModel model2 = mockModelWithHeader(header2);
+
+		Mockito.when(modelIdsCache.idsByType(modelType)).thenReturn(Set.of(header1.getId(), header2.getId()));
+		Mockito.when(genericModelReadRepository.readModel(header1.getId())).thenReturn(model1);
+		Mockito.when(genericModelReadRepository.readModel(header2.getId())).thenReturn(model2);
+		Mockito.when(modelPermissionEvaluator.hasModelReadPermission(header1)).thenReturn(true);
+		Mockito.when(modelPermissionEvaluator.hasModelReadPermission(header2)).thenReturn(true);
+
+		List<Header> result = defaultModelService.findAllHeadersByType(modelType);
+
+		Assert.assertEquals(Set.copyOf(result), Set.of(header1, header2));
+		Mockito.verifyNoInteractions(modelHeaderJpaRepository);
+	}
+
+	@Test(description = "Headers without read permission are filtered out of the header listing")
+	public void shouldFilterHeadersWithoutReadPermissionWhenFindingAllHeaders() {
+		Header readableHeader = makeTestModelHeader();
+		Header unreadableHeader = makeTestModelHeader();
+		GenericModel readableModel = mockModelWithHeader(readableHeader);
+		GenericModel unreadableModel = mockModelWithHeader(unreadableHeader);
+
+		Mockito.when(modelIdsCache.allIds()).thenReturn(Set.of(readableHeader.getId(), unreadableHeader.getId()));
+		Mockito.when(genericModelReadRepository.readModel(readableHeader.getId())).thenReturn(readableModel);
+		Mockito.when(genericModelReadRepository.readModel(unreadableHeader.getId())).thenReturn(unreadableModel);
+		Mockito.when(modelPermissionEvaluator.hasModelReadPermission(readableHeader)).thenReturn(true);
+		Mockito.when(modelPermissionEvaluator.hasModelReadPermission(unreadableHeader)).thenReturn(false);
+
+		Collection<Header> result = defaultModelService.findAllHeaders();
+
+		Assert.assertEquals(result, List.of(readableHeader));
+	}
+
+	@Test(description = "An id that disappears during the header fan-out is skipped rather than failing the whole listing")
+	public void shouldSkipIdWhenModelDisappearedDuringFanOut() {
+		Header remainingHeader = makeTestModelHeader();
+		GenericModel remainingModel = mockModelWithHeader(remainingHeader);
+		String disappearedId = RandomStringUtils.randomAlphabetic(10);
+
+		Mockito.when(modelIdsCache.allIds()).thenReturn(Set.of(remainingHeader.getId(), disappearedId));
+		Mockito.when(genericModelReadRepository.readModel(remainingHeader.getId())).thenReturn(remainingModel);
+		Mockito.when(genericModelReadRepository.readModel(disappearedId)).thenThrow(new NotFoundException(ExceptionKeys.MODEL_NOT_FOUND_ERROR_KEY, "gone"));
+		Mockito.when(modelPermissionEvaluator.hasModelReadPermission(remainingHeader)).thenReturn(true);
+
+		Collection<Header> result = defaultModelService.findAllHeaders();
+
+		Assert.assertEquals(result, List.of(remainingHeader));
+	}
+
+	@Test(description = "A model that fails to read for a reason other than not-found is skipped rather than failing the whole listing")
+	public void shouldSkipIdWhenModelFailsToReadDuringFanOut() {
+		Header remainingHeader = makeTestModelHeader();
+		GenericModel remainingModel = mockModelWithHeader(remainingHeader);
+		String corruptedId = RandomStringUtils.randomAlphabetic(10);
+
+		Mockito.when(modelIdsCache.allIds()).thenReturn(Set.of(remainingHeader.getId(), corruptedId));
+		Mockito.when(genericModelReadRepository.readModel(remainingHeader.getId())).thenReturn(remainingModel);
+		Mockito.when(genericModelReadRepository.readModel(corruptedId)).thenThrow(new IllegalStateException("Model not found for existing header"));
+		Mockito.when(modelPermissionEvaluator.hasModelReadPermission(remainingHeader)).thenReturn(true);
+
+		Collection<Header> result = defaultModelService.findAllHeaders();
+
+		Assert.assertEquals(result, List.of(remainingHeader));
+	}
+
+	@Test(description = "Heterogeneity validation on save uses cached document model ids instead of a repository query")
+	public void shouldValidateHeterogeneityFromCachedDocumentModelIdsWhenSavingHeader() throws HeaderParseException {
+		String modelContent = RandomStringUtils.randomAlphabetic(20);
+		Header header = makeTestModelHeader(DOCUMENT_MODEL_TYPE);
+		Header existingDocumentHeader = makeTestModelHeader(DOCUMENT_MODEL_TYPE);
+		GenericModel existingDocumentModel = mockModelWithHeader(existingDocumentHeader);
+		GenericModel mockedModel = new GenericModel();
+		mockedModel.setHeader(header);
+
+		Mockito.when(headerParser.parseJson(modelContent)).thenReturn(header);
+		Mockito.when(modelRepository.supports(header)).thenReturn(true);
+		Mockito.when(modelRepository.save(ArgumentMatchers.eq(header), ArgumentMatchers.any())).thenReturn(mockedModel);
+		Mockito.when(modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE)).thenReturn(Set.of(existingDocumentHeader.getId()));
+		Mockito.when(genericModelReadRepository.readModel(existingDocumentHeader.getId())).thenReturn(existingDocumentModel);
+
+		defaultModelService.create(modelContent);
+
+		Mockito.verify(modelIdsCache, Mockito.times(1)).idsByType(DOCUMENT_MODEL_TYPE);
+		Mockito.verify(genericModelReadRepository, Mockito.times(1)).readModel(existingDocumentHeader.getId());
+		Mockito.verify(modelHeaderJpaRepository, Mockito.times(1)).save(Mockito.any());
+		Mockito.verifyNoMoreInteractions(modelHeaderJpaRepository);
+	}
+
+	@Test(description = "A heterogeneity loop spanning two models created earlier in the same bulk-import batch is "
+		+ "still detected, because validation bypasses the (still stale) model ids cache while BulkModelOperationContext is disabled")
+	public void shouldDetectHeterogeneityLoopAcrossBatchWhenBulkImportInProgress() throws HeaderParseException {
+		String modelContent = RandomStringUtils.randomAlphabetic(20);
+		Header earlierInBatchHeader = makeHeader("model1", List.of(), List.of());
+		Header newHeader = makeHeader("model2", List.of("model1"), List.of("model1"));
+		GenericModel earlierInBatchModel = mockModelWithHeader(earlierInBatchHeader);
+		GenericModel mockedModel = new GenericModel();
+		mockedModel.setHeader(newHeader);
+
+		Mockito.when(headerParser.parseJson(modelContent)).thenReturn(newHeader);
+		Mockito.when(modelRepository.supports(newHeader)).thenReturn(true);
+		Mockito.when(modelRepository.save(ArgumentMatchers.eq(newHeader), ArgumentMatchers.any())).thenReturn(mockedModel);
+		// The cache itself is never consulted while the bulk import is in progress -- see the
+		// verification below -- so only the uncached accessor needs stubbing.
+		Mockito.when(modelIdsCache.idsByTypeUncached(DOCUMENT_MODEL_TYPE)).thenReturn(Set.of(earlierInBatchHeader.getId()));
+		Mockito.when(genericModelReadRepository.readModel(earlierInBatchHeader.getId())).thenReturn(earlierInBatchModel);
+
+		BulkModelOperationContext.disable();
+		InvalidInputException exception;
+		try {
+			exception = Assert.expectThrows(InvalidInputException.class, () -> defaultModelService.create(modelContent));
+		} finally {
+			BulkModelOperationContext.enable();
+		}
+
+		Assert.assertTrue(exception.getMessage().contains("Heterogeneity inheritance loop"), exception.getMessage());
+		Mockito.verify(modelIdsCache, Mockito.times(1)).idsByTypeUncached(DOCUMENT_MODEL_TYPE);
+		Mockito.verify(modelIdsCache, Mockito.never()).idsByType(ArgumentMatchers.any());
+	}
+
+	private static Header makeHeader(String id, Collection<String> subtypes, Collection<String> supertypes) {
+		TestHeader header = new TestHeader();
+		header.setId(id);
+		header.setModelType(DOCUMENT_MODEL_TYPE);
+		header.setLabels(Collections.emptyList());
+		header.setAnnotations(new ArrayList<>(List.of(
+			new TestAnnotation("roles", "admin"),
+			new TestAnnotation(SUB_TYPES_ANNOTATION_KEY, String.join(",", subtypes)),
+			new TestAnnotation(SUPER_TYPES_ANNOTATION_KEY, String.join(",", supertypes)))));
+		return header;
+	}
+
 	private GenericModel mockModel() {
 		Header header = makeTestModelHeader();
+		GenericModel model = new GenericModel();
+		model.setHeader(header);
+		return model;
+	}
+
+	private GenericModel mockModelWithHeader(Header header) {
 		GenericModel model = new GenericModel();
 		model.setHeader(header);
 		return model;

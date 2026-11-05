@@ -92,9 +92,13 @@ import static com.mgmtp.a12.dataservices.model.ModelConstants.DOCUMENT_MODEL_TYP
 	 * Returns the headers of all composed document models available in the repository.
 	 *
 	 * @return A list of composed document model headers.
+	 * @deprecated issues an eager `model_headers` scan of every document model; use
+	 * `ModelService#findAllHeadersByType(String)` with `DOCUMENT_MODEL_TYPE` instead and filter the
+	 * result to composed document models.
 	 */
+	@Deprecated(since = "39.0.4", forRemoval = true)
 	public List<Header> readAllModelHeaders() {
-		return modelHeaderJpaRepository.findByModelType(DOCUMENT_MODEL_TYPE).stream()
+		return modelHeaderJpaRepository.findAllByModelTypeIn(List.of(DOCUMENT_MODEL_TYPE)).stream()
 			.filter(ComposeDocumentModelUtils::isComposeDocumentModel)
 			.toList();
 	}

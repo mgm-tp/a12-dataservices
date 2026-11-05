@@ -32,9 +32,11 @@
 package com.mgmtp.a12.dataservices.rpc;
 
 import java.time.Instant;
+import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import tools.jackson.databind.JsonNode;
 import com.mgmtp.a12.dataservices.common.LocalizedEntry;
 import com.mgmtp.a12.dataservices.common.exception.ErrorDetail;
@@ -64,4 +66,11 @@ public class ExceptionDetail {
 
 	private String stacktrace;
 	private JsonNode exception;
+
+	/**
+	 * Additional exception-specific data, keyed by a stable namespace per exception type. Absent
+	 * from the serialized response when empty.
+	 */
+	@JsonInclude(JsonInclude.Include.NON_EMPTY)
+	private Map<String, Object> extraDetails;
 }

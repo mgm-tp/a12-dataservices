@@ -61,6 +61,32 @@ public interface IAttachmentRepository {
 	AttachmentPersistenceResult create(@NonNull String id, @NonNull InputStream is, @NonNull String filename, @NonNull TypeOfTheContent type, String mimeType);
 
 	/**
+	 * Persists an attachment or thumbnail in the content store, together with custom HTTP response headers that are
+	 * returned when the content is downloaded.
+	 *
+	 * The default implementation drops the headers and delegates to
+	 * {@link #create(String, InputStream, String, TypeOfTheContent, String)}, so an implementation that does not
+	 * support custom headers does not have to override this method.
+	 *
+	 * Thumbnails never carry custom headers; the headers are ignored for {@link TypeOfTheContent#ATTACHMENT_THUMBNAIL}.
+	 *
+	 * @param id The identifier of the attachment or thumbnail to persist; must not be null.
+	 * @param is The binary stream to persist; must not be null.
+	 * @param filename The file name suggested for download; must not be null.
+	 * @param type The content type discriminator; determines persistence behavior ({@link TypeOfTheContent}); must not be null.
+	 * @param mimeType The MIME type of the content. If non-null, the MIME type has already been probed by Data Services
+	 *   and the Content Store must use it as-is. If null, Data Services did not probe and the Content Store is responsible
+	 *   for probing the MIME type itself.
+	 * @param customHeaders The custom HTTP response headers to persist alongside the content, as the multi-line string
+	 *   described by {@link com.mgmtp.a12.dataservices.common.content.CustomHeaders}; `null` or blank for none.
+	 * @return The result describing the persisted content.
+	 */
+	default AttachmentPersistenceResult create(@NonNull String id, @NonNull InputStream is, @NonNull String filename, @NonNull TypeOfTheContent type,
+		String mimeType, String customHeaders) {
+		return create(id, is, filename, type, mimeType);
+	}
+
+	/**
 	 * Finds a download URL by id based on {@link TypeOfTheContent}.
 	 *
 	 * @param id The identifier of the attachment or thumbnail to resolve; must not be null.

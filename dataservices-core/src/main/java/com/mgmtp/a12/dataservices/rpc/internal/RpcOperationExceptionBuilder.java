@@ -31,6 +31,8 @@
  */
 package com.mgmtp.a12.dataservices.rpc.internal;
 
+import java.util.Map;
+
 import com.mgmtp.a12.dataservices.common.LocalizedEntry;
 import com.mgmtp.a12.dataservices.common.exception.ErrorDetail;
 import com.mgmtp.a12.dataservices.common.exception.ErrorLevel;
@@ -46,6 +48,7 @@ public class RpcOperationExceptionBuilder {
 	private String description;
 	private String operation;
 	private Throwable cause;
+	private Map<String, Object> extraDetails;
 
 	private RpcOperationExceptionBuilder(String keyPrefix) {
 		this.keyPrefix = keyPrefix;
@@ -80,14 +83,29 @@ public class RpcOperationExceptionBuilder {
 		return this;
 	}
 
+	/**
+	 * Sets additional exception-specific data, keyed by a stable namespace per exception type.
+	 *
+	 * @param extraDetails The extra details map; may be `null`.
+	 * @return This builder for fluent chaining.
+	 */
+	public RpcOperationExceptionBuilder withExtraDetails(Map<String, Object> extraDetails) {
+		this.extraDetails = extraDetails;
+		return this;
+	}
+
 	public RpcException build() {
 		int responseCode = code == null ? ExceptionCodes.RPC_ERROR_EXCEPTION_CODE : code;
-		return new RpcException(title, OperationError.builder()
+		OperationError.OperationErrorBuilder operationErrorBuilder = OperationError.builder()
 			.code(responseCode)
 			.operationId(operation == null ? "N/A" : operation)
 			.level(ErrorLevel.ERROR)
 			.shortMessage(new LocalizedEntry(keyPrefix + ".title", title))
 			.longMessage(new LocalizedEntry(keyPrefix + ".description", description))
-			.errorDetail(new ErrorDetail(responseCode)).build(), cause);
+			.errorDetail(new ErrorDetail(responseCode));
+		if (extraDetails != null) {
+			operationErrorBuilder.extraDetails(extraDetails);
+		}
+		return new RpcException(title, operationErrorBuilder.build(), cause);
 	}
 }

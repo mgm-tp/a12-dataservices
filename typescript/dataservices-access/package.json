@@ -1,6 +1,6 @@
 {
 	"name": "@com.mgmtp.a12.dataservices/dataservices-access",
-	"version": "39.0.3",
+	"version": "39.1.1",
 	"description": "A12 Data Services access descriptor & utilities",
 	"license": "(EUPL-1.2 OR LicenseRef-commercial)",
 	"author": "mgm technology partners",
@@ -20,7 +20,7 @@
 		"licenses"
 	],
 	"scripts": {
-		"clean": "rimraf ./lib ./package-lock.json ./target",
+		"clean": "rimraf ./lib ./target",
 		"compile": "tsc",
 		"initialize": "node --run format",
 		"format": "prettier \"./src/**/*.{ts,tsx}\" --check",
@@ -38,12 +38,12 @@
 		"@com.mgmtp.a12.client/typescript-fsa-redux-5-compat": "^1.0.0"
 	},
 	"devDependencies": {
-		"@com.mgmtp.a12.base/base-model-api": "30.0.2",
+		"@com.mgmtp.a12.base/base-model-api": "30.1.1",
 		"@com.mgmtp.a12.devtools/tsconfig": "2.0.1",
 		"@com.mgmtp.a12.devtools/eslint-config": "3.1.2",
 		"@com.mgmtp.a12.devtools/prettier-config": "^1.0.0",
-		"@com.mgmtp.a12.utils/utils-connector": "9.0.3",
-		"@com.mgmtp.a12.utils/utils-localization": "8.0.2",
+		"@com.mgmtp.a12.utils/utils-connector": "9.0.4",
+		"@com.mgmtp.a12.utils/utils-localization": "8.1.0",
 		"@cyclonedx/cyclonedx-npm": "^4.1.2",
 		"@types/mocha": "^10.0.10",
 		"@types/node": "^22.13.14",

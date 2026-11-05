@@ -32,6 +32,7 @@
 package com.mgmtp.a12.dataservices.attachment.events;
 
 import com.mgmtp.a12.dataservices.attachment.DataServicesAttachment;
+import com.mgmtp.a12.dataservices.common.content.CustomHeaders;
 import com.mgmtp.a12.dataservices.common.events.internal.EventDocumentation;
 
 import lombok.Data;
@@ -48,6 +49,24 @@ import lombok.Data;
 	 * CAUTION: If you'll consume stream of attachment content, you must provide new one for other listeners and actions and set it here.
 	 */
 	private final DataServicesAttachment attachment;
+
+	/**
+	 * Custom HTTP response headers to persist alongside the attachment content and to return when the content is
+	 * downloaded. Listeners may append headers; the builder is read back after the event has been published. Adding a
+	 * name a previous listener already used does not replace that header - both are persisted and both are returned on
+	 * download.
+	 *
+	 * In contrast to the attachment, the builder cannot be replaced - add to the builder returned by the getter, e.g.
+	 * `event.getCustomHeaders().header("X-My-Header", "value")`.
+	 *
+	 * The headers are ignored for thumbnails, which never carry custom headers, because thumbnails are stored as public
+	 * content even when the attachment itself is private.
+	 *
+	 * Header names must be valid HTTP header names and values must not contain control characters; headers
+	 * describing the transport of the response itself (for example `Content-Length` or `Set-Cookie`) are rejected.
+	 * If the Content Store runs in standalone mode, the rejection surfaces as a generic content store client error.
+	 */
+	private final CustomHeaders.Builder customHeaders = CustomHeaders.builder();
 
 	/**
 	 * Creates the event with the attachment payload to be created.

@@ -49,6 +49,8 @@ import lombok.NoArgsConstructor;
  * Wrapper describing a content stream, its MIME type, and readiness for download.
  * The stream is provided lazily via {@link java.util.function.Supplier}, allowing delayed access.
  * The `ready` flag indicates whether the content may be downloaded, and `isPublic` marks public availability.
+ * `customHeaders` carries the custom headers persisted with the content, as the multi-line string described by
+ * {@link com.mgmtp.a12.dataservices.common.content.CustomHeaders}, and is never `null`.
  */
 @Data @NoArgsConstructor @AllArgsConstructor(access = AccessLevel.PRIVATE) @Builder(toBuilder = true)
 public class ContentStream {
@@ -57,6 +59,8 @@ public class ContentStream {
 	private boolean ready;
 	@Builder.Default
 	private boolean isPublic = false;
+	@Builder.Default
+	private String customHeaders = "";
 
 	private final Lock readyLock = new ReentrantLock();
 	private final Condition isReadyCondition = readyLock.newCondition();

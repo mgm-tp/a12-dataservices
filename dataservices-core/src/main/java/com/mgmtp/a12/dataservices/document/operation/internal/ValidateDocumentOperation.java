@@ -95,13 +95,20 @@ public class ValidateDocumentOperation extends AbstractDocumentOperation {
 	 * to be considered during validation. By default, full document validation will be executed.
 	 * @param locale The locale against which the document will be validated (language of the locale must be present in
 	 * the language definition of the document model).
-	 * @return The result is a list of `DocumentValidationError` which contains:
+	 * @return The result is a list of `DocumentValidationResult` which contains:
 	 *
 	 * `errorText`:: a string mapped from Kernel error text,
 	 * `errorCode`:: a string mapped from Kernel error code,
 	 * `messageType`:: a string mapped from Kernel message type,
+	 * `severityType`:: the severity of the message, one of `ERROR`, `WARNING` or `INFO`,
 	 * `rulePath`:: a string mapped from Kernel rule path,
-	 * `referencedFields`:: a list of referenced field.
+	 * `errorFieldPointer`:: the path of the field the message is about, carrying the repetition index of every path
+	 * element, for example `/A[1]/B[2]`, where `0` is the wildcard for all repetitions and `-5` a repetition that
+	 * could not be determined,
+	 * `referencedFieldsPointers`:: the paths of the referenced fields, in the same notation,
+	 * `refOmissionErrorResponsiblePointers`:: the paths of the fields responsible for a reference omission, in the
+	 * same notation,
+	 * `errorTextKey`:: the approximated localization key of `errorText`, may be absent.
 	 */
 	@Transactional(readOnly = true)
 	public List<DocumentValidationResult> rpc(@NonNull @JsonRpcParam("documentModelName") String documentModelName,
@@ -124,6 +131,6 @@ public class ValidateDocumentOperation extends AbstractDocumentOperation {
 			: kernelDocumentService.validateFull(document, locale);
 
 		OperationContextHolder.put(document);
-		return new ValidateDocumentResult(documentValidationResult).getValidationErrors();
+		return new ValidateDocumentResult(documentValidationResult, documentModelName).getValidationErrors();
 	}
 }

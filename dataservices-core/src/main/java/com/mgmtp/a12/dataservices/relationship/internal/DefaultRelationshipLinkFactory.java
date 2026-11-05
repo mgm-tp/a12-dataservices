@@ -38,8 +38,8 @@ import org.jetbrains.annotations.NotNull;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.factory.RelationshipLinkFactory;
-import com.mgmtp.a12.dataservices.relationship.internal.ranks.ComputedRank;
-import com.mgmtp.a12.dataservices.relationship.internal.ranks.RelationshipRankService;
+import com.mgmtp.a12.dataservices.relationship.rank.ComputedRank;
+import com.mgmtp.a12.dataservices.relationship.rank.RelationshipRankService;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipRoleSpec;
 import com.mgmtp.a12.dataservices.relationship.validation.RelationshipValidationSupport;
@@ -85,8 +85,8 @@ public class DefaultRelationshipLinkFactory implements RelationshipLinkFactory {
 
 		RelationshipLink newLink = new DataServicesRelationshipLink(linkDescriptor.getRelationshipModel());
 		List<RelationshipRoleSpec> entities = linkDescriptor.getEntities();
-		newLink.addRole(new DataServicesRelationshipRole(entities.get(0).getRole(), entities.get(0).getDocRef(), computedRank.getOrderRank()));
-		newLink.addRole(new DataServicesRelationshipRole(entities.get(1).getRole(), entities.get(1).getDocRef(), computedRank.getComplementaryOrderRank()));
+		newLink.addRole(new DataServicesRelationshipRole(entities.get(0).getRole(), entities.get(0).getDocRef(), computedRank.orderRank()));
+		newLink.addRole(new DataServicesRelationshipRole(entities.get(1).getRole(), entities.get(1).getDocRef(), computedRank.complementaryOrderRank()));
 		newLink.setLinkDocumentDocRef(linkDocRef);
 		return newLink;
 	}

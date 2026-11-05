@@ -187,7 +187,7 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 
 		Mockito.verify(attachmentRepository, Mockito.times(1))
 			.create(ArgumentMatchers.anyString(), any(InputStream.class), any(),
-				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_PUBLIC), ArgumentMatchers.nullable(String.class));
+				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_PUBLIC), ArgumentMatchers.nullable(String.class), ArgumentMatchers.nullable(String.class));
 		Mockito.verify(attachmentRepository, Mockito.times(2))
 			.create(ArgumentMatchers.anyString(), any(InputStream.class), any(),
 				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_THUMBNAIL), ArgumentMatchers.nullable(String.class));
@@ -215,7 +215,7 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 
 			Mockito.verify(attachmentRepository, Mockito.times(1))
 				.create(ArgumentMatchers.anyString(), any(InputStream.class), any(),
-					ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.nullable(String.class));
+					ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.nullable(String.class), ArgumentMatchers.nullable(String.class));
 			Mockito.verify(attachmentRepository, Mockito.times(2))
 				.create(ArgumentMatchers.anyString(), any(InputStream.class), any(),
 					ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_THUMBNAIL), ArgumentMatchers.nullable(String.class));
@@ -247,7 +247,7 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 
 		Mockito.verify(attachmentRepository, Mockito.times(1))
 			.create(ArgumentMatchers.anyString(), any(InputStream.class), any(),
-				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.nullable(String.class));
+				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.nullable(String.class), ArgumentMatchers.nullable(String.class));
 		Mockito.verify(attachmentRepository, Mockito.times(2))
 			.create(ArgumentMatchers.anyString(), any(InputStream.class), any(),
 				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_THUMBNAIL), ArgumentMatchers.nullable(String.class));
@@ -279,6 +279,7 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 			any(InputStream.class),
 			ArgumentMatchers.anyString(),
 			any(TypeOfTheContent.class),
+			ArgumentMatchers.nullable(String.class),
 			ArgumentMatchers.nullable(String.class)
 		)).thenThrow(new UnexpectedException(errorMessage));
 		UnexpectedException e = Assert.expectThrows(UnexpectedException.class, () ->
@@ -331,7 +332,7 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 
 		Mockito.when(
 				attachmentRepository.create(ArgumentMatchers.anyString(), any(InputStream.class), Mockito.eq(fileName),
-					Mockito.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.nullable(String.class)))
+					Mockito.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.nullable(String.class), ArgumentMatchers.nullable(String.class)))
 			.thenReturn(result);
 
 		Mockito.when(attachmentRepository.create(ArgumentMatchers.anyString(), any(InputStream.class), ArgumentMatchers.anyString(),
@@ -635,7 +636,7 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 
 		Mockito.verify(attachmentRepository, Mockito.times(1))
 			.create(ArgumentMatchers.anyString(), any(InputStream.class), ArgumentMatchers.anyString(),
-				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.isNull());
+				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.isNull(), ArgumentMatchers.nullable(String.class));
 		Mockito.verify(contentTypeDetector, Mockito.never()).probeContentType(any(), any());
 	}
 
@@ -655,10 +656,73 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 
 		Mockito.verify(attachmentRepository, Mockito.times(1))
 			.create(ArgumentMatchers.anyString(), any(InputStream.class), ArgumentMatchers.anyString(),
-				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.eq(probedMimeType));
+				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.eq(probedMimeType), ArgumentMatchers.nullable(String.class));
 		Mockito.verify(contentTypeDetector, Mockito.times(1)).probeContentType(any(InputStream.class), ArgumentMatchers.eq(fileName));
 
 		dataServicesCoreProperties.getAttachments().getMimeType().getProbeMimeType().setEnabled(false);
+	}
+
+	@SneakyThrows
+	@Test(description = "Should pass the custom headers a listener sets on AttachmentBeforeCreateEvent to the repository")
+	public void testCreateAttachment_shouldPassCustomHeadersSetByListener_toRepository() {
+		String listenerHeaders = "X-Document-Model: someModel";
+		mockSuccessSaveContents();
+		mockAttachmentHeader();
+		Mockito.doAnswer(invocation -> {
+			AttachmentBeforeCreateEvent event = invocation.getArgument(0);
+			event.getCustomHeaders().header("X-Document-Model", "someModel");
+			return null;
+		}).when(eventPublisher).publishEvent(any(AttachmentBeforeCreateEvent.class));
+
+		defaultAttachmentService.createAttachment(
+			Objects.requireNonNull(this.getClass().getResourceAsStream(PNG_ATTACHMENT_PATH)),
+			fileName, modelName, pathToField, annotations);
+
+		ArgumentCaptor<String> customHeadersCaptor = ArgumentCaptor.forClass(String.class);
+		Mockito.verify(attachmentRepository, Mockito.times(1))
+			.create(ArgumentMatchers.anyString(), any(InputStream.class), ArgumentMatchers.anyString(),
+				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.nullable(String.class), customHeadersCaptor.capture());
+		Assert.assertEquals(customHeadersCaptor.getValue(), listenerHeaders);
+	}
+
+	@SneakyThrows
+	@Test(description = "Should pass empty custom headers to the repository when no listener sets any header")
+	public void testCreateAttachment_shouldPassEmptyCustomHeaders_whenNoListenerSetsAny() {
+		mockSuccessSaveContents();
+		mockAttachmentHeader();
+
+		defaultAttachmentService.createAttachment(
+			Objects.requireNonNull(this.getClass().getResourceAsStream(PNG_ATTACHMENT_PATH)),
+			fileName, modelName, pathToField, annotations);
+
+		ArgumentCaptor<String> customHeadersCaptor = ArgumentCaptor.forClass(String.class);
+		Mockito.verify(attachmentRepository, Mockito.times(1))
+			.create(ArgumentMatchers.anyString(), any(InputStream.class), ArgumentMatchers.anyString(),
+				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.nullable(String.class), customHeadersCaptor.capture());
+		Assert.assertTrue(customHeadersCaptor.getValue().isEmpty());
+	}
+
+	@SneakyThrows
+	@Test(description = "Should never pass custom headers to the repository when a thumbnail is persisted")
+	public void testCreateAttachment_shouldNeverPassCustomHeaders_whenThumbnailIsPersisted() {
+		mockSuccessSaveContents();
+		mockAttachmentHeader();
+		Mockito.doAnswer(invocation -> {
+			AttachmentBeforeCreateEvent event = invocation.getArgument(0);
+			event.getCustomHeaders().header("X-Document-Model", "someModel");
+			return null;
+		}).when(eventPublisher).publishEvent(any(AttachmentBeforeCreateEvent.class));
+
+		defaultAttachmentService.createAttachment(
+			Objects.requireNonNull(this.getClass().getResourceAsStream(PNG_ATTACHMENT_PATH)),
+			fileName, modelName, pathToField, annotations);
+
+		Mockito.verify(attachmentRepository, Mockito.times(2))
+			.create(ArgumentMatchers.anyString(), any(InputStream.class), ArgumentMatchers.anyString(),
+				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_THUMBNAIL), ArgumentMatchers.nullable(String.class));
+		Mockito.verify(attachmentRepository, Mockito.never())
+			.create(ArgumentMatchers.anyString(), any(InputStream.class), ArgumentMatchers.anyString(),
+				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_THUMBNAIL), ArgumentMatchers.nullable(String.class), ArgumentMatchers.nullable(String.class));
 	}
 
 	private void setupRollbackSaveAttachment() {
@@ -674,6 +738,10 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 			.build();
 		Mockito.when(
 				attachmentRepository.create(any(), any(), any(), any(TypeOfTheContent.class), ArgumentMatchers.nullable(String.class)))
+			.thenReturn(result);
+		Mockito.when(
+				attachmentRepository.create(any(), any(), any(), any(TypeOfTheContent.class), ArgumentMatchers.nullable(String.class),
+					ArgumentMatchers.nullable(String.class)))
 			.thenReturn(result);
 	}
 

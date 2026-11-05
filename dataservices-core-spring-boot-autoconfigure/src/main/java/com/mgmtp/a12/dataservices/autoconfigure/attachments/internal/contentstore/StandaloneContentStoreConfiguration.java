@@ -83,7 +83,7 @@ public class StandaloneContentStoreConfiguration {
 		ContentStoreTicketClient ticketClient,
 		ContentStoreMapper contentStoreMapper
 	) {
-		return new StandaloneContentStoreAttachmentRepository(ticketClient, privateClient, contentStoreMapper);
+		return new StandaloneContentStoreAttachmentRepository(ticketClient, privateClient, contentStoreMapper, properties);
 	}
 
 	@ConditionalOnMissingBean(ContentTypeDetector.class)

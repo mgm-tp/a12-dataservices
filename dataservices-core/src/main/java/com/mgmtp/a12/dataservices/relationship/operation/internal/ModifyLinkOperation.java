@@ -40,8 +40,6 @@ import com.googlecode.jsonrpc4j.JsonRpcParam;
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
 import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
-import com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkDocumentMissingException;
-import com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkDocumentNotAllowedException;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipRoleSpec;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
@@ -54,10 +52,11 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Modify the `linkDocument` of a link.
  *
- * The operation fires the following events: <<events,`ModelAfterLoadEvent`,`RelationshipLinkAfterUpdateEvent`>>.
+ * The operation fires the following events: xref:events[`ModelAfterLoadEvent`, `RelationshipLinkAfterUpdateEvent`].
  *
  * The `linkDocument` must be null when the link document model is null, but it must be provided if the model is specified.
- *   Otherwise {@link RelationshipLinkDocumentNotAllowedException} or {@link RelationshipLinkDocumentMissingException} will be thrown.
+ *   Otherwise {@link com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkDocumentNotAllowedException} or
+ *   {@link com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkDocumentMissingException} will be thrown.
  *
  * For `relationshipModel` parameter, the error response will different for null and empty value.
  */

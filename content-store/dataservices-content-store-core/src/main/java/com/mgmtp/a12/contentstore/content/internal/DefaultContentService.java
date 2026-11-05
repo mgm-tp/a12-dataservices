@@ -54,7 +54,8 @@ import lombok.extern.slf4j.Slf4j;
 	private final ContentHeaderJpaRepository contentHeaderJpaRepository;
 	private final ContentStoreProperties contentStoreProperties;
 
-	@Override public ContentPersistenceResult save(String id, String persistentType, String contentType, InputStream inputStream) {
+	@Override public ContentPersistenceResult save(String id, String persistentType, String contentType, InputStream inputStream,
+		String customHeaders) {
 		ContentPersistenceResult.ContentPersistenceResultBuilder builder = ContentPersistenceResult.builder()
 			.contentType(contentType);
 		// set downloadable url for public persistent type
@@ -62,7 +63,7 @@ import lombok.extern.slf4j.Slf4j;
 			builder.url(Optional.of(UrlUtils.renderContentUrl(contentStoreProperties, id)));
 		}
 		// persist content by using content store repository
-		ContentHeaderEntity contentHeaderEntity = new ContentHeaderEntity(id, persistentType, contentType);
+		ContentHeaderEntity contentHeaderEntity = new ContentHeaderEntity(id, persistentType, contentType, customHeaders);
 
 		return persistContent(id, inputStream, builder, contentHeaderEntity);
 	}

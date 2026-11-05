@@ -56,8 +56,13 @@ public class EmbeddedContentStoreAttachmentRepository implements IAttachmentRepo
 
 	@Override public AttachmentPersistenceResult create(@NonNull String id, @NonNull InputStream is,
 		@NonNull String filename, @NonNull TypeOfTheContent type, String mimeType) {
+		return create(id, is, filename, type, mimeType, (String) null);
+	}
+
+	@Override public AttachmentPersistenceResult create(@NonNull String id, @NonNull InputStream is,
+		@NonNull String filename, @NonNull TypeOfTheContent type, String mimeType, String customHeaders) {
 		return switch (type) {
-			case ATTACHMENT_SECURED, ATTACHMENT_PUBLIC -> createAttachment(id, is, filename, type.getPersistentType(), mimeType);
+			case ATTACHMENT_SECURED, ATTACHMENT_PUBLIC -> createAttachment(id, is, filename, type.getPersistentType(), mimeType, customHeaders);
 			case ATTACHMENT_THUMBNAIL -> createThumbnail(id, is, type.getPersistentType());
 		};
 	}
@@ -74,9 +79,10 @@ public class EmbeddedContentStoreAttachmentRepository implements IAttachmentRepo
 		contentStoreService.deleteById(id);
 	}
 
-	private AttachmentPersistenceResult createAttachment(String attachmentId, InputStream is, String filename, String persistentType, String mimeType) {
+	private AttachmentPersistenceResult createAttachment(String attachmentId, InputStream is, String filename, String persistentType, String mimeType,
+		String customHeaders) {
 		return contentStoreMapper.toAttachmentPersistenceResult(
-			contentStoreService.saveContent(attachmentId, persistentType, is, filename, mimeType));
+			contentStoreService.saveContent(attachmentId, persistentType, is, filename, mimeType, customHeaders));
 	}
 
 	private AttachmentPersistenceResult createThumbnail(String id, InputStream is, String persistentType) {

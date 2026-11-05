@@ -61,6 +61,15 @@ export interface QueryJsonRpc2Request<
 		 * @readonly
 		 */
 		readonly query: Q;
+		/**
+		 * The explicit locale used to resolve localized content for the query.
+		 *
+		 * When present and non-blank, this takes precedence over the deprecated
+		 * `Accept-Language` header. When absent, the server falls back to
+		 * `Accept-Language`.
+		 * @readonly
+		 */
+		readonly locale?: string;
 	};
 }
 

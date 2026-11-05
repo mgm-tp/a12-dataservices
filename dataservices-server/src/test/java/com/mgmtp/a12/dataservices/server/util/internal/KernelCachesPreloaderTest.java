@@ -31,15 +31,16 @@
  */
 package com.mgmtp.a12.dataservices.server.util.internal;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.apache.commons.lang3.RandomStringUtils;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
+import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.userdetails.User;
 import org.testng.annotations.BeforeMethod;
@@ -51,6 +52,7 @@ import com.mgmtp.a12.dataservices.initialization.events.DataServicesInitializati
 import com.mgmtp.a12.dataservices.model.document.IValidationCodeProvider;
 import com.mgmtp.a12.dataservices.model.document.persistence.DocumentModelReadRepository;
 import com.mgmtp.a12.dataservices.model.internal.IndexedModelFieldCache;
+import com.mgmtp.a12.dataservices.model.internal.ModelIdsCache;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
 import com.mgmtp.a12.dataservices.server.AbstractDataServiceServerTest;
 import com.mgmtp.a12.kernel.md.facade.DocumentModelServiceFactory;
@@ -73,6 +75,7 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 public class KernelCachesPreloaderTest extends AbstractDataServiceServerTest {
@@ -80,7 +83,7 @@ public class KernelCachesPreloaderTest extends AbstractDataServiceServerTest {
 	@Mock private ApplicationEventPublisher eventPublisher;
 	@Mock private IDocumentRtService rtService;
 	@Mock private IValidationCodeProvider validationCodeProvider;
-	@Mock private ModelHeaderJpaRepository modelHeaderRepository;
+	@Mock private ModelIdsCache modelIdsCache;
 	@Mock private DocumentModelReadRepository documentModelReadRepository;
 	@Spy private DataServicesCoreProperties dataServicesCoreProperties = new DataServicesCoreProperties();
 	@Mock private AuthenticatedUserLoader backendUserLoader;
@@ -93,7 +96,7 @@ public class KernelCachesPreloaderTest extends AbstractDataServiceServerTest {
 
 	@BeforeMethod
 	public void setUp() {
-		reset(rtService, indexedModelFieldCache, documentModelServiceFactory, eventPublisher, modelHeaderRepository, documentModelReadRepository);
+		reset(rtService, indexedModelFieldCache, documentModelServiceFactory, eventPublisher, modelIdsCache, documentModelReadRepository);
 
 		username = RandomStringUtils.randomAlphabetic(10);
 		dataServicesCoreProperties.getAuthorization().getBackendJob().getPrincipal().setUsername(username);
@@ -108,7 +111,7 @@ public class KernelCachesPreloaderTest extends AbstractDataServiceServerTest {
 		Header header = mockModelHeader();
 		DocumentModelWrapper documentModelWrapper = createDocumentModelWrapper(header);
 
-		when(modelHeaderRepository.findByModelType(DOCUMENT_MODEL_TYPE)).thenReturn(Arrays.asList(header));
+		when(modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE)).thenReturn(Set.of(header.getId()));
 		when(documentModelReadRepository.readModel(header.getId())).thenReturn(documentModelWrapper);
 		when(indexedModelFieldCache.getIndexedFields(header.getId())).thenReturn(new HashSet<>());
 
@@ -126,7 +129,7 @@ public class KernelCachesPreloaderTest extends AbstractDataServiceServerTest {
 		DocumentModelWrapper wrapper1 = createDocumentModelWrapper(header1);
 		DocumentModelWrapper wrapper2 = createDocumentModelWrapper(header2);
 
-		when(modelHeaderRepository.findByModelType(DOCUMENT_MODEL_TYPE)).thenReturn(Arrays.asList(header1, header2));
+		when(modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE)).thenReturn(Set.of(header1.getId(), header2.getId()));
 		when(documentModelReadRepository.readModel(header1.getId())).thenReturn(wrapper1);
 		when(documentModelReadRepository.readModel(header2.getId())).thenReturn(wrapper2);
 		when(indexedModelFieldCache.getIndexedFields(header1.getId())).thenThrow(new RuntimeException("Cache error"));
@@ -150,7 +153,7 @@ public class KernelCachesPreloaderTest extends AbstractDataServiceServerTest {
 		DocumentModelWrapper wrapper2 = createDocumentModelWrapper(header2);
 		DocumentModelWrapper wrapper3 = createDocumentModelWrapper(header3);
 
-		when(modelHeaderRepository.findByModelType(DOCUMENT_MODEL_TYPE)).thenReturn(Arrays.asList(header1, header2, header3));
+		when(modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE)).thenReturn(Set.of(header1.getId(), header2.getId(), header3.getId()));
 		when(documentModelReadRepository.readModel(header1.getId())).thenReturn(wrapper1);
 		when(documentModelReadRepository.readModel(header2.getId())).thenReturn(wrapper2);
 		when(documentModelReadRepository.readModel(header3.getId())).thenReturn(wrapper3);
@@ -175,7 +178,7 @@ public class KernelCachesPreloaderTest extends AbstractDataServiceServerTest {
 
 		dataServicesCoreProperties.getInitialization().getPreCompile().setEnabledForModels(List.of(header1.getId()));
 
-		when(modelHeaderRepository.findByModelType(DOCUMENT_MODEL_TYPE)).thenReturn(Arrays.asList(header1, header2));
+		when(modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE)).thenReturn(Set.of(header1.getId(), header2.getId()));
 		when(documentModelReadRepository.readModel(header1.getId())).thenReturn(wrapper1);
 		when(documentModelReadRepository.readModel(header2.getId())).thenReturn(wrapper2);
 		when(indexedModelFieldCache.getIndexedFields(header1.getId())).thenReturn(new HashSet<>());
@@ -195,7 +198,7 @@ public class KernelCachesPreloaderTest extends AbstractDataServiceServerTest {
 
 		dataServicesCoreProperties.getInitialization().getPreCompile().setEnabledForModels(List.of("non-existent-model"));
 
-		when(modelHeaderRepository.findByModelType(DOCUMENT_MODEL_TYPE)).thenReturn(Arrays.asList(header));
+		when(modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE)).thenReturn(Set.of(header.getId()));
 		when(documentModelReadRepository.readModel(header.getId())).thenReturn(wrapper);
 
 		kernelCachesPreloader.listenOnServicesInitializationFinished(new DataServicesInitializationFinishedEvent());
@@ -210,7 +213,7 @@ public class KernelCachesPreloaderTest extends AbstractDataServiceServerTest {
 		Header header = mockModelHeader();
 		DocumentModelWrapper wrapper = createDocumentModelWrapper(header);
 
-		when(modelHeaderRepository.findByModelType(DOCUMENT_MODEL_TYPE)).thenReturn(Arrays.asList(header));
+		when(modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE)).thenReturn(Set.of(header.getId()));
 		when(documentModelReadRepository.readModel(header.getId())).thenReturn(wrapper);
 		doThrow(new RuntimeException("Precompile error")).when(rtService).precompileDocumentModel(any());
 
@@ -227,7 +230,7 @@ public class KernelCachesPreloaderTest extends AbstractDataServiceServerTest {
 		DocumentModelWrapper wrapper1 = createDocumentModelWrapper(header1);
 		DocumentModelWrapper wrapper2 = createDocumentModelWrapper(header2);
 
-		when(modelHeaderRepository.findByModelType(DOCUMENT_MODEL_TYPE)).thenReturn(Arrays.asList(header1, header2));
+		when(modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE)).thenReturn(Set.of(header1.getId(), header2.getId()));
 		when(documentModelReadRepository.readModel(header1.getId())).thenReturn(wrapper1);
 		when(documentModelReadRepository.readModel(header2.getId())).thenReturn(wrapper2);
 		when(indexedModelFieldCache.getIndexedFields(any())).thenReturn(Collections.emptySet());
@@ -241,6 +244,39 @@ public class KernelCachesPreloaderTest extends AbstractDataServiceServerTest {
 		verify(indexedModelFieldCache, times(2)).getIndexedFields(any());
 		verify(documentModelServiceFactory).createDocumentModelSearchService(wrapper1);
 		verify(documentModelServiceFactory).createDocumentModelSearchService(wrapper2);
+	}
+
+	@Test(description = "Preloader consumes `idsByType(DOCUMENT_MODEL_TYPE)`")
+	void shouldReadDocumentModelIdsFromModelIdsCacheWhenPreloading() {
+		Header header = mockModelHeader();
+		DocumentModelWrapper documentModelWrapper = createDocumentModelWrapper(header);
+
+		when(modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE)).thenReturn(Set.of(header.getId()));
+		when(documentModelReadRepository.readModel(header.getId())).thenReturn(documentModelWrapper);
+		when(indexedModelFieldCache.getIndexedFields(header.getId())).thenReturn(new HashSet<>());
+
+		kernelCachesPreloader.listenOnServicesInitializationFinished(new DataServicesInitializationFinishedEvent());
+
+		verify(modelIdsCache).idsByType(DOCUMENT_MODEL_TYPE);
+		verify(documentModelReadRepository).readModel(header.getId());
+	}
+
+	@Test(description = "Zero `findAllIdsAndTypes()` calls beyond the single expected one")
+	void shouldNotQueryModelHeaderRepositoryWhenPreloading() {
+		// Given: a real `ModelIdsCache` backed by a mocked repository, so any interaction with the
+		// repository reflects what the whole preloading path actually triggers
+		ModelHeaderJpaRepository modelHeaderJpaRepository = mock(ModelHeaderJpaRepository.class);
+		when(modelHeaderJpaRepository.findAllIdsAndTypes()).thenReturn(List.of());
+		ModelIdsCache realModelIdsCache = new ModelIdsCache(modelHeaderJpaRepository, mock(CacheManager.class));
+		KernelCachesPreloader preloader = new KernelCachesPreloader(eventPublisher, rtService, realModelIdsCache, documentModelReadRepository,
+			dataServicesCoreProperties, validationCodeProvider, backendAuthenticationService, indexedModelFieldCache, documentModelServiceFactory);
+
+		// When
+		preloader.listenOnServicesInitializationFinished(new DataServicesInitializationFinishedEvent());
+
+		// Then: the old eager entity scan is never triggered -- only the flat id/type projection runs
+		verify(modelHeaderJpaRepository).findAllIdsAndTypes();
+		verifyNoMoreInteractions(modelHeaderJpaRepository);
 	}
 
 	private DocumentModelWrapper createDocumentModelWrapper(Header header) {

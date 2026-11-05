@@ -49,11 +49,13 @@ import com.mgmtp.a12.model.header.HeaderParseException;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertTrue;
 
 /**
  * Unit tests for {@link ModelImporter} covering import behavior, failure handling,
@@ -61,34 +63,49 @@ import static org.testng.Assert.assertEquals;
  */
 public class ModelImporterTest {
 
+	private static final String ARBITRARY_MODEL_TYPE = "document";
+
 	@Mock private RuntimeModelImporter runtimeModelImporter;
 	@Mock private ApplicationEventPublisher eventPublisher;
 
-	private ModelImportConfiguration configuration;
 	private ModelImporter modelImporter;
 
 	@BeforeMethod
 	public void setUp() {
 		MockitoAnnotations.openMocks(this);
-		configuration = ModelImportConfiguration.builder()
-			.overwriteModelsDefault(true)
-			.overwriteDocumentModels(true)
-			.build();
-		modelImporter = new ModelImporter(runtimeModelImporter, configuration, eventPublisher);
+		modelImporter = new ModelImporter(runtimeModelImporter, eventPublisher);
 	}
 
 	@Test(description = "Should import model and publish event")
 	public void shouldImportModelAndPublishEvent() throws Exception {
 		Header header = mockHeader("TestModel");
 		ModelTuple modelTuple = mockModelTuple("TestModel", "{\"content\": true}");
-		when(runtimeModelImporter.importRuntimeModel("{\"content\": true}", configuration)).thenReturn(header);
+		when(runtimeModelImporter.importRuntimeModel(eq("{\"content\": true}"), any(ModelImportConfiguration.class)))
+			.thenReturn(header);
 
 		modelImporter.importModels(Map.of("TestModel", modelTuple));
 
-		verify(runtimeModelImporter).importRuntimeModel("{\"content\": true}", configuration);
+		verify(runtimeModelImporter).importRuntimeModel(eq("{\"content\": true}"), any(ModelImportConfiguration.class));
 		ArgumentCaptor<ModelsAfterImportEvent> captor = ArgumentCaptor.forClass(ModelsAfterImportEvent.class);
 		verify(eventPublisher).publishEvent(captor.capture());
 		assertEquals(captor.getValue().getImportedModels().size(), 1);
+	}
+
+	@Test(description = "Should always import with an overwriting configuration independent of the bootstrap model import settings")
+	public void shouldAlwaysImportWithOverwritingConfiguration() throws Exception {
+		Header header = mockHeader("TestModel");
+		ModelTuple modelTuple = mockModelTuple("TestModel", "{\"content\": true}");
+		when(runtimeModelImporter.importRuntimeModel(anyString(), any(ModelImportConfiguration.class)))
+			.thenReturn(header);
+
+		modelImporter.importModels(Map.of("TestModel", modelTuple));
+
+		ArgumentCaptor<ModelImportConfiguration> captor = ArgumentCaptor.forClass(ModelImportConfiguration.class);
+		verify(runtimeModelImporter).importRuntimeModel(anyString(), captor.capture());
+		ModelImportConfiguration usedConfiguration = captor.getValue();
+		assertTrue(usedConfiguration.getOverwriteModelsDefault(), "SME workspace import must overwrite models by default");
+		assertTrue(usedConfiguration.getOverwriteDocumentModels(), "SME workspace import must overwrite document models");
+		assertTrue(usedConfiguration.getOverwriteModel(ARBITRARY_MODEL_TYPE), "SME workspace import must overwrite every model type");
 	}
 
 	@Test(description = "Should import multiple models and publish single event with all headers")
@@ -97,8 +114,8 @@ public class ModelImporterTest {
 		Header headerB = mockHeader("ModelB");
 		ModelTuple tupleA = mockModelTuple("ModelA", "{\"a\": true}");
 		ModelTuple tupleB = mockModelTuple("ModelB", "{\"b\": true}");
-		when(runtimeModelImporter.importRuntimeModel("{\"a\": true}", configuration)).thenReturn(headerA);
-		when(runtimeModelImporter.importRuntimeModel("{\"b\": true}", configuration)).thenReturn(headerB);
+		when(runtimeModelImporter.importRuntimeModel(eq("{\"a\": true}"), any(ModelImportConfiguration.class))).thenReturn(headerA);
+		when(runtimeModelImporter.importRuntimeModel(eq("{\"b\": true}"), any(ModelImportConfiguration.class))).thenReturn(headerB);
 
 		modelImporter.importModels(Map.of("ModelA", tupleA, "ModelB", tupleB));
 
@@ -119,9 +136,9 @@ public class ModelImporterTest {
 		Header headerGood = mockHeader("GoodModel");
 		ModelTuple tupleBad = mockModelTuple("BadModel", "{\"bad\": true}");
 		ModelTuple tupleGood = mockModelTuple("GoodModel", "{\"good\": true}");
-		when(runtimeModelImporter.importRuntimeModel("{\"bad\": true}", configuration))
+		when(runtimeModelImporter.importRuntimeModel(eq("{\"bad\": true}"), any(ModelImportConfiguration.class)))
 			.thenThrow(new HeaderParseException("parse error"));
-		when(runtimeModelImporter.importRuntimeModel("{\"good\": true}", configuration)).thenReturn(headerGood);
+		when(runtimeModelImporter.importRuntimeModel(eq("{\"good\": true}"), any(ModelImportConfiguration.class))).thenReturn(headerGood);
 
 		modelImporter.importModels(Map.of("BadModel", tupleBad, "GoodModel", tupleGood));
 
@@ -135,9 +152,9 @@ public class ModelImporterTest {
 		Header headerGood = mockHeader("GoodModel");
 		ModelTuple tupleBad = mockModelTuple("BadModel", "{\"bad\": true}");
 		ModelTuple tupleGood = mockModelTuple("GoodModel", "{\"good\": true}");
-		when(runtimeModelImporter.importRuntimeModel("{\"bad\": true}", configuration))
+		when(runtimeModelImporter.importRuntimeModel(eq("{\"bad\": true}"), any(ModelImportConfiguration.class)))
 			.thenThrow(new RuntimeException("unexpected error"));
-		when(runtimeModelImporter.importRuntimeModel("{\"good\": true}", configuration)).thenReturn(headerGood);
+		when(runtimeModelImporter.importRuntimeModel(eq("{\"good\": true}"), any(ModelImportConfiguration.class))).thenReturn(headerGood);
 
 		modelImporter.importModels(Map.of("BadModel", tupleBad, "GoodModel", tupleGood));
 

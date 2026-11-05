@@ -65,4 +65,9 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 	String ROLES_FILE = "roles.yaml";
 	Path FULL_ROLE_PATH = Path.of(DATA_DIR, USER_DIR, ROLES_FILE);
 	String JSON_EXTENSION = ".json";
+	String RESOURCES_DIR = "resources";
+	String FONTS_DIR = "fonts";
+	Path FULL_FONTS_PATH = Path.of(RESOURCES_DIR, FONTS_DIR);
+	String STATIC_IMAGES_DIR = "static-images";
+	Path FULL_STATIC_IMAGES_PATH = Path.of(RESOURCES_DIR, STATIC_IMAGES_DIR);
 }

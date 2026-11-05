@@ -31,7 +31,12 @@
  */
 package com.mgmtp.a12.dataservices.exception;
 
+import java.util.Map;
+
 import lombok.Getter;
+
+import static com.mgmtp.a12.dataservices.exception.ExceptionCodes.UNIQUE_CONSTRAINT_VIOLATION_EXCEPTION_CODE;
+import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.UNIQUE_CONSTRAINT_VIOLATION_ERROR_KEY;
 
 /**
  * Thrown when a document violates a named uniqueness constraint defined on its Document Model.
@@ -44,6 +49,9 @@ import lombok.Getter;
  */
 @Getter
 public class UniqueConstraintViolationException extends IntegrityException {
+
+	private static final String CONSTRAINT_NAME_KEY = "constraintName";
+	private static final String MODEL_NAME_KEY = "modelName";
 
 	private final String constraintName;
 	private final String modelName;
@@ -67,11 +75,14 @@ public class UniqueConstraintViolationException extends IntegrityException {
 	 * @param localizedMessage the user-facing error message resolved for the current locale.
 	 */
 	public UniqueConstraintViolationException(String constraintName, String modelName, String localizedMessage) {
-		super(ExceptionCodes.UNIQUE_CONSTRAINT_VIOLATION_EXCEPTION_CODE,
-			ExceptionKeys.UNIQUE_CONSTRAINT_VIOLATION_ERROR_KEY,
+		super(UNIQUE_CONSTRAINT_VIOLATION_EXCEPTION_CODE,
+			UNIQUE_CONSTRAINT_VIOLATION_ERROR_KEY,
 			localizedMessage,
 			null);
 		this.constraintName = constraintName;
 		this.modelName = modelName;
+		if (constraintName != null && modelName != null) {
+			super.setExtraDetails(Map.of(CONSTRAINT_NAME_KEY, constraintName, MODEL_NAME_KEY, modelName));
+		}
 	}
 }

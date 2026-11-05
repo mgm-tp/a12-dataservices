@@ -37,12 +37,9 @@ import java.util.Optional;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ArrayNode;
 import com.mgmtp.a12.dataservices.authorization.DocumentPermissionEvaluator;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.exception.query.QueryInvalidInputException;
@@ -53,14 +50,14 @@ import com.mgmtp.a12.dataservices.query.QueryService;
 import com.mgmtp.a12.dataservices.query.topology.QueryRoot;
 import com.mgmtp.a12.dataservices.server.uaa.SecuredController;
 
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 
 import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.ExecutionPhase.QUERY_VALIDATION;
 import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.QUERY_INVALID_INPUT_ERROR_KEY;
 import static com.mgmtp.a12.dataservices.query.projection.internal.DocumentProjectionImplementation.PROJECTION_NAME;
-import static org.springframework.http.HttpHeaders.ACCEPT_LANGUAGE;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 /**
@@ -95,15 +92,15 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 	 *
 	 * @title Load Aggregations
 	 * @param queryRoot A query that contains aggregations. No links and no paging are allowed.
+	 * @param locale The explicit locale to use for this query. When present and non-blank, takes precedence over any other strategy to resolve the locale.
 	 * @return The values of the group by fields, and the aggregated values as a 2-dimensional array.
 	 */
 	@PostMapping(consumes = APPLICATION_JSON_VALUE)
-	public Object[][] loadAggregations(@RequestBody QueryRoot queryRoot) {
+	public Object[][] loadAggregations(@RequestBody QueryRoot queryRoot, @RequestParam(value = "locale", required = false) String locale) {
 
 		documentPermissionEvaluator.checkDocumentQueryPermission(queryRoot.getTargetDocumentModel());
 		validate(queryRoot);
-		HttpServletRequest httpRequest = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
-		QueryPage<DocumentTreeResult> queryResult = queryService.query(queryRoot, httpRequest.getHeader(ACCEPT_LANGUAGE));
+		QueryPage<DocumentTreeResult> queryResult = queryService.query(queryRoot, locale);
 
 		return mapQueryResult(queryResult, queryRoot.getAggregation().getGroup().size(), queryRoot.getAggregation().getAggregations().size());
 	}

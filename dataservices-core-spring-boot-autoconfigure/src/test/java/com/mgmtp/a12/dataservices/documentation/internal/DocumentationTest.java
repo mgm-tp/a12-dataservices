@@ -79,8 +79,9 @@ import com.mgmtp.a12.dataservices.constants.DocumentModelConstants;
 import com.mgmtp.a12.dataservices.constants.PathConstants;
 import com.mgmtp.a12.dataservices.constants.RelationshipModelConstants;
 import com.mgmtp.a12.dataservices.constants.UserConstants;
+import com.mgmtp.a12.dataservices.document.DocumentModificationResult;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
-import com.mgmtp.a12.dataservices.document.operation.internal.CheckUniquenessOperation;
+import com.mgmtp.a12.dataservices.document.DocumentReferenceResult;
 import com.mgmtp.a12.dataservices.document.operation.internal.AddDocumentOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.CheckUniquenessOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.CopyDocumentOperation;
@@ -110,10 +111,8 @@ import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 
 import lombok.NonNull;
 import lombok.SneakyThrows;
-import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
 
-import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.CHECK_UNIQUENESS_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.ADD_DOCUMENT_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.ADD_LINK_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.CHECK_UNIQUENESS_OPERATION;
@@ -134,6 +133,7 @@ import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstan
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.QUERY_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.RELINK_DOCUMENT_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.VALIDATE_DOCUMENT_OPERATION;
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 
 @EnableAspectJAutoProxy
@@ -145,7 +145,6 @@ import static org.testng.Assert.assertTrue;
 	private DocumentReference bpDocumentReference;
 	private final Set<Triple<String, AbstractLoggedElement, String>> diagramPaths = new HashSet<>();
 
-	@Autowired private ObjectMapper objectMapper;
 	@Autowired private DocumentationAspectAndEventListener documentationAspectAndEventListener;
 	@Autowired private AttachmentService attachmentService;
 
@@ -337,7 +336,10 @@ import static org.testng.Assert.assertTrue;
 	}
 
 	@Test(description = ADD_DOCUMENT_OPERATION) public void document_addDocumentOperation() {
-		addDocumentOperation.rpc(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, JACKSON_2_OBJECT_MAPPER.createObjectNode(), Locale.ENGLISH);
+		DocumentReferenceResult result =
+			addDocumentOperation.rpc(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, JACKSON_2_OBJECT_MAPPER.createObjectNode(), Locale.ENGLISH);
+		assertNotNull(result.docRef());
+		assertNotNull(result.validationResults());
 		markMethodCalled(addDocumentOperation, "rpc", String.class, tools.jackson.databind.JsonNode.class, Locale.class);
 	}
 
@@ -347,7 +349,9 @@ import static org.testng.Assert.assertTrue;
 	}
 
 	@Test(description = MODIFY_DOCUMENT_OPERATION) public void document_modifyDocumentOperation() {
-		modifyDocumentOperation.rpc(contractDocumentReference.toString(), JACKSON_2_OBJECT_MAPPER.createObjectNode(), Locale.ENGLISH);
+		DocumentModificationResult result =
+			modifyDocumentOperation.rpc(contractDocumentReference.toString(), JACKSON_2_OBJECT_MAPPER.createObjectNode(), Locale.ENGLISH);
+		assertNotNull(result.validationResults());
 		markMethodCalled(modifyDocumentOperation, "rpc", String.class, tools.jackson.databind.JsonNode.class, Locale.class);
 	}
 
@@ -367,12 +371,15 @@ import static org.testng.Assert.assertTrue;
 	}
 
 	@Test(description = PARTIAL_MODIFY_DOCUMENT_OPERATION) public void document_partialModifyDocumentOperation() {
-		partialModifyDocumentOperation.rpc(contractDocumentReference.toString(), List.of(), Locale.ENGLISH);
+		DocumentModificationResult result = partialModifyDocumentOperation.rpc(contractDocumentReference.toString(), List.of(), Locale.ENGLISH);
+		assertNotNull(result.validationResults());
 		markMethodCalled(partialModifyDocumentOperation, "rpc", String.class, List.class, Locale.class);
 	}
 
 	@Test(description = COPY_DOCUMENT_OPERATION) public void document_copyDocumentOperation() {
-		copyDocumentOperation.rpc(contractDocumentReference.toString(), Locale.ENGLISH);
+		DocumentReferenceResult result = copyDocumentOperation.rpc(contractDocumentReference.toString(), Locale.ENGLISH);
+		assertNotNull(result.docRef());
+		assertNotNull(result.validationResults());
 		markMethodCalled(copyDocumentOperation, "rpc", String.class, Locale.class);
 	}
 
@@ -389,8 +396,31 @@ import static org.testng.Assert.assertTrue;
 				.pageNumber(0)
 				.pageSize(1)
 				.build())
-			.build());
+			.build(),
+			null);
+		markMethodCalled(queryOperation, "rpc", QueryRoot.class, String.class);
+	}
+
+	@Test(description = QUERY_OPERATION + " with explicit locale") public void document_queryOperation_explicitLocale() {
+		queryOperation.rpc(QueryRoot.builder()
+			.projectionName(DocumentProjectionImplementation.PROJECTION_NAME)
+			.targetDocumentModel(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL)
+			.paging(Paging.builder()
+				.pageNumber(0)
+				.pageSize(1)
+				.build())
+			.build(),
+			"de");
+	}
+
+	/**
+	 * @deprecated Should be removed when deprecated method `QueryOperation.rpc(QueryRoot query)` is removed.
+	 */
+	@Deprecated(since = "39.0.3")
+	@Test(description = QUERY_OPERATION + " (deprecated single-argument overload)") public void document_queryOperation_deprecatedSingleArgument() {
 		markMethodCalled(queryOperation, "rpc", QueryRoot.class);
+		throw new SkipException("Deprecated single-argument overload retained for external source compatibility; "
+			+ "documented via the two-argument rpc(QueryRoot, String).");
 	}
 
 	@Test(description = LOAD_ATTACHMENT_HEADER_OPERATION) public void attachment_loadAttachmentHeaderOperation() {
@@ -411,7 +441,7 @@ import static org.testng.Assert.assertTrue;
 	@Test(description = ADD_LINK_OPERATION) public void link_addLinkOperation() {
 		addLinkOperation.rpc(new LinkDescriptor(RelationshipModelConstants.CONTRACT_BUSINESS_PARTNER_MODEL, List.of(
 			new RelationshipRoleSpec(RelationshipModelConstants.RoleConstants.CONTRACT_ROLE, contractDocumentReference),
-			new RelationshipRoleSpec(RelationshipModelConstants.RoleConstants.PARTNER_ROLE, bpDocumentReference))), (JsonNode) null);
+			new RelationshipRoleSpec(RelationshipModelConstants.RoleConstants.PARTNER_ROLE, bpDocumentReference))), null);
 		markMethodCalled(addLinkOperation, "rpc", LinkDescriptor.class, JsonNode.class);
 	}
 
@@ -421,7 +451,7 @@ import static org.testng.Assert.assertTrue;
 	}
 
 	@Test(description = MODIFY_LINK_OPERATION) public void link_modifyLinkOperation() {
-		modifyLinkOperation.rpc(link, (JsonNode) null);
+		modifyLinkOperation.rpc(link, null);
 		markMethodCalled(modifyLinkOperation, "rpc", RelationshipLinkSpec.class, JsonNode.class);
 	}
 

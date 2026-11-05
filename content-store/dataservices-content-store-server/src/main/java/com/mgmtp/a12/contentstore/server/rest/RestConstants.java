@@ -54,6 +54,8 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 	String ID = "/{" + ID_PARAM + "}";
 	/** Optional request parameter providing an external MIME type. */
 	String MIME_TYPE_PARAM = "mimeType";
+	/** Optional request parameter providing the custom response headers of the content as a multi-line string. */
+	String CUSTOM_HEADERS_PARAM = "customHeaders";
 
 }
 

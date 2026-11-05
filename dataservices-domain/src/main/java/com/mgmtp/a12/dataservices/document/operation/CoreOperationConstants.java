@@ -31,6 +31,8 @@
  */
 package com.mgmtp.a12.dataservices.document.operation;
 
+import java.util.Set;
+
 import com.mgmtp.a12.model.utils.OnlyForUsage;
 
 /**
@@ -114,4 +116,8 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 
 	/** Operation identifier for checking uniqueness of a value combination. */
 	String CHECK_UNIQUENESS_OPERATION = "CHECK_UNIQUENESS";
+
+	/** Every operation group used by a built-in Data Services operation; every built-in operation belongs to one of these. */
+	Set<String> BUILT_IN_OPERATION_GROUPS = Set.of(
+		A12_INTERNAL_OPERATIONS_GROUP, DOCUMENT_OPERATIONS_GROUP, LINK_OPERATIONS_GROUP, ATTACHMENT_OPERATIONS_GROUP);
 }

@@ -33,10 +33,13 @@
 <!--
   Test-only Infinispan deployment configuration — LOCAL mode (no JGroups transport).
 
-  Overrides the production infinispan.xml on the test classpath so that integration
-  tests run without requiring a network or Kubernetes DNS. Cache definitions are NOT
-  declared here; InfinispanCacheConfiguration detects the absence of transport
-  (isClustered() == false) and applies infinispan-caches-local.xml automatically.
+  Overrides the clustered production infinispan.xml — the shipped default — on the test
+  classpath, so that tests run without a network or Kubernetes DNS. Cache definitions are
+  NOT declared here; InfinispanCacheConfiguration detects the absence of transport
+  (isClustered() == false) and applies infinispan-caches.xml in LOCAL mode automatically.
+
+  The production infinispan-local.xml is transport-free as well and is NOT overridden
+  here — tests that exercise it use the shipped file.
 
   Tests that require clustered (INVALIDATION) behavior use a separate transport XML
   (infinispan-single-pod-test.xml or infinispan-cluster-test.xml) supplied via the

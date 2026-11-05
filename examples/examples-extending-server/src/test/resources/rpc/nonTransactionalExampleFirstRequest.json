@@ -1,0 +1,11 @@
+[
+	{
+		"jsonrpc": "2.0",
+		"id": "nonTransactionalExampleFirstCall",
+		"method": "NON_TRANSACTIONAL_EXAMPLE",
+		"params": {
+			"id": "example-record-1",
+			"text": "first value"
+		}
+	}
+]

@@ -32,8 +32,12 @@
 package com.mgmtp.a12.dataservices.document.operation.internal;
 
 
+import java.util.List;
+
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
+import com.mgmtp.a12.dataservices.document.DocumentReport;
 import com.mgmtp.a12.dataservices.document.DocumentService;
+import com.mgmtp.a12.dataservices.document.DocumentValidationResult;
 
 import lombok.RequiredArgsConstructor;
 
@@ -42,4 +46,18 @@ public abstract class AbstractDocumentOperation {
 
 	protected final DocumentService documentService;
 	protected final Anonymizer anonymizer;
+
+	/**
+	 * Picks the validation results out of the reports a save handed to its report consumer, discarding every other
+	 * kind of {@link DocumentReport}.
+	 *
+	 * @param reports the reports collected during the save; must not be null
+	 * @return the validation results among them, in the order they were reported; never null
+	 */
+	protected static List<DocumentValidationResult> validationResultsOf(List<DocumentReport> reports) {
+		return reports.stream()
+			.filter(DocumentValidationResult.class::isInstance)
+			.map(DocumentValidationResult.class::cast)
+			.toList();
+	}
 }

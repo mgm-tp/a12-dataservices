@@ -35,6 +35,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -48,6 +49,7 @@ import com.mgmtp.a12.contentstore.configuration.ContentStoreProperties;
 import com.mgmtp.a12.contentstore.content.ContentStream;
 import com.mgmtp.a12.contentstore.content.internal.ContentService;
 import com.mgmtp.a12.contentstore.content.internal.ContentValidator;
+import com.mgmtp.a12.contentstore.content.internal.CustomHeadersValidator;
 import com.mgmtp.a12.contentstore.content.internal.jpa.entity.ContentHeaderEntity;
 import com.mgmtp.a12.contentstore.events.ContentAfterCreateEvent;
 import com.mgmtp.a12.contentstore.events.ContentAfterDownloadEvent;
@@ -86,6 +88,7 @@ import static com.mgmtp.a12.contentstore.utils.Constants.PERSISTENT_TYPE_PUBLIC;
 	private final ContentService contentService;
 	private final TicketValidator ticketValidator;
 	private final ContentValidator contentValidator;
+	private final CustomHeadersValidator customHeadersValidator;
 	private final ContentStoreProperties contentStoreProperties;
 	private final ApplicationEventPublisher eventPublisher;
 	private final ContentTypeDetector contentTypeDetector;
@@ -126,11 +129,16 @@ import static com.mgmtp.a12.contentstore.utils.Constants.PERSISTENT_TYPE_PUBLIC;
 	}
 
 	@Override public ContentPersistenceResult saveContent(@NonNull String contentId, String persistentType, @NonNull InputStream inputStream, String filename) {
-		return internalSaveContent(contentId, persistentType, inputStream, filename, null);
+		return internalSaveContent(contentId, persistentType, inputStream, filename, null, null);
 	}
 
 	@Override public ContentPersistenceResult saveContent(@NonNull String contentId, String persistentType, @NonNull InputStream inputStream, String filename, String mimeType) {
-		return internalSaveContent(contentId, persistentType, inputStream, filename, mimeType);
+		return internalSaveContent(contentId, persistentType, inputStream, filename, mimeType, null);
+	}
+
+	@Override public ContentPersistenceResult saveContent(@NonNull String contentId, String persistentType, @NonNull InputStream inputStream, String filename,
+		String mimeType, String customHeaders) {
+		return internalSaveContent(contentId, persistentType, inputStream, filename, mimeType, customHeaders);
 	}
 
 	@Override public void deleteById(@NonNull String contentId) {
@@ -168,6 +176,7 @@ import static com.mgmtp.a12.contentstore.utils.Constants.PERSISTENT_TYPE_PUBLIC;
 	private ContentStream beforeDownloadEvent(ContentStream.ContentStreamBuilder builder, ContentHeaderEntity header) {
 		ContentStream contentStream = builder
 			.contentType(header.getContentType())
+			.customHeaders(Objects.toString(header.getCustomHeaders(), ""))
 			.contentSupplier(new ContentSupplier(contentService.findBinaryContentById(header.getId()).orElse(null)))
 			.build();
 		ContentBeforeDownloadEvent contentBeforeDownloadEvent =
@@ -184,11 +193,12 @@ import static com.mgmtp.a12.contentstore.utils.Constants.PERSISTENT_TYPE_PUBLIC;
 		}
 	}
 
-	private InputStream publishContentBeforeCreateEvent(String contentId, String persistentType, String contentType, InputStream inputStream) {
-		ContentBeforeCreateEvent contentBeforeCreateEvent =
-			new ContentBeforeCreateEvent(contentId, persistentType, contentType, Optional.of(inputStream));
+	private ContentBeforeCreateEvent publishContentBeforeCreateEvent(String contentId, String persistentType, String contentType,
+		InputStream inputStream, String customHeaders) {
+		ContentBeforeCreateEvent contentBeforeCreateEvent = new ContentBeforeCreateEvent(contentId, persistentType, contentType,
+			Optional.of(inputStream), customHeadersValidator.toBuilder(customHeaders));
 		eventPublisher.publishEvent(contentBeforeCreateEvent);
-		return contentBeforeCreateEvent.getInputStream().orElse(inputStream);
+		return contentBeforeCreateEvent;
 	}
 
 	private TicketInfoEntity publishContentAfterRequestEvent(Supplier<InputStream> contentSupplier, TicketInfoEntity ticket, String contentType) {
@@ -207,7 +217,7 @@ import static com.mgmtp.a12.contentstore.utils.Constants.PERSISTENT_TYPE_PUBLIC;
 	}
 
 	private ContentPersistenceResult internalSaveContent(String contentId, String persistentType, InputStream inputStream, String filename,
-		String externalMimeType) {
+		String externalMimeType, String customHeaders) {
 		log.debug("Persisting {} content with id {}, filename {} and externalMimeType {}", persistentType, contentId, filename, externalMimeType);
 		if (StringUtils.isBlank(contentId)) {
 			throw new InvalidInputException(ExceptionKeys.INVALID_INPUT_ERROR_KEY, Constants.INVALID_CONTENT_ID_ERROR);
@@ -224,10 +234,16 @@ import static com.mgmtp.a12.contentstore.utils.Constants.PERSISTENT_TYPE_PUBLIC;
 			byte[] bytes = IOUtils.toByteArray(inputStream);
 			String contentType = getContentType(filename, externalMimeType, bytes);
 
-			InputStream contentInputStream = publishContentBeforeCreateEvent(contentId, persistentType, contentType, new ByteArrayInputStream(bytes));
+			ContentBeforeCreateEvent contentBeforeCreateEvent =
+				publishContentBeforeCreateEvent(contentId, persistentType, contentType, new ByteArrayInputStream(bytes), customHeaders);
+			InputStream contentInputStream = contentBeforeCreateEvent.getInputStream().orElseGet(() -> new ByteArrayInputStream(bytes));
+			// validation runs after the event, so that a listener cannot bypass it by adding to the builder
+			String persistedCustomHeaders = contentBeforeCreateEvent.getCustomHeaders().build();
+			customHeadersValidator.validate(persistedCustomHeaders);
 			// we keep original size of file because after event publishing, content size may be changed.
 			long fileSize = contentValidator.getSizeAndValidate(bytes);
-			ContentPersistenceResult result = contentService.save(contentId, persistentType, contentType, contentInputStream);
+			ContentPersistenceResult result =
+				contentService.save(contentId, persistentType, contentType, contentInputStream, persistedCustomHeaders);
 			result.setSize(fileSize);
 
 			eventPublisher.publishEvent(new ContentAfterCreateEvent(contentId, persistentType, result.getSize(), result.getContentType()));

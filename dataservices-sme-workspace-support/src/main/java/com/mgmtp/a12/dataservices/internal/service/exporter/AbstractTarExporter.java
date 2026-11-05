@@ -32,6 +32,7 @@
 package com.mgmtp.a12.dataservices.internal.service.exporter;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -104,15 +105,61 @@ public abstract class AbstractTarExporter<T> {
 	 * @param fullPath The full path within the TAR archive
 	 */
 	protected void writeFileToTar(TarArchiveOutputStream tarStream, byte[] bytes, Path fullPath) {
+		writeEntryToTar(tarStream, fullPath, () -> bytes.length, stream -> stream.write(bytes));
+	}
+
+	/**
+	 * Streams a file entry from disk into the TAR archive without loading its content into heap.
+	 *
+	 * The entry size is determined via `Files.size(sourceFile)` and the content is streamed directly from
+	 * `sourceFile` to `tarStream` via `Files.copy(Path, OutputStream)`, so the file is never fully buffered
+	 * in memory regardless of its size.
+	 *
+	 * @param tarStream The TAR archive output stream
+	 * @param sourceFile The source file to stream from
+	 * @param tarPath The full path within the TAR archive
+	 */
+	protected void writeFileToTar(TarArchiveOutputStream tarStream, Path sourceFile, Path tarPath) {
+		writeEntryToTar(tarStream, tarPath, () -> Files.size(sourceFile), stream -> Files.copy(sourceFile, stream));
+	}
+
+	/**
+	 * Writes a single TAR entry, delegating size lookup and content production to the given callbacks.
+	 *
+	 * @param tarStream The TAR archive output stream
+	 * @param tarPath The full path within the TAR archive
+	 * @param sizeSupplier Supplies the entry size in bytes
+	 * @param contentWriter Writes the entry content to the TAR archive output stream
+	 */
+	private void writeEntryToTar(TarArchiveOutputStream tarStream, Path tarPath, EntrySizeSupplier sizeSupplier,
+		EntryContentWriter contentWriter) {
 		try {
-			TarArchiveEntry tarEntry = new TarArchiveEntry(getTarEntryName(fullPath));
-			tarEntry.setSize(bytes.length);
+			TarArchiveEntry tarEntry = new TarArchiveEntry(getTarEntryName(tarPath));
+			tarEntry.setSize(sizeSupplier.size());
 			tarStream.putArchiveEntry(tarEntry);
-			tarStream.write(bytes);
+			contentWriter.writeTo(tarStream);
 			tarStream.closeArchiveEntry();
 		} catch (IOException e) {
 			throw new UnexpectedException("Error writing tar archive", e);
 		}
+	}
+
+	/**
+	 * Supplies the size of a TAR entry, possibly by querying the file system.
+	 */
+	@FunctionalInterface
+	private interface EntrySizeSupplier {
+
+		long size() throws IOException;
+	}
+
+	/**
+	 * Writes the content of a single TAR entry to the archive output stream.
+	 */
+	@FunctionalInterface
+	private interface EntryContentWriter {
+
+		void writeTo(TarArchiveOutputStream tarStream) throws IOException;
 	}
 
 	@NotNull public static String getTarEntryName(Path fullPath) {

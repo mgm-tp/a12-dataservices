@@ -44,6 +44,8 @@ import org.springframework.test.context.ContextConfiguration;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
+import com.mgmtp.a12.contentstore.configuration.ContentStoreProperties;
+import com.mgmtp.a12.contentstore.service.ContentStoreService;
 import com.mgmtp.a12.dataservices.AbstractSpringContextIT;
 import com.mgmtp.a12.dataservices.EmbeddedPostgresInitializer;
 import com.mgmtp.a12.dataservices.ResourceFunctions;
@@ -51,6 +53,9 @@ import com.mgmtp.a12.dataservices.attachment.AttachmentUrl;
 import com.mgmtp.a12.dataservices.attachment.TypeOfTheContent;
 import com.mgmtp.a12.dataservices.attachment.persitence.AttachmentPersistenceResult;
 import com.mgmtp.a12.dataservices.attachment.persitence.internal.contentstore.EmbeddedContentStoreAttachmentRepository;
+import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
+import com.mgmtp.a12.dataservices.common.exception.InvalidSizeException;
+import com.mgmtp.a12.dataservices.common.quantity.internal.QuantityParsers;
 import com.mgmtp.a12.dataservices.constants.PathConstants;
 
 import static org.testng.Assert.assertTrue;
@@ -63,6 +68,8 @@ public class EmbeddedContentStoreAttachmentRepositoryIT extends AbstractSpringCo
 
 	@Autowired private EmbeddedContentStoreAttachmentRepository attachmentRepository;
 	@Autowired private ResourceFunctions resourceFunctions;
+	@Autowired private ContentStoreService contentStoreService;
+	@Autowired private ContentStoreProperties contentStoreProperties;
 
 	private String thumbnailBigId;
 
@@ -128,6 +135,47 @@ public class EmbeddedContentStoreAttachmentRepositoryIT extends AbstractSpringCo
 		attachmentRepository.delete(thumbnailBigId);
 		Optional<AttachmentUrl> actualThumbnailUrl = attachmentRepository.findUrl(thumbnailBigId, FILENAME, TypeOfTheContent.ATTACHMENT_THUMBNAIL);
 		assertTrue(actualThumbnailUrl.isEmpty());
+	}
+
+	@Test
+	public void testCreate_shouldPersistCustomHeaders_whenGivenCustomHeaders() throws IOException {
+		String attachmentId = UUID.randomUUID().toString();
+		String customHeaders = "X-Document-Origin: scanner-42";
+
+		attachmentRepository.create(attachmentId, resourceFunctions.loadResourceAsStream(PathConstants.ATTACHMENT_PATH + IMAGE_ATTACHMENT_PNG_FILE),
+			IMAGE_ATTACHMENT_PNG_FILE, TypeOfTheContent.ATTACHMENT_PUBLIC, null, customHeaders);
+
+		Assert.assertEquals(contentStoreService.getContent(attachmentId).getCustomHeaders(), customHeaders);
+	}
+
+	@Test
+	public void testCreate_shouldNotPersistCustomHeaders_whenContentIsThumbnail() {
+		String thumbnailId = UUID.randomUUID().toString();
+
+		attachmentRepository.create(thumbnailId, new ByteArrayInputStream(CONTENT.getBytes()), thumbnailId,
+			TypeOfTheContent.ATTACHMENT_THUMBNAIL, null, "X-Document-Origin: scanner-42");
+
+		assertTrue(contentStoreService.getContent(thumbnailId).getCustomHeaders().isEmpty());
+	}
+
+	@Test
+	public void testCreate_shouldThrowInvalidSizeException_whenCustomHeadersExceedLimit() {
+		String attachmentId = UUID.randomUUID().toString();
+		String customHeaders = "X-Document-Origin: "
+			+ "v".repeat((int) QuantityParsers.parseDataQuantity(contentStoreProperties.getCustomHeaders().getLimitSize()));
+
+		Assert.assertThrows(InvalidSizeException.class, () -> attachmentRepository.create(attachmentId,
+			resourceFunctions.loadResourceAsStream(PathConstants.ATTACHMENT_PATH + IMAGE_ATTACHMENT_PNG_FILE),
+			IMAGE_ATTACHMENT_PNG_FILE, TypeOfTheContent.ATTACHMENT_PUBLIC, null, customHeaders));
+	}
+
+	@Test
+	public void testCreate_shouldThrowInvalidInputException_whenCustomHeaderIsDenied() {
+		String attachmentId = UUID.randomUUID().toString();
+
+		Assert.assertThrows(InvalidInputException.class, () -> attachmentRepository.create(attachmentId,
+			resourceFunctions.loadResourceAsStream(PathConstants.ATTACHMENT_PATH + IMAGE_ATTACHMENT_PNG_FILE),
+			IMAGE_ATTACHMENT_PNG_FILE, TypeOfTheContent.ATTACHMENT_PUBLIC, null, "Set-Cookie: session=stolen"));
 	}
 
 	private AttachmentPersistenceResult persistSecuredAttachment() throws IOException {

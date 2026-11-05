@@ -33,10 +33,18 @@
 <!--
   Infinispan cache definitions for Data Services.
 
-  Defines all named caches with their eviction properties (TTL, maxCount). The
-  cache mode (INVALIDATION_SYNC in a cluster, LOCAL without transport) is set
-  programmatically by InfinispanCacheConfiguration based on whether transport
-  is configured — the element type here does not affect runtime behavior.
+  Project-facing Infinispan cache definitions. A project overrides this file by
+  placing its own infinispan-caches.xml on the classpath. Entries here take
+  precedence over infinispan-internal-ds-caches.xml, which supplies every cache
+  not declared here as a fallback.
+
+  Add project caches here, and change the parameters of a Data Services or UAA
+  cache by redeclaring it here under the same name.
+
+  The element type is the cache mode; it is honoured when the cache manager has a
+  JGroups transport. Without transport InfinispanCacheConfiguration forces every
+  cache to LOCAL, because Infinispan rejects a clustered cache on a transport-less
+  manager (ISPN000343).
 
   The deployment-specific JGroups stack and transport element are configured
   separately in infinispan.xml (or a custom override) and must not appear here.
@@ -72,7 +80,6 @@
 		<!-- Generic model read cache (TTL: 10 hours) -->
 		<invalidation-cache name="com.mgmtp.a12.dataservices.model.GenericModel" statistics="true">
 			<expiration lifespan="36000000"/>
-			<memory max-count="100"/>
 		</invalidation-cache>
 
 		<!-- Document model read cache (TTL: 10 hours) -->
@@ -90,6 +97,12 @@
 		<!-- Compose document model read cache (TTL: 10 hours) -->
 		<invalidation-cache name="com.mgmtp.a12.dataservices.cdd.jms.internal.ComposeDocumentModel" statistics="true">
 			<expiration lifespan="36000000"/>
+			<memory max-count="200"/>
+		</invalidation-cache>
+
+		<!-- Model ids cache: model ids grouped by model type plus an all-ids entry, no TTL -->
+		<invalidation-cache name="modelIdsCache" statistics="true">
+			<expiration lifespan="-1"/>
 			<memory max-count="200"/>
 		</invalidation-cache>
 
@@ -121,24 +134,6 @@
 		<invalidation-cache name="documentModelSearchServiceCache" statistics="true">
 			<expiration lifespan="-1"/>
 			<memory max-count="200"/>
-		</invalidation-cache>
-
-		<!-- User cache: authenticated user details, no TTL (invalidated on logout) -->
-		<invalidation-cache name="userCache" statistics="true">
-			<expiration lifespan="-1"/>
-			<memory max-count="200"/>
-		</invalidation-cache>
-
-		<!-- Token cache: authentication tokens (TTL: 24 hours) -->
-		<invalidation-cache name="tokenCache" statistics="true">
-			<expiration lifespan="86400000"/>
-			<memory max-count="50"/>
-		</invalidation-cache>
-
-		<!-- Role mapping cache: user role assignments (TTL: 24 hours) -->
-		<invalidation-cache name="roleMapping" statistics="true">
-			<expiration lifespan="86400000"/>
-			<memory max-count="100"/>
 		</invalidation-cache>
 
 	</cache-container>

@@ -57,6 +57,7 @@ import com.mgmtp.a12.dataservices.document.events.internal.DocumentAfterReposito
 import com.mgmtp.a12.dataservices.document.exception.DocumentValidationException;
 import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocument;
 import com.mgmtp.a12.dataservices.model.metadata.DocumentMetadataConstants;
+import com.mgmtp.a12.kernel.md.document.apiV2.PartiallyKnownDocumentMultiPointer;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
 import com.mgmtp.a12.kernel.md.rt.api.IDocumentValidationResult;
@@ -278,6 +279,9 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 			.build();
 		IDocumentValidationResult mockedDocumentValidationResult = Mockito.mock(IDocumentValidationResult.class);
 		IMessage mockedMessage = Mockito.mock(IMessage.class);
+		Mockito.when(mockedMessage.getMessageType()).thenReturn(IMessage.MessageType.VALUE_ERROR);
+		Mockito.when(mockedMessage.getSeverity()).thenReturn(IMessage.Severity.ERROR);
+		Mockito.when(mockedMessage.getErrorFieldPointer()).thenReturn(PartiallyKnownDocumentMultiPointer.of("/A", List.of(0)));
 
 		DefaultDataServicesDocument dataServicesDocument = createDataServicesDocument(documentReference, null);
 		DocumentV2 kernelDocument = dataServicesDocument.getKernelDocument();

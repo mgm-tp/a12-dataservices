@@ -42,6 +42,7 @@ import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeDeleteEvent;
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentsBeforeDeleteEvent;
 import com.mgmtp.a12.dataservices.exception.IntegrityException;
+import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.repository.RelationshipLinkJpaRepository;
 import com.mgmtp.a12.dataservices.utils.internal.GenericUtils;
 
@@ -53,7 +54,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class DocumentDeletionListener {
 
-	private final DefaultRelationshipLinkService relationshipLinkService;
+	private final RelationshipLinkService relationshipLinkService;
 	private final RelationshipLinkJpaRepository relationshipLinkJpaRepository;
 	private final DataServicesCoreProperties dataServicesCoreProperties;
 
@@ -84,7 +85,7 @@ public class DocumentDeletionListener {
 	}
 
 	public void validateDocumentsDeletion(Collection<DocumentReference> documentReferences) {
-		if (relationshipLinkService.countByLinkInDocumentDocRefs(documentReferences) > 0) {
+		if (relationshipLinkService.countByLinkDocumentDocRefIn(documentReferences) > 0) {
 			throw new IntegrityException(
 				"Document reference %s cannot be deleted as it is a link document in a relationship".formatted(documentReferences));
 		}

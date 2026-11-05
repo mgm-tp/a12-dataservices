@@ -85,6 +85,7 @@ import com.mgmtp.a12.dataservices.query.validation.internal.LinkAwareValidator;
 import com.mgmtp.a12.dataservices.query.validation.internal.QueryValidator;
 import com.mgmtp.a12.dataservices.query.validation.internal.ValidationResult;
 import com.mgmtp.a12.dataservices.relationship.internal.RelationshipUtils;
+import com.mgmtp.a12.dataservices.request.internal.LocaleProvider;
 import com.mgmtp.a12.dataservices.request.internal.QueryPagingHelper;
 import com.mgmtp.a12.dataservices.rpc.query.PagedResultSet;
 import com.mgmtp.a12.dataservices.utils.internal.DocumentModelUtils;
@@ -127,6 +128,8 @@ public class DefaultQueryServiceTest extends AbstractQueryContextAwareTest {
 	@Spy private Collection<IQueryProjection<?>> documentGraphProjections;
 	@Spy private final DocumentTreeHelper documentTreeHelper = new DocumentTreeHelper(objectMapper);
 	@Captor ArgumentCaptor<QueryRoot> queryRootCaptor;
+	@Captor ArgumentCaptor<QueryContext> queryContextCaptor;
+	@Spy private LocaleProvider localeProvider = mock(LocaleProvider.class);
 	@Mock private final DefaultModelTypeService modelTypeService = mock(DefaultModelTypeService.class);
 	@Spy private RelationshipUtils relationshipUtils = new RelationshipUtils(modelTypeService);
 	@Spy private final LinkAwareValidator linkAwareValidator = new LinkAwareValidator(modelTypeService, dataServicesCoreProperties, relationshipUtils);
@@ -140,7 +143,7 @@ public class DefaultQueryServiceTest extends AbstractQueryContextAwareTest {
 	private final DefaultQueryService queryService =
 		new DefaultQueryService(documentModelResolver, relationshipModelLoader, documentModelServiceFactory, documentPermissionEvaluator,
 			projectionProvider, queryValidator, dataServicesCoreProperties, defaultQueryRepository, queryEnricher, Optional.of(queryResultAuthorization),
-			applicationEventPublisher, queryContextHelper, indexedModelFieldCache);
+			applicationEventPublisher, queryContextHelper, indexedModelFieldCache, Optional.empty());
 
 	@BeforeClass public void setUpClass() {
 		new DefaultQueryGeneratorContext.QueryGeneratorContextFactory(objectMapper, mock(ApplicationContext.class), mock(QuerySubtypeProvider.class)).init();
@@ -338,6 +341,43 @@ public class DefaultQueryServiceTest extends AbstractQueryContextAwareTest {
 		Mockito.verify(queryResultAuthorization, Mockito.times(1))
 			.authorizeQueryResult(result);
 		Assert.assertEquals(pageResult.getEntries().size(), 0);
+	}
+
+	@Test public void testQuery_shouldPassLocaleUnchanged_whenNoLocaleResolverBeanPresent() {
+		QueryRoot queryRoot = QueryRoot.builder()
+			.projectionName(DocumentProjectionImplementation.PROJECTION_NAME)
+			.targetDocumentModel(CONTRACT_DOCUMENT_MODEL)
+			.paging(Paging.builder().pageNumber(0).pageSize(10).build())
+			.build();
+		basicMocks();
+		doReturn(Page.empty())
+			.when(defaultQueryRepository).query(any(QueryRoot.class), anyCollection(), any());
+
+		queryService.query(queryRoot, "de");
+
+		Mockito.verify(defaultQueryRepository).query(any(), any(), queryContextCaptor.capture());
+		Assert.assertEquals(queryContextCaptor.getValue().getLocale(), "de");
+	}
+
+	@Test public void testQuery_shouldResolveLocale_whenLocaleResolverBeanPresent() {
+		DefaultQueryService queryServiceWithLocaleResolver =
+			new DefaultQueryService(documentModelResolver, relationshipModelLoader, documentModelServiceFactory, documentPermissionEvaluator,
+				projectionProvider, queryValidator, dataServicesCoreProperties, defaultQueryRepository, queryEnricher, Optional.of(queryResultAuthorization),
+				applicationEventPublisher, queryContextHelper, indexedModelFieldCache, Optional.of(localeProvider));
+		QueryRoot queryRoot = QueryRoot.builder()
+			.projectionName(DocumentProjectionImplementation.PROJECTION_NAME)
+			.targetDocumentModel(CONTRACT_DOCUMENT_MODEL)
+			.paging(Paging.builder().pageNumber(0).pageSize(10).build())
+			.build();
+		basicMocks();
+		doReturn(Page.empty())
+			.when(defaultQueryRepository).query(any(QueryRoot.class), anyCollection(), any());
+		when(localeProvider.resolveLocale("de")).thenReturn("de-DE");
+
+		queryServiceWithLocaleResolver.query(queryRoot, "de");
+
+		Mockito.verify(defaultQueryRepository).query(any(), any(), queryContextCaptor.capture());
+		Assert.assertEquals(queryContextCaptor.getValue().getLocale(), "de-DE");
 	}
 
 	private void basicMocks() {

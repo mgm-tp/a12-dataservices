@@ -62,6 +62,9 @@ import lombok.extern.slf4j.Slf4j;
 	/**
 	 * Endpoint allowing clear all data from the database.
 	 *
+	 * The content of the resource directories (fonts and static images), is also deleted, while the configured root directories
+	 * themselves are kept.
+	 *
 	 * @title Clear Database
 	 * @headers Accept:: application/json
 	 * @responseSuccess 204 No Content:: Clear database successfully.

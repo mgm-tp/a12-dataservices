@@ -98,7 +98,7 @@ public class JsonRpcInitializerIT extends AbstractSpringContextIT {
 		getInitializer(FILE_1_PATH).execute();
 		memoryAppender.assertNoError();
 		memoryAppender.assertSuccess(".*.rpc.bulk.input.folder1.1-addDoc.json",
-			"\\{\"jsonrpc\":\"2.0\",\"id\":\"AddDocument1\",\"result\":\\{\"docRef\":\"BusinessPartner/\\w{8}-\\w{4}-\\w{4}-\\w{4}-\\w{12}\"}}\n");
+			"\\{\"jsonrpc\":\"2.0\",\"id\":\"AddDocument1\",\"result\":\\{\"docRef\":\"BusinessPartner/\\w{8}-\\w{4}-\\w{4}-\\w{4}-\\w{12}\",\"validationResults\":\\[]}}\n");
 	}
 
 	@Test
@@ -125,7 +125,7 @@ public class JsonRpcInitializerIT extends AbstractSpringContextIT {
 		memoryAppender.reset();
 		getInitializer(FOLDER_PATH_SUCCESS).execute();
 		memoryAppender.assertSuccess(".*.rpc.bulk.input-success.folder1.1-addDoc.json",
-				"\\{\"jsonrpc\":\"2.0\",\"id\":\"AddDocument1\",\"result\":\\{\"docRef\":\"BusinessPartner/\\w{8}-\\w{4}-\\w{4}-\\w{4}-\\w{12}\"}}\n");
+				"\\{\"jsonrpc\":\"2.0\",\"id\":\"AddDocument1\",\"result\":\\{\"docRef\":\"BusinessPartner/\\w{8}-\\w{4}-\\w{4}-\\w{4}-\\w{12}\",\"validationResults\":\\[]}}\n");
 	}
 
 	@Test
@@ -134,7 +134,7 @@ public class JsonRpcInitializerIT extends AbstractSpringContextIT {
 		getInitializer(COMPLEX_FILE_PATH).execute();
 		memoryAppender.assertNoError();
 		memoryAppender.assertSuccess(".*.rpc.bulk.request_add_and_delete_document.json",
-			"\\[\\{\"jsonrpc\":\"2.0\",\"id\":\"AddDocument1\",\"result\":\\{\"docRef\":\"BusinessPartner/\\w{8}-\\w{4}-\\w{4}-\\w{4}-\\w{12}\"}},\\{\"jsonrpc\":\"2.0\",\"id\":\"deleteDocument\",\"result\":null}]\n");
+			"\\[\\{\"jsonrpc\":\"2.0\",\"id\":\"AddDocument1\",\"result\":\\{\"docRef\":\"BusinessPartner/\\w{8}-\\w{4}-\\w{4}-\\w{4}-\\w{12}\",\"validationResults\":\\[]}},\\{\"jsonrpc\":\"2.0\",\"id\":\"deleteDocument\",\"result\":null}]\n");
 	}
 
 	private JsonRpcInitializer getInitializer(String path) {

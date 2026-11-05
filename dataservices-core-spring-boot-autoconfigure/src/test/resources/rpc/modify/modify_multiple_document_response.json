@@ -1,18 +1,26 @@
 [
   {
     "idRef": "ModifyDocument1",
-    "result": null
+    "result": {
+      "validationResults": []
+    }
   },
   {
     "idRef": "ModifyDocument2",
-    "result": null
+    "result": {
+      "validationResults": []
+    }
   },
   {
     "idRef": "ModifyDocument3",
-    "result": null
+    "result": {
+      "validationResults": []
+    }
   },
   {
     "idRef": "ModifyDocument4",
-    "result": null
+    "result": {
+      "validationResults": []
+    }
   }
 ]

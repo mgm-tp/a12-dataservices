@@ -37,9 +37,7 @@ import java.sql.Statement;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 
 import javax.sql.DataSource;
@@ -59,21 +57,17 @@ import com.mgmtp.a12.dataservices.document.persistence.internal.AggregatedDocume
 import com.mgmtp.a12.dataservices.exception.query.QueryIndexingException;
 import com.mgmtp.a12.dataservices.internal.TransactionHandler;
 import com.mgmtp.a12.dataservices.model.ModelConstants;
+import com.mgmtp.a12.dataservices.model.internal.ModelFieldIdCache;
 import com.mgmtp.a12.dataservices.model.persistence.IModelLoader;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.internal.ModelIdsCache;
 import com.mgmtp.a12.dataservices.query.indexing.QueryIndexManager;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.DocumentModelFieldsIndexer;
-import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.ModelFieldsJpaRepository;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.jsonb.DocumentSearchJpaRepository;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.searchtable.DocumentFieldsJpaRepository;
 import com.mgmtp.a12.dataservices.utils.internal.GenericUtils;
 import com.mgmtp.a12.kernel.md.facade.DocumentModelServiceFactory;
 import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
-import com.mgmtp.a12.kernel.md.model.api.IField;
 import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelSearchService;
-import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelService;
-import com.mgmtp.a12.kernel.md.model.api.visitor.DocumentModelVisitor;
-import com.mgmtp.a12.kernel.md.model.api.visitor.DocumentModelWalker;
 import com.mgmtp.a12.uaa.authentication.backend.BackendAuthenticationService;
 
 import lombok.NonNull;
@@ -116,13 +110,13 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.ExecutionPhase.
 @Component public class DefaultQueryIndexManager implements QueryIndexManager {
 
 	private final DocumentFieldsJpaRepository documentFieldsJpaRepository;
-	private final ModelHeaderJpaRepository modelHeaderJpaRepository;
+	private final ModelIdsCache modelIdsCache;
 	private final DataServicesCoreProperties dataServicesCoreProperties;
 	private final AggregatedDocumentRepository aggregatedDocumentRepository;
 	private final DocumentSearchIndexBehaviour indexBehavior;
 	private final IModelLoader<IDocumentModel> documentModelLoader;
 	private final DocumentModelServiceFactory documentModelServiceFactory;
-	private final ModelFieldsJpaRepository modelFieldsJpaRepository;
+	private final ModelFieldIdCache modelFieldIdCache;
 	private final TransactionHandler transactionHandler;
 	private final DocumentModelFieldsIndexer documentModelFieldsIndexer;
 	private final DocumentSearchJpaRepository documentSearchJpaRepository;
@@ -285,8 +279,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.ExecutionPhase.
 							.log();
 					}
 					indexBatches(ignoreErrors, indexForNewDocumentOnly, documentModel,
-						documentModelServiceFactory.createDocumentModelSearchService(documentModel),
-						prepareFieldTypeIdCache(documentModel.getHeader().getId(), documentModelServiceFactory.createDocumentModelService(), documentModel));
+						documentModelServiceFactory.createDocumentModelSearchService(documentModel), fieldTypeIdProvider());
 					return null;
 				}));
 	}
@@ -324,26 +317,8 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.ExecutionPhase.
 		}
 	}
 
-	private @NonNull BiFunction<String, String, Long> prepareFieldTypeIdCache(String modelName, IDocumentModelService documentModelService,
-		IDocumentModel documentModel) {
-
-		Map<String, Map<String, Long>> fieldTypeIdCache = new ConcurrentHashMap<>();
-
-		// Pre-fill fields of a current model
-		Map<String, Long> currentModel = fieldTypeIdCache.computeIfAbsent(modelName, m -> new ConcurrentHashMap<>());
-		new DocumentModelWalker().acceptDocumentModel(documentModel, new DocumentModelVisitor() {
-			@Override public DocumentModelWalker.VisitProcess visitField(@NonNull IField field) {
-				if (documentModelFieldsIndexer.isIndexable(field)) {
-					currentModel.put(documentModelService.getPath(field),
-						modelFieldsJpaRepository.getByModelNameAndFieldName(modelName, documentModelService.getPath(field)).getId());
-				}
-				return super.visitField(field);
-			}
-		});
-
-		return (m, f) -> fieldTypeIdCache
-			.computeIfAbsent(m, m1 -> new ConcurrentHashMap<>())
-			.computeIfAbsent(f, f1 -> modelFieldsJpaRepository.getByModelNameAndFieldName(m, f).getId());
+	private @NonNull BiFunction<String, String, Long> fieldTypeIdProvider() {
+		return (m, f) -> modelFieldIdCache.getFieldIds(m).get(f);
 	}
 
 	private @NonNull List<DocumentReference> getSuitableDocumentReferences(String modelName, boolean indexForNewDocumentOnly) {
@@ -372,7 +347,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.ExecutionPhase.
 
 	private List<String> getModelNamesToReindex(List<String> documentModelNames) {
 		return GenericUtils.isSingleAsterisk(documentModelNames)
-			? modelHeaderJpaRepository.findIdsByModelType(ModelConstants.DOCUMENT_MODEL_TYPE)
+			? List.copyOf(modelIdsCache.idsByType(ModelConstants.DOCUMENT_MODEL_TYPE))
 			: documentModelNames;
 	}
 

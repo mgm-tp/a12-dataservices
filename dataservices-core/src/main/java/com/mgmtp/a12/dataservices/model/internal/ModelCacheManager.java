@@ -57,6 +57,7 @@ import lombok.extern.slf4j.Slf4j;
 	public static final String DOCUMENT_MODEL_SEARCH_SERVICE_CACHE = "documentModelSearchServiceCache";
 	public static final String MODEL_INDEXED_FIELDS_CACHE = "documentModelIndexedFieldsCache";
 	public static final String MODEL_IS_INDEXED_FIELD_CACHE = "documentModelIsIndexedFieldCache";
+	public static final String MODEL_IDS_CACHE = "modelIdsCache";
 	private final CacheManager cacheManager;
 
 
@@ -92,5 +93,10 @@ import lombok.extern.slf4j.Slf4j;
 	public void invalidateDocumentModelSearchServiceCache() {
 		coreCacheResolver.evictCache(DOCUMENT_MODEL_SEARCH_SERVICE_CACHE);
 		log.debug("Cache [{}] have been evicted.", DOCUMENT_MODEL_SEARCH_SERVICE_CACHE);
+	}
+
+	@CacheEvict(value = MODEL_IDS_CACHE, allEntries = true)
+	public void invalidateModelIdsCache() {
+		log.debug("Cache [{}] has been evicted for model ids", MODEL_IDS_CACHE);
 	}
 }

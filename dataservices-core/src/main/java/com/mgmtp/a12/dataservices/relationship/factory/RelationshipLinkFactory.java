@@ -33,7 +33,7 @@ package com.mgmtp.a12.dataservices.relationship.factory;
 
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
-import com.mgmtp.a12.dataservices.relationship.internal.ranks.ComputedRank;
+import com.mgmtp.a12.dataservices.relationship.rank.ComputedRank;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.model.utils.OnlyForUsage;
 

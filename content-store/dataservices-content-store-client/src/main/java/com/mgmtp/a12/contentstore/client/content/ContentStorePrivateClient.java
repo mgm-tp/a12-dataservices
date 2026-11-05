@@ -33,9 +33,11 @@ package com.mgmtp.a12.contentstore.client.content;
 
 import java.io.InputStream;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.MediaType;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import com.mgmtp.a12.connector.rest.RestDeleteConnector;
 import com.mgmtp.a12.connector.rest.RestGetConnector;
@@ -61,6 +63,7 @@ public class ContentStorePrivateClient {
 	private static final String PERSISTENT_PARAM = "persistentType";
 	private static final String FILENAME_PARAM = "filename";
 	private static final String MIME_TYPE_PARAM = "mimeType";
+	private static final String CUSTOM_HEADERS_PARAM = "customHeaders";
 	private final RestPostConnector postConnector;
 	private final RestGetConnector getConnector;
 	private final RestDeleteConnector deleteConnector;
@@ -101,15 +104,37 @@ public class ContentStorePrivateClient {
 	 * @return Result containing the stored size and, for public content, the download URL.
 	 */
 	public ContentPersistenceResult uploadContent(@NonNull InputStream content, @NonNull String contentId, String persistentType, String filename, String mimeType) {
+		return uploadContent(content, contentId, persistentType, filename, mimeType, null);
+	}
+
+	/**
+	 * Uploads content to the Content Store, together with custom HTTP response headers that are returned when the
+	 * content is downloaded.
+	 *
+	 * @param content Input stream of the content to upload; must not be null.
+	 * @param contentId Content identifier in UUID format; must not be null.
+	 * @param persistentType Persistence type of the content ("public" or "private"); may be null to use the server default.
+	 * @param filename Original file name; helps server-side MIME type detection; may be null.
+	 * @param mimeType Explicit MIME type of the content; used if the server trusts client-provided type; may be null.
+	 * @param customHeaders The custom response headers as a multi-line string, one header per line, name and value
+	 *   separated by `": "` - build it with `com.mgmtp.a12.dataservices.common.content.CustomHeaders`; `null` or blank
+	 *   omits the parameter entirely. The string is passed on unchanged - the line breaks in it are percent-encoded by
+	 *   the URI builder for the wire and decoded again by the server.
+	 * @return Result containing the stored size and, for public content, the download URL.
+	 */
+	public ContentPersistenceResult uploadContent(@NonNull InputStream content, @NonNull String contentId, String persistentType, String filename,
+		String mimeType, String customHeaders) {
 		log.info("Upload Content from client with id {}, type {}, file name {}, mime type {}", contentId, persistentType, filename, mimeType);
-		String uri = urlBuilderSupport.createBuilder()
+		UriComponentsBuilder builder = urlBuilderSupport.createBuilder()
 			.queryParam(CONTENT_ID_PARAM, contentId)
 			.queryParam(PERSISTENT_PARAM, persistentType)
 			.queryParam(FILENAME_PARAM, filename)
-			.queryParam(MIME_TYPE_PARAM, mimeType)
-			.toUriString();
+			.queryParam(MIME_TYPE_PARAM, mimeType);
+		if (StringUtils.isNotBlank(customHeaders)) {
+			builder.queryParam(CUSTOM_HEADERS_PARAM, customHeaders);
+		}
 
-		return sendContentPersistenceRequest(content, uri);
+		return sendContentPersistenceRequest(content, builder.toUriString());
 	}
 
 	/**

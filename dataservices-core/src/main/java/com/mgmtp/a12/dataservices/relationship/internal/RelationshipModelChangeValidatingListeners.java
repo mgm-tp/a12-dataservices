@@ -47,6 +47,7 @@ import com.mgmtp.a12.dataservices.experimental.ListIProblemReporter;
 import com.mgmtp.a12.dataservices.model.events.ModelBeforeCreateEvent;
 import com.mgmtp.a12.dataservices.model.events.ModelBeforeDeleteEvent;
 import com.mgmtp.a12.dataservices.model.events.ModelBeforeUpdateEvent;
+import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.kernel.md.document.api.services.DocumentDeserializationConfig;
 import com.mgmtp.a12.kernel.md.document.api.services.DocumentSerializationException;
@@ -68,7 +69,7 @@ import static com.mgmtp.a12.dataservices.relationship.model.RelationshipModel.ME
  */
 @Component class RelationshipModelChangeValidatingListeners {
 
-	@Autowired private DefaultRelationshipLinkService relationshipLinkService;
+	@Autowired private RelationshipLinkService relationshipLinkService;
 	@Autowired private KernelDocumentService kernelDocumentService;
 	@Autowired private DocumentDeserializationConfig documentJsonDeserializationConfig;
 	@Autowired private ObjectMapper objectMapper;

@@ -78,114 +78,114 @@ title Document Model Contract
 
 package "Contract" as Contract <<Frame>> {
 	() "documentRoot" as ContractDocumentRoot
-	group('"ContractRoot" as group_a9838')
-	field('"ContractName" as field_770f2 <<StringType>>')
-	group_a9838 -- field_770f2
-	field('"ContractDescription" as field_770f3 <<StringType>>')
-	group_a9838 -- field_770f3
-	field('"LengthOfContract" as field_828da <<NumberType>>')
-	group_a9838 -- field_828da
-	field('"ContractValue" as field_29708 <<NumberType>>')
-	group_a9838 -- field_29708
-	field('"Liability" as field_edb7e <<NumberType>>')
-	group_a9838 -- field_edb7e
-	field('"CostToCustomer" as field_502f7 <<NumberType>>')
-	group_a9838 -- field_502f7
-	field('"NoOfCoInsuredCustomers" as field_f8187 <<NumberType>>')
-	group_a9838 -- field_f8187
-	field('"MaxDiscount" as field_c472d <<StringType>>')
-	group_a9838 -- field_c472d
-	field('"CostPerCoInsured" as field_24959 <<NumberType>>')
-	group_a9838 -- field_24959
-	field('"Valid" as field_a09a6 <<BooleanType>>')
-	group_a9838 -- field_a09a6
-	field('"Type" as field_48s48 <<EnumerationType>>')
-	group_a9838 -- field_48s48
-	group('"ContractDates" as G2')
-	field('"ContractStartDate" as G2F1 <<DateTimeType>>')
-	G2 -- G2F1
-	field('"ContractEndDate" as G2F2 <<DateType>>')
-	G2 -- G2F2
-	field('"ContractEndTime" as G2F3 <<TimeType>>')
-	G2 -- G2F3
-	field('"ContractReviewDate" as G2F4 <<DateFragmentType>>')
-	G2 -- G2F4
-	field('"LastPremiumPaidDate" as G2F5 <<DateType>>')
-	G2 -- G2F5
-	field('"CoveragePeriod" as G2F6 <<DateRangeType>>')
-	G2 -- G2F6
+	group('"ContractRoot" as Contract_group_a9838')
+	field('"ContractName" as Contract_field_770f2 <<StringType>>')
+	Contract_group_a9838 -- Contract_field_770f2
+	field('"ContractDescription" as Contract_field_770f3 <<StringType>>')
+	Contract_group_a9838 -- Contract_field_770f3
+	field('"LengthOfContract" as Contract_field_828da <<NumberType>>')
+	Contract_group_a9838 -- Contract_field_828da
+	field('"ContractValue" as Contract_field_29708 <<NumberType>>')
+	Contract_group_a9838 -- Contract_field_29708
+	field('"Liability" as Contract_field_edb7e <<NumberType>>')
+	Contract_group_a9838 -- Contract_field_edb7e
+	field('"CostToCustomer" as Contract_field_502f7 <<NumberType>>')
+	Contract_group_a9838 -- Contract_field_502f7
+	field('"NoOfCoInsuredCustomers" as Contract_field_f8187 <<NumberType>>')
+	Contract_group_a9838 -- Contract_field_f8187
+	field('"MaxDiscount" as Contract_field_c472d <<StringType>>')
+	Contract_group_a9838 -- Contract_field_c472d
+	field('"CostPerCoInsured" as Contract_field_24959 <<NumberType>>')
+	Contract_group_a9838 -- Contract_field_24959
+	field('"Valid" as Contract_field_a09a6 <<BooleanType>>')
+	Contract_group_a9838 -- Contract_field_a09a6
+	field('"Type" as Contract_field_48s48 <<EnumerationType>>')
+	Contract_group_a9838 -- Contract_field_48s48
+	group('"ContractDates" as Contract_G2')
+	field('"ContractStartDate" as Contract_G2F1 <<DateTimeType>>')
+	Contract_G2 -- Contract_G2F1
+	field('"ContractEndDate" as Contract_G2F2 <<DateType>>')
+	Contract_G2 -- Contract_G2F2
+	field('"ContractEndTime" as Contract_G2F3 <<TimeType>>')
+	Contract_G2 -- Contract_G2F3
+	field('"ContractReviewDate" as Contract_G2F4 <<DateFragmentType>>')
+	Contract_G2 -- Contract_G2F4
+	field('"LastPremiumPaidDate" as Contract_G2F5 <<DateType>>')
+	Contract_G2 -- Contract_G2F5
+	field('"CoveragePeriod" as Contract_G2F6 <<DateRangeType>>')
+	Contract_G2 -- Contract_G2F6
 
-	group_a9838 ||--o| "0..1" G2
-	group('"ChangeLog" as group_7a5d0')
-	field('"ID" as field_fbee9 <<StringType>>')
-	group_7a5d0 -- field_fbee9
-	field('"Number" as field_f9502 <<NumberType>>')
-	group_7a5d0 -- field_f9502
-	field('"ChangeTimestamp" as field_5b05b <<DateType>>')
-	group_7a5d0 -- field_5b05b
-	field('"Description" as field_e1113 <<StringType>>')
-	group_7a5d0 -- field_e1113
-	field('"User" as field_ccb79 <<StringType>>')
-	group_7a5d0 -- field_ccb79
-	field('"Status" as field_980c8 <<TypeDefType>>')
-	group_7a5d0 -- field_980c8
-	field('"Priority" as field_18ea0 <<EnumerationType>>')
-	group_7a5d0 -- field_18ea0
-	group('"Changes" as group_61e6a')
-	field('"ID" as field_cdba0 <<StringType>>')
-	group_61e6a -- field_cdba0
-	field('"Title" as field_bf1d6 <<StringType>>')
-	group_61e6a -- field_bf1d6
-	field('"Details" as field_7de61 <<StringType>>')
-	group_61e6a -- field_7de61
-	field('"Priority" as field_69efa <<EnumerationType>>')
-	group_61e6a -- field_69efa
-	field('"Status" as field_1ecc4 <<TypeDefType>>')
-	group_61e6a -- field_1ecc4
-	field('"LastModified" as field_3695e <<DateType>>')
-	group_61e6a -- field_3695e
-	group('"SubChanges" as group_c4a35')
-	field('"ID" as field_26340 <<StringType>>')
-	group_c4a35 -- field_26340
-	field('"TItle" as field_3c130 <<StringType>>')
-	group_c4a35 -- field_3c130
-	field('"Details" as field_89b43 <<StringType>>')
-	group_c4a35 -- field_89b43
-	field('"Priority" as field_6df38 <<EnumerationType>>')
-	group_c4a35 -- field_6df38
-	field('"Status" as field_797cc <<TypeDefType>>')
-	group_c4a35 -- field_797cc
-	field('"CreatedAt" as field_eb669 <<DateFragmentType>>')
-	group_c4a35 -- field_eb669
+	Contract_group_a9838 ||--o| "0..1" Contract_G2
+	group('"ChangeLog" as Contract_group_7a5d0')
+	field('"ID" as Contract_field_fbee9 <<StringType>>')
+	Contract_group_7a5d0 -- Contract_field_fbee9
+	field('"Number" as Contract_field_f9502 <<NumberType>>')
+	Contract_group_7a5d0 -- Contract_field_f9502
+	field('"ChangeTimestamp" as Contract_field_5b05b <<DateType>>')
+	Contract_group_7a5d0 -- Contract_field_5b05b
+	field('"Description" as Contract_field_e1113 <<StringType>>')
+	Contract_group_7a5d0 -- Contract_field_e1113
+	field('"User" as Contract_field_ccb79 <<StringType>>')
+	Contract_group_7a5d0 -- Contract_field_ccb79
+	field('"Status" as Contract_field_980c8 <<TypeDefType>>')
+	Contract_group_7a5d0 -- Contract_field_980c8
+	field('"Priority" as Contract_field_18ea0 <<EnumerationType>>')
+	Contract_group_7a5d0 -- Contract_field_18ea0
+	group('"Changes" as Contract_group_61e6a')
+	field('"ID" as Contract_field_cdba0 <<StringType>>')
+	Contract_group_61e6a -- Contract_field_cdba0
+	field('"Title" as Contract_field_bf1d6 <<StringType>>')
+	Contract_group_61e6a -- Contract_field_bf1d6
+	field('"Details" as Contract_field_7de61 <<StringType>>')
+	Contract_group_61e6a -- Contract_field_7de61
+	field('"Priority" as Contract_field_69efa <<EnumerationType>>')
+	Contract_group_61e6a -- Contract_field_69efa
+	field('"Status" as Contract_field_1ecc4 <<TypeDefType>>')
+	Contract_group_61e6a -- Contract_field_1ecc4
+	field('"LastModified" as Contract_field_3695e <<DateType>>')
+	Contract_group_61e6a -- Contract_field_3695e
+	group('"SubChanges" as Contract_group_c4a35')
+	field('"ID" as Contract_field_26340 <<StringType>>')
+	Contract_group_c4a35 -- Contract_field_26340
+	field('"TItle" as Contract_field_3c130 <<StringType>>')
+	Contract_group_c4a35 -- Contract_field_3c130
+	field('"Details" as Contract_field_89b43 <<StringType>>')
+	Contract_group_c4a35 -- Contract_field_89b43
+	field('"Priority" as Contract_field_6df38 <<EnumerationType>>')
+	Contract_group_c4a35 -- Contract_field_6df38
+	field('"Status" as Contract_field_797cc <<TypeDefType>>')
+	Contract_group_c4a35 -- Contract_field_797cc
+	field('"CreatedAt" as Contract_field_eb669 <<DateFragmentType>>')
+	Contract_group_c4a35 -- Contract_field_eb669
 
-	group_61e6a ||--o{ "0..99" group_c4a35
+	Contract_group_61e6a ||--o{ "0..99" Contract_group_c4a35
 
-	group_7a5d0 ||--o{ "0..99" group_61e6a
+	Contract_group_7a5d0 ||--o{ "0..99" Contract_group_61e6a
 
-	group_a9838 ||--o{ "0..10000" group_7a5d0
+	Contract_group_a9838 ||--o{ "0..10000" Contract_group_7a5d0
 
-	ContractDocumentRoot ||--o| "0..1" group_a9838
+	ContractDocumentRoot ||--o| "0..1" Contract_group_a9838
 
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1')
-	field('"docRef" as abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1169c
-	field('"modelReference" as abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cfb40
-	field('"modelVersion" as abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_17e3b
-	field('"creator" as abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cdaf9
-	field('"createdAt" as abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_65672
-	field('"modifier" as abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1fa32
-	field('"modifiedAt" as abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_5cd66
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1')
+	group('"__meta" as Contract_abc6a6767a60488754aace2accb73824_group_8f4b1')
+	field('"docRef" as Contract_abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
+	Contract_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Contract_abc6a6767a60488754aace2accb73824_field_1169c
+	field('"modelReference" as Contract_abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
+	Contract_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Contract_abc6a6767a60488754aace2accb73824_field_cfb40
+	field('"modelVersion" as Contract_abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
+	Contract_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Contract_abc6a6767a60488754aace2accb73824_field_17e3b
+	field('"creator" as Contract_abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
+	Contract_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Contract_abc6a6767a60488754aace2accb73824_field_cdaf9
+	field('"createdAt" as Contract_abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
+	Contract_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Contract_abc6a6767a60488754aace2accb73824_field_65672
+	field('"modifier" as Contract_abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
+	Contract_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Contract_abc6a6767a60488754aace2accb73824_field_1fa32
+	field('"modifiedAt" as Contract_abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
+	Contract_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Contract_abc6a6767a60488754aace2accb73824_field_5cd66
+	group('"extensions" as Contract_abc6a6767a60488754aace2accb73824_group_4c9a1')
 
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
+	Contract_abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" Contract_abc6a6767a60488754aace2accb73824_group_4c9a1
 
-	ContractDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
+	ContractDocumentRoot ||--o| "0..1" Contract_abc6a6767a60488754aace2accb73824_group_8f4b1
 
 }
 @enduml

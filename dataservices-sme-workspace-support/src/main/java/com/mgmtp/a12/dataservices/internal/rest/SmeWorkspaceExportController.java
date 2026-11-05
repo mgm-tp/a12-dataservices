@@ -77,6 +77,9 @@ import lombok.extern.slf4j.Slf4j;
 	 * - /data/links/ContractBusinessPartner/8ad0b2eds-2csa-2wsa-asf2-c8e8712c83b3.json
 	 * - /data/user/users.yaml
 	 *
+	 * The archive also includes every regular file of the resource directories (fonts and static images), under `resources/fonts` and
+	 * `resources/static-images`, preserving relative sub-paths.
+	 *
 	 * @param includeModels `true` if the exported data should include model definitions; `false` otherwise.
 	 * @return {@link ResponseEntity#ok()} in case of success. Response body is {@link InputStreamResource}.
 	 * @responseSuccess 200 OK:: File is ready to be downloaded.

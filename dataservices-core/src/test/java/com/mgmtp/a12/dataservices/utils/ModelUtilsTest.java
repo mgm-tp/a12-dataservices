@@ -33,6 +33,7 @@ package com.mgmtp.a12.dataservices.utils;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -51,6 +52,7 @@ import static com.mgmtp.a12.dataservices.relationship.model.RelationshipModel.SU
 import static com.mgmtp.a12.dataservices.relationship.model.RelationshipModel.SUPER_TYPES_ANNOTATION_KEY;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotEquals;
+import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
 public class ModelUtilsTest {
@@ -200,6 +202,48 @@ public class ModelUtilsTest {
 		} catch (InvalidInputException e) {
 			assertEquals(e.getMessage(),
 				"Heterogeneity inheritance loop in model's loopB1 chain: Nested model loopB2 has subtype loopB1 which is already in the chain of its supertypes.");
+		}
+	}
+
+	@Test(description = "computeModelHeterogeneity produces an equal structure regardless of the input header order")
+	public void shouldComputeSameHeterogeneityWhenHeaderOrderVaries() {
+		List<Header> reverseOrder = new ArrayList<>(MODEL_HEADERS);
+		Collections.reverse(reverseOrder);
+
+		Map<String, ModelSubtypes> forwardResult = ModelUtils.computeModelHeterogeneity(MODEL_HEADERS);
+		Map<String, ModelSubtypes> reverseResult = ModelUtils.computeModelHeterogeneity(reverseOrder);
+
+		assertEquals(reverseResult, forwardResult);
+	}
+
+	@Test(description = "validateHeterogeneity reports one of the well-formed loop messages regardless of the input header order")
+	public void shouldProduceDeterministicMessageWhenHeterogeneityValidationFails() {
+		List<Header> loopForwardOrder = List.of(
+			makeHeader(MODEL_1_NAME, List.of(MODEL_2_NAME), List.of()),
+			makeHeader(MODEL_2_NAME, List.of(MODEL_1_NAME), List.of()));
+		List<Header> loopReversedOrder = new ArrayList<>(loopForwardOrder);
+		Collections.reverse(loopReversedOrder);
+
+		// For a two-member loop, the reported chain starts at whichever model is visited first --
+		// which model that is depends on the input order, so the two orders legitimately produce two
+		// different, but each individually well-formed and reproducible, messages. Both alternatives
+		// name the same two models and are accepted here; what matters is that supplying the headers
+		// in a different order never corrupts the message or loses information about the loop.
+		Set<String> expectedMessages = Set.of(
+			"Heterogeneity inheritance loop in model's model1 chain: Nested model model2 has subtype model1 which is already in the chain of its supertypes.",
+			"Heterogeneity inheritance loop in model's model2 chain: Nested model model1 has subtype model2 which is already in the chain of its supertypes.");
+
+		assertTrue(expectedMessages.contains(captureHeterogeneityErrorMessage(loopForwardOrder)));
+		assertTrue(expectedMessages.contains(captureHeterogeneityErrorMessage(loopReversedOrder)));
+	}
+
+	private static String captureHeterogeneityErrorMessage(List<Header> headers) {
+		try {
+			ModelUtils.validateHeterogeneity(headers);
+			fail("Expected InvalidInputException");
+			return null;
+		} catch (InvalidInputException e) {
+			return e.getMessage();
 		}
 	}
 

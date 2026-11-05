@@ -31,6 +31,8 @@
  */
 package com.mgmtp.a12.dataservices.rpc;
 
+import java.util.Map;
+
 import com.mgmtp.a12.dataservices.rpc.internal.RpcOperationExceptionBuilder;
 
 import lombok.AccessLevel;
@@ -81,6 +83,33 @@ public class RpcExceptionSupport {
 			.withDescription(description)
 			.withOperation(operationId)
 			.withCause(cause)
+			.build();
+	}
+
+	/**
+	 * Creates an {@link RpcException} with structured details, an operation id, a cause, and additional
+	 * exception-specific data.
+	 *
+	 * @param code Error code to expose to clients.
+	 * @param keyPrefix Error key prefix used for localization.
+	 * @param title Short error title in English.
+	 * @param description Detailed error description in English.
+	 * @param operationId Identifier of the operation where the error occurred.
+	 * @param cause Underlying cause; may be `null`.
+	 * @param extraDetails Additional exception-specific data to include in the response, keyed by a stable
+	 * namespace per exception type; may be `null`.
+	 * @return A new {@link RpcException} instance.
+	 */
+	public static RpcException createException(int code, String keyPrefix, String title, String description, String operationId, Throwable cause,
+		Map<String, Object> extraDetails) {
+		return RpcOperationExceptionBuilder
+			.withKeyPrefix(keyPrefix)
+			.withCode(code)
+			.withTitle(title)
+			.withDescription(description)
+			.withOperation(operationId)
+			.withCause(cause)
+			.withExtraDetails(extraDetails)
 			.build();
 	}
 

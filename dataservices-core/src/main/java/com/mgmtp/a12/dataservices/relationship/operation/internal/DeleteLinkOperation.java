@@ -39,8 +39,8 @@ import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
-import com.mgmtp.a12.dataservices.relationship.internal.DefaultRelationshipValidationSupport;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
+import com.mgmtp.a12.dataservices.relationship.validation.RelationshipValidationSupport;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 
 import lombok.NonNull;
@@ -60,6 +60,7 @@ import lombok.extern.slf4j.Slf4j;
 public class DeleteLinkOperation {
 	private final RelationshipLinkService relationshipLinkService;
 	private final Anonymizer anonymizer;
+	private final RelationshipValidationSupport relationshipValidationSupport;
 
 	/**
 	 * Deletes a relationship link as specified by the given {@link RelationshipLinkSpec}.
@@ -81,8 +82,8 @@ public class DeleteLinkOperation {
 				// This requires fetching the link entity in the operation which is an anti-pattern, we should only need the link id to delete it.
 				RelationshipLink linkToDelete = relationshipLinkService.load(linkId);
 
-				DefaultRelationshipValidationSupport.validateLinkCharacteristic(relationshipLinkSpec.getLinkDescriptor());
-				DefaultRelationshipValidationSupport.validateLink(linkToDelete, relationshipLinkSpec.getLinkDescriptor());
+				relationshipValidationSupport.validateLinkCharacteristic(relationshipLinkSpec.getLinkDescriptor());
+				relationshipValidationSupport.validateLink(linkToDelete, relationshipLinkSpec.getLinkDescriptor());
 
 				relationshipLinkService.delete(relationshipLinkSpec.getId());
 			} catch (NotFoundException ignored) {

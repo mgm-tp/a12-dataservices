@@ -64,7 +64,7 @@ public class RpcRelinkDocumentOperationIT extends AbstractLinkIT {
 		handleErrors(sendRpcRequest(request));
 
 		QueryRoot queryLink = constructQueryLink(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, partner1DocRef, RoleConstants.CONTRACT_ROLE);
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(result.getFullSize(), 1);
 		firstLink = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)
@@ -87,7 +87,7 @@ public class RpcRelinkDocumentOperationIT extends AbstractLinkIT {
 		Assert.assertFalse(loadedLink.isPresent());
 
 		QueryRoot queryLink = constructQueryLink(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, partner1DocRef, RoleConstants.CONTRACT_ROLE);
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(result.getFullSize(), 1);
 		DocumentTreeResult link = result.getLinks().stream()
 			.filter(l -> l.getType() == DocumentTreeNodeType.LINK)

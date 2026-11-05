@@ -37,6 +37,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.apache.commons.io.FileUtils;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -116,5 +117,53 @@ public class SmeWorkspaceInitializationServiceTest {
 		workspaceProperties.getInitialization().getSmeWorkspaceFile().setPath(tempFile.toString());
 		Mockito.doThrow(new IOException("Unexpected error")).when(workspaceImportService).importData(any());
 		smeWorkspaceInitializationService.runInitialization();
+	}
+
+	/**
+	 * Verifies that startup initialization invokes `deleteAllData`, which wipes the content of both configured
+	 * Print Engine resource directories, fonts and static images, as part of every initialization run. The
+	 * filesystem wipe itself is verified at the `SmeWorkspaceImportService` level; this test verifies that
+	 * startup initialization triggers it.
+	 */
+	@Test(description = "Should invoke deleteAllData, which wipes both configured resource directories, when startup initialization runs")
+	void shouldWipeBothResourceDirectoriesWhenStartupInitializationRuns() throws IOException {
+		Path tempFile = Files.createTempFile("data", ".tgz");
+
+		workspaceProperties.getInitialization().getSmeWorkspaceFile().setPath(tempFile.toString());
+		try (MockedStatic<Files> mockedStaticFiles = Mockito.mockStatic(Files.class)) {
+			InputStream inputStream = Mockito.mock(InputStream.class);
+			mockedStaticFiles.when(() -> Files.newInputStream(any()))
+				.thenReturn(inputStream);
+
+			smeWorkspaceInitializationService.runInitialization();
+
+			Mockito.verify(workspaceImportService, Mockito.times(1)).deleteAllData();
+		}
+
+		FileUtils.deleteQuietly(tempFile.toFile());
+	}
+
+	/**
+	 * Verifies, using Mockito {@link InOrder}, that `deleteAllData` runs before `importData` during startup
+	 * initialization, so that the resource directory wipe happens before the seed archive can repopulate them.
+	 */
+	@Test(description = "Should wipe resource directories, via deleteAllData, before importData can repopulate them from the seed archive")
+	void shouldWipeResourceDirectoriesBeforeImportingWhenStartupInitializationRuns() throws IOException {
+		Path tempFile = Files.createTempFile("data", ".tgz");
+
+		workspaceProperties.getInitialization().getSmeWorkspaceFile().setPath(tempFile.toString());
+		try (MockedStatic<Files> mockedStaticFiles = Mockito.mockStatic(Files.class)) {
+			InputStream inputStream = Mockito.mock(InputStream.class);
+			mockedStaticFiles.when(() -> Files.newInputStream(any()))
+				.thenReturn(inputStream);
+			InOrder inOrder = Mockito.inOrder(workspaceImportService);
+
+			smeWorkspaceInitializationService.runInitialization();
+
+			inOrder.verify(workspaceImportService).deleteAllData();
+			inOrder.verify(workspaceImportService).importData(inputStream);
+		}
+
+		FileUtils.deleteQuietly(tempFile.toFile());
 	}
 }

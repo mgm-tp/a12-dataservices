@@ -42,6 +42,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.support.ResourcePatternResolver;
 
@@ -57,6 +58,7 @@ import com.mgmtp.a12.dataservices.attachment.internal.operation.LoadThumbnailUrl
 import com.mgmtp.a12.dataservices.attachment.persitence.internal.ThumbnailUtil;
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
+import com.mgmtp.a12.dataservices.configuration.internal.validation.condition.OnEnabledNonTransactionalRpcCondition;
 import com.mgmtp.a12.dataservices.configuration.internal.validation.condition.OnEnabledRpcCondition;
 import com.mgmtp.a12.dataservices.configuration.internal.validation.condition.attachment.OnEnabledAttachmentCondition;
 import com.mgmtp.a12.dataservices.document.DocumentService;
@@ -80,13 +82,14 @@ import com.mgmtp.a12.dataservices.initialization.internal.JsonRpcInitializer;
 import com.mgmtp.a12.dataservices.model.document.SecuredValidationCodeGenerator;
 import com.mgmtp.a12.dataservices.model.internal.DefaultModelService;
 import com.mgmtp.a12.dataservices.model.operation.internal.ListModelsOperation;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.persistence.internal.ModelExistenceVerifier;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.internal.RelationshipLinkValidationListener;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.AddLinkOperation;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.DeleteLinkOperation;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.ModifyLinkOperation;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.RelinkDocumentOperation;
+import com.mgmtp.a12.dataservices.relationship.validation.RelationshipValidationSupport;
 import com.mgmtp.a12.dataservices.internal.TransactionHandler;
 import com.mgmtp.a12.dataservices.rpc.internal.JsonRpcOperationDispatcher;
 import com.mgmtp.a12.kernel.md.document.api.services.DocumentDeserializationConfig;
@@ -116,6 +119,7 @@ import tools.jackson.databind.ObjectMapper;
 		return new JsonRpcInitializer(server, objectMapper, Collections.emptyList(), resourcePatternResolver);
 	}
 
+	@Primary
 	@Bean
 	public JsonRpcBasicServer jsonRpcOperationServer(
 		RelationshipLinkValidationListener linkValidator,
@@ -127,6 +131,30 @@ import tools.jackson.databind.ObjectMapper;
 
 		return new JsonRpcOperationDispatcher(
 			getAllowedOperations(),
+			false,
+			linkValidator,
+			applicationEventPublisher,
+			objectMapper,
+			dataServicesCoreProperties,
+			isSpelAllowed(),
+			debugRpcResponses,
+			transactionHandler,
+			environment);
+	}
+
+	@Conditional(OnEnabledNonTransactionalRpcCondition.class)
+	@Bean
+	public JsonRpcBasicServer nonTransactionalJsonRpcOperationServer(
+		RelationshipLinkValidationListener linkValidator,
+		ApplicationEventPublisher applicationEventPublisher,
+		DataServicesCoreProperties dataServicesCoreProperties,
+		ObjectMapper objectMapper,
+		TransactionHandler transactionHandler,
+		Environment environment) {
+
+		return new JsonRpcOperationDispatcher(
+			getNonTransactionalAllowedOperations(),
+			true,
 			linkValidator,
 			applicationEventPublisher,
 			objectMapper,
@@ -186,9 +214,10 @@ import tools.jackson.databind.ObjectMapper;
 
 	@Bean public DeleteLinkOperation deleteLinkOperation(
 		RelationshipLinkService relationshipLinkService,
-		Anonymizer anonymizer
+		Anonymizer anonymizer,
+		RelationshipValidationSupport relationshipValidationSupport
 	) {
-		return new DeleteLinkOperation(relationshipLinkService, anonymizer);
+		return new DeleteLinkOperation(relationshipLinkService, anonymizer, relationshipValidationSupport);
 	}
 
 	@Bean public RelinkDocumentOperation relinkDocumentOperation(
@@ -203,8 +232,8 @@ import tools.jackson.databind.ObjectMapper;
 	}
 
 	@Bean public ListValidationCodesOperation listValidationCodesOperation(SecuredValidationCodeGenerator securedValidationCodeGenerator,
-		DataServicesCoreProperties dataServicesCoreProperties, ModelHeaderJpaRepository modelHeaderJpaRepository) {
-		return new ListValidationCodesOperation(securedValidationCodeGenerator, dataServicesCoreProperties, modelHeaderJpaRepository);
+		DataServicesCoreProperties dataServicesCoreProperties, ModelExistenceVerifier modelExistenceVerifier) {
+		return new ListValidationCodesOperation(securedValidationCodeGenerator, dataServicesCoreProperties, modelExistenceVerifier);
 	}
 
 	@Bean public ModifyLinkOperation modifyLinkOperation(RelationshipLinkService relationshipLinkService, Anonymizer anonymizer) {
@@ -257,6 +286,14 @@ import tools.jackson.databind.ObjectMapper;
 		return Optional.ofNullable(dataServicesCoreProperties)
 			.map(DataServicesCoreProperties::getJsonRpc)
 			.map(DataServicesCoreProperties.JsonRpc::getAllowedOperations)
+			.orElse(Collections.emptySet());
+	}
+
+	private Set<String> getNonTransactionalAllowedOperations() {
+		return Optional.ofNullable(dataServicesCoreProperties)
+			.map(DataServicesCoreProperties::getJsonRpc)
+			.map(DataServicesCoreProperties.JsonRpc::getNonTransactional)
+			.map(DataServicesCoreProperties.JsonRpc.NonTransactional::getAllowedOperations)
 			.orElse(Collections.emptySet());
 	}
 }

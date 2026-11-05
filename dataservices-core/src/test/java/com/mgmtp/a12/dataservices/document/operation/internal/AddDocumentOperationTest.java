@@ -31,6 +31,10 @@
  */
 package com.mgmtp.a12.dataservices.document.operation.internal;
 
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
 import org.apache.commons.lang3.RandomStringUtils;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -43,13 +47,14 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
 import com.mgmtp.a12.dataservices.common.exception.BaseException;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
+import com.mgmtp.a12.dataservices.document.DocumentReferenceResult;
 import com.mgmtp.a12.dataservices.document.DocumentService;
+import com.mgmtp.a12.dataservices.document.DocumentReport;
+import com.mgmtp.a12.dataservices.document.DocumentValidationResult;
 import com.mgmtp.a12.dataservices.document.exception.DocumentValidationException;
 import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocument;
 import com.mgmtp.a12.dataservices.document.internal.DefaultDocumentMetadata;
@@ -59,6 +64,11 @@ import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.rpc.RpcException;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.fail;
 
@@ -94,20 +104,20 @@ public class AddDocumentOperationTest {
 	}
 
 	@Test public void testAddDocument_success() {
-		Mockito.when(documentService.create(Mockito.any(), Mockito.any())).thenReturn(dataServicesDocument);
+		Mockito.when(documentService.create(Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(dataServicesDocument);
 		Mockito.when(documentMetadata.getDocRef()).thenReturn(new DocumentReference("BusinessPartner", "1"));
 
 		addDocumentOperation.rpc(testDocumentModelName, jsonDocument, null);
 
-		Mockito.verify(documentSupport, Mockito.times(1)).convertJSONToDocument(Mockito.anyString(), Mockito.any(tools.jackson.databind.JsonNode.class));
-		Mockito.verify(documentService, Mockito.times(1)).create(Mockito.any(), Mockito.any());
+		Mockito.verify(documentSupport, Mockito.times(1)).convertJSONToDocument(Mockito.anyString(), Mockito.any(JsonNode.class));
+		Mockito.verify(documentService, Mockito.times(1)).create(Mockito.any(), Mockito.any(), Mockito.any());
 	}
 
 	@Test
 	public void testAddDocument_baseException() {
-		Mockito.doThrow(DocumentValidationException.class)
+		Mockito.doThrow(IntegrityException.class)
 			.when(documentService)
-			.create(Mockito.any(), Mockito.any());
+			.create(Mockito.any(), Mockito.any(), Mockito.any());
 
 		try {
 			addDocumentOperation.rpc(testDocumentModelName, jsonDocument, null);
@@ -119,11 +129,27 @@ public class AddDocumentOperationTest {
 		}
 	}
 
+	@Test(description = "Should propagate DocumentValidationException with extraDetails preserved")
+	public void shouldPropagateDocumentValidationExceptionWithExtraDetails() {
+		List<DocumentValidationResult> results = List.of(DocumentValidationResult.builder().errorText("Field X is required").build());
+		DocumentValidationException exception = new DocumentValidationException(results, "Validation failed");
+		Mockito.doThrow(exception)
+			.when(documentService)
+			.create(Mockito.any(), Mockito.any(), Mockito.any());
+
+		try {
+			addDocumentOperation.rpc(testDocumentModelName, jsonDocument, null);
+			fail("Expected DocumentValidationException");
+		} catch (DocumentValidationException e) {
+			assertThat(e.getExtraDetails()).isEqualTo(Map.of("documentValidationResults", results));
+		}
+	}
+
 	@Test
 	public void testAddDocument_unknownException() {
 		Mockito.doThrow(RuntimeException.class)
 			.when(documentService)
-			.create(Mockito.any(), Mockito.any());
+			.create(Mockito.any(), Mockito.any(), Mockito.any());
 
 		try {
 			addDocumentOperation.rpc(testDocumentModelName, jsonDocument, null);
@@ -140,7 +166,7 @@ public class AddDocumentOperationTest {
 		String errorMessage = RandomStringUtils.randomAlphabetic(20);
 		Mockito.doThrow(new IntegrityException(errorMessage))
 			.when(documentService)
-			.create(Mockito.any(), Mockito.any());
+			.create(Mockito.any(), Mockito.any(), Mockito.any());
 
 		try {
 			addDocumentOperation.rpc(testDocumentModelName, jsonDocument, null);
@@ -154,5 +180,36 @@ public class AddDocumentOperationTest {
 			Assert.assertEquals(e.getLongMessage().getKey(), ExceptionKeys.ADD_DOCUMENT_ERROR_KEY);
 			Assert.assertEquals(e.getLongMessage().getDefaultMessage(), "Could not create document");
 		}
+	}
+
+	@Test(description = "Should return both the document reference and the validation results when the creation succeeds")
+	public void shouldReturnDocRefAndValidationResultsWhenAddSucceeds() {
+		DocumentReference documentReference = new DocumentReference("BusinessPartner", "1");
+		List<DocumentValidationResult> validationResults = List.of(DocumentValidationResult.builder().errorText("Check this field").build());
+		DataServicesDocument savedDocument = Mockito.mock(DataServicesDocument.class);
+		Mockito.when(savedDocument.getMetadata()).thenReturn(documentMetadata);
+		Mockito.when(documentMetadata.getDocRef()).thenReturn(documentReference);
+		Mockito.when(documentService.create(Mockito.any(), Mockito.any(), Mockito.any())).thenAnswer(invocation -> {
+			Consumer<DocumentReport> reportConsumer = invocation.getArgument(2);
+			validationResults.forEach(reportConsumer);
+			return savedDocument;
+		});
+
+		DocumentReferenceResult result = addDocumentOperation.rpc(testDocumentModelName, jsonDocument, null);
+
+		assertThat((Object) result.docRef()).isEqualTo(documentReference);
+		assertThat(result.validationResults()).isEqualTo(validationResults);
+	}
+
+	@Test(description = "Should keep the docRef accessor working once validation results are added to the result record")
+	public void shouldKeepDocRefAccessorWhenValidationResultsAdded() {
+		DocumentReference documentReference = new DocumentReference("BusinessPartner", "1");
+		Mockito.when(documentService.create(Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(dataServicesDocument);
+		Mockito.when(documentMetadata.getDocRef()).thenReturn(documentReference);
+
+		DocumentReferenceResult result = addDocumentOperation.rpc(testDocumentModelName, jsonDocument, null);
+
+		assertThat((Object) result.docRef()).isEqualTo(documentReference);
+		assertThat(result.validationResults()).isEmpty();
 	}
 }

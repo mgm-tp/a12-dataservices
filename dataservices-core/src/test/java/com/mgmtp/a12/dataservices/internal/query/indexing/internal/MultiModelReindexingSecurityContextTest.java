@@ -35,6 +35,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -76,11 +77,11 @@ import com.mgmtp.a12.dataservices.initialization.internal.DataServicesInitializa
 import com.mgmtp.a12.dataservices.initialization.internal.JsonRpcInitializer;
 import com.mgmtp.a12.dataservices.migration.internal.MigrationRunner;
 import com.mgmtp.a12.dataservices.internal.TransactionHandler;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.internal.ModelIdsCache;
 import com.mgmtp.a12.dataservices.query.indexing.internal.DefaultQueryIndexManager;
 import com.mgmtp.a12.dataservices.query.indexing.internal.DocumentSearchIndexBehaviour;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.DocumentModelFieldsIndexer;
-import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.ModelFieldsJpaRepository;
+import com.mgmtp.a12.dataservices.model.internal.ModelFieldIdCache;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.jsonb.DocumentSearchJpaRepository;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.searchtable.DocumentFieldsJpaRepository;
 import com.mgmtp.a12.dataservices.rpc.internal.RequestIdService;
@@ -123,10 +124,10 @@ import static org.testng.Assert.assertTrue;
 @Test public class MultiModelReindexingSecurityContextTest extends AbstractDataServicesCoreTest {
 
 	@Mock private AuthenticatedUserLoader backendUserLoader;
-	@Mock private ModelHeaderJpaRepository modelHeaderJpaRepository;
+	@Mock private ModelIdsCache modelIdsCache;
 	@Mock private MockableDocumentSearchIndexBehaviour indexBehavior;
 	@Mock private ApplicationEventPublisher eventPublisher;
-	@Mock private ModelFieldsJpaRepository modelFieldsJpaRepository;
+	@Mock private ModelFieldIdCache modelFieldIdCache;
 	@Mock private BusinessModelInitializer businessModelInitializer;
 	@Mock private MigrationRunner migrationRunner;
 	@Mock private RequestIdService requestIdService;
@@ -174,8 +175,8 @@ import static org.testng.Assert.assertTrue;
 			dataSource, documentModelFieldsIndexer, documentServiceFactory, documentSearchJpaRepository, entityManager, documentV2Serializer,
 			searchCustomizerRegistry));
 
-		queryIndexManager = new DefaultQueryIndexManager(documentFieldsJpaRepository, modelHeaderJpaRepository,
-			dataServicesCoreProperties, aggregatedDocumentRepository, indexBehavior, documentModelLoader, documentModelServiceFactory, modelFieldsJpaRepository,
+		queryIndexManager = new DefaultQueryIndexManager(documentFieldsJpaRepository, modelIdsCache,
+			dataServicesCoreProperties, aggregatedDocumentRepository, indexBehavior, documentModelLoader, documentModelServiceFactory, modelFieldIdCache,
 			transactionHandler, documentModelFieldsIndexer, documentSearchJpaRepository, dataSource, backendAuthenticationService);
 
 		dataServicesInitializationService = new DataServicesInitializationService(dataServicesCoreProperties,
@@ -227,8 +228,8 @@ import static org.testng.Assert.assertTrue;
 		when(documentJpaRepository.findByIdInOrderById(anyList()))
 			.thenAnswer(invocation -> mockDocumentEntities(invocation.getArgument(0)));
 
-		when(modelHeaderJpaRepository.findIdsByModelType(DOCUMENT_MODEL_TYPE))
-			.thenReturn(List.of(BUSINESS_PARTNER_DOCUMENT_MODEL, CONTRACT_DOCUMENT_MODEL, ADDRESS_DOCUMENT_MODEL));
+		when(modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE))
+			.thenReturn(Set.of(BUSINESS_PARTNER_DOCUMENT_MODEL, CONTRACT_DOCUMENT_MODEL, ADDRESS_DOCUMENT_MODEL));
 
 		doAnswer(a -> {
 			try {

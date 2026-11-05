@@ -34,6 +34,7 @@ package com.mgmtp.a12.dataservices.internal.service;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Path;
+import java.util.Map;
 
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
@@ -53,6 +54,26 @@ public class SmeWorkspaceServiceTestHelper {
 
 	public static void createSmeWorkspaceTar(OutputStream outputStream, String attachmentId, String documentId, String linkId, boolean includedModels,
 		boolean includeUsers, boolean includeRoles, boolean includeMeta)
+		throws IOException {
+		createSmeWorkspaceTar(outputStream, attachmentId, documentId, linkId, includedModels, includeUsers, includeRoles, includeMeta, Map.of());
+	}
+
+	/**
+	 * Creates an in-memory GZIP-compressed TAR archive for tests, optionally including additional archive entries
+	 * such as Print Engine resource files below `resources/fonts` or `resources/static-images`.
+	 *
+	 * @param outputStream The stream the archive is written to
+	 * @param attachmentId The attachment ID to include, or `null` to omit the attachment entry
+	 * @param documentId The document ID to include, or `null` to omit the document entry
+	 * @param linkId The link ID to include, or `null` to omit the link entry
+	 * @param includedModels `true` to include a model entry
+	 * @param includeUsers `true` to include the users entry
+	 * @param includeRoles `true` to include the roles entry
+	 * @param includeMeta `true` to include the metadata entry
+	 * @param extraEntries Additional archive entries, keyed by their raw entry name, written as-is after every other entry
+	 */
+	public static void createSmeWorkspaceTar(OutputStream outputStream, String attachmentId, String documentId, String linkId, boolean includedModels,
+		boolean includeUsers, boolean includeRoles, boolean includeMeta, Map<String, byte[]> extraEntries)
 		throws IOException {
 		try (
 			GzipCompressorOutputStream gzOut = new GzipCompressorOutputStream(outputStream);
@@ -85,6 +106,29 @@ public class SmeWorkspaceServiceTestHelper {
 			if (includeUsers) {
 				writeFile(tars, "data/user/users.yaml",
 					DEFAULT_RESOURCE_LOADER.getResource("classpath:import/data/user/users.yaml").getContentAsByteArray());
+			}
+			for (Map.Entry<String, byte[]> extraEntry : extraEntries.entrySet()) {
+				writeFile(tars, extraEntry.getKey(), extraEntry.getValue());
+			}
+			tars.finish();
+			gzOut.finish();
+		}
+	}
+
+	/**
+	 * Creates an archive that contains nothing but the given models, as an SME partial model sync would produce it.
+	 *
+	 * @param outputStream the stream the gzip'd tar archive is written to
+	 * @param modelNames names of the models to include; resolved from `classpath:/models/document/{name}.json`
+	 */
+	public static void createModelOnlySmeWorkspaceTar(OutputStream outputStream, String... modelNames) throws IOException {
+		try (
+			GzipCompressorOutputStream gzOut = new GzipCompressorOutputStream(outputStream);
+			TarArchiveOutputStream tars = new TarArchiveOutputStream(gzOut)) {
+
+			for (String modelName : modelNames) {
+				writeFile(tars, "data/models/" + modelName + ".json",
+					DEFAULT_RESOURCE_LOADER.getResource("classpath:/models/document/" + modelName + ".json").getContentAsByteArray());
 			}
 			tars.finish();
 			gzOut.finish();

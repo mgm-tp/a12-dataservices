@@ -30,7 +30,14 @@
  * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
  */
 /** @module Document/api */
-import { isArray, isNumber, isObject, isString } from "../common/TypeGuardUtils.js";
+import {
+	isArray,
+	isNullableFieldOfType,
+	isNumber,
+	isObject,
+	isOptionalFieldOfType,
+	isString
+} from "../common/TypeGuardUtils.js";
 import { JsonRpc2Request, JsonRpc2Response } from "../json-rpc/index.js";
 
 export interface DocumentSpec {
@@ -375,34 +382,116 @@ export namespace CheckUniquenessJsonRpc2Response {
 export interface AddDocumentJsonRpc2Response extends JsonRpc2Response {
 	readonly result: {
 		readonly docRef: string;
+		/** Absent when the server predates the introduction of this field. */
+		readonly validationResults?: DocumentValidationError[];
 	};
+}
+
+function isValidationErrorArray(value: unknown): value is DocumentValidationError[] {
+	return isArray(value, DocumentValidationError.isInstance);
 }
 
 export namespace AddDocumentJsonRpc2Response {
 	export function isInstance(obj: unknown): obj is AddDocumentJsonRpc2Response {
 		return (
-			JsonRpc2Response.ok.isInstance(obj) && "docRef" in obj.result && isString(obj.result.docRef)
+			JsonRpc2Response.ok.isInstance(obj) &&
+			isObject(obj.result) &&
+			"docRef" in obj.result &&
+			isString(obj.result.docRef) &&
+			isOptionalFieldOfType(obj.result, "validationResults", isValidationErrorArray)
+		);
+	}
+}
+
+/**
+ * Result of a successful `MODIFY_DOCUMENT` or `PARTIAL_MODIFY_DOCUMENT` call.
+ *
+ * Carries the validation results that did not prevent the document from being saved, so a client
+ * can show warnings and info messages alongside a successful save. Errors never appear here, they
+ * are reported through the JSON-RPC error object instead.
+ */
+export interface DocumentModificationResult {
+	readonly validationResults: DocumentValidationError[];
+}
+
+export namespace DocumentModificationResult {
+	export function isInstance(obj: unknown): obj is DocumentModificationResult {
+		return (
+			isObject(obj) &&
+			"validationResults" in obj &&
+			isArray(obj.validationResults, DocumentValidationError.isInstance)
+		);
+	}
+}
+
+/**
+ * Result of a successful `COPY_DOCUMENT` call. The same shape as `ADD_DOCUMENT`.
+ */
+export interface CopyDocumentJsonRpc2Response extends JsonRpc2Response {
+	readonly result: {
+		readonly docRef: string;
+		/** Absent when the server predates the introduction of this field. */
+		readonly validationResults?: DocumentValidationError[];
+	};
+}
+
+export namespace CopyDocumentJsonRpc2Response {
+	export function isInstance(obj: unknown): obj is CopyDocumentJsonRpc2Response {
+		return (
+			JsonRpc2Response.ok.isInstance(obj) &&
+			isObject(obj.result) &&
+			"docRef" in obj.result &&
+			isString(obj.result.docRef) &&
+			isOptionalFieldOfType(obj.result, "validationResults", isValidationErrorArray)
 		);
 	}
 }
 
 export interface ModifyJsonRpc2Response extends JsonRpc2Response {
-	readonly result: never;
+	/**
+	 * Null when the server predates the introduction of this result, so clients must null check
+	 * rather than assume the object is present.
+	 */
+	readonly result: DocumentModificationResult | null;
 }
 
 export namespace ModifyJsonRpc2Response {
 	export function isInstance(value: unknown): value is ModifyJsonRpc2Response {
-		return JsonRpc2Response.ok.isInstance(value);
+		return (
+			JsonRpc2Response.ok.isInstance(value) &&
+			(value.result === null || DocumentModificationResult.isInstance(value.result))
+		);
 	}
 }
+
+/**
+ * A single validation message produced by the server.
+ *
+ * Pointer fields carry the repetition index of every path element, for example `/A[1]/B[2]`.
+ * Indices are one based, `0` is the wildcard for all repetitions and `-5` a repetition that could
+ * not be determined.
+ */
+/** Severity of a validation message, the name of the kernel `IMessage.Severity` constant. */
+export type DocumentValidationSeverity = "ERROR" | "WARNING" | "INFO";
+
+/** Category of a validation message, the name of the kernel `IMessage.MessageType` constant. */
+export type DocumentValidationMessageType = "OMISSION_ERROR" | "VALUE_ERROR";
 
 export interface DocumentValidationError {
 	readonly errorText: string;
 	readonly errorCode: string;
-	readonly messageType: string;
-	readonly rulePath: string;
-	readonly referencedFields: string[];
-	readonly severityType: string;
+	readonly messageType: DocumentValidationMessageType;
+	readonly severityType: DocumentValidationSeverity;
+	readonly referencedFieldsPointers: string[];
+	readonly rulePath?: string | null;
+	readonly errorFieldPointer?: string | null;
+	readonly refOmissionErrorResponsiblePointers?: string[] | null;
+	/**
+	 * Approximated localization key of `errorText`. Fallback keys are not emitted, and for some
+	 * formal errors the key is ambiguous because the concrete variant depends on the format
+	 * definition of the validated field.
+	 */
+	readonly errorTextKey?: string | null;
 }
 
 export namespace DocumentValidationError {
@@ -414,29 +503,45 @@ export namespace DocumentValidationError {
 			"errorCode" in obj &&
 			isString(obj.errorCode) &&
 			"messageType" in obj &&
-			isString(obj.messageType) &&
-			"rulePath" in obj &&
-			isString(obj.rulePath) &&
-			"referencedFields" in obj &&
-			isArray(obj.referencedFields, isString) &&
+			isDocumentValidationMessageType(obj.messageType) &&
 			"severityType" in obj &&
-			isString(obj.severityType)
+			isDocumentValidationSeverity(obj.severityType) &&
+			"referencedFieldsPointers" in obj &&
+			isArray(obj.referencedFieldsPointers, isString) &&
+			isNullableFieldOfType(obj, "rulePath", isString) &&
+			isNullableFieldOfType(obj, "errorFieldPointer", isString) &&
+			isNullableFieldOfType(obj, "refOmissionErrorResponsiblePointers", isStringArray) &&
+			isNullableFieldOfType(obj, "errorTextKey", isString)
 		);
+	}
+
+	function isStringArray(value: unknown): value is string[] {
+		return isArray(value, isString);
+	}
+
+	function isDocumentValidationSeverity(value: unknown): value is DocumentValidationSeverity {
+		return value === "ERROR" || value === "WARNING" || value === "INFO";
+	}
+
+	function isDocumentValidationMessageType(value: unknown): value is DocumentValidationMessageType {
+		return value === "OMISSION_ERROR" || value === "VALUE_ERROR";
 	}
 }
 
+/**
+ * Result of a `VALIDATE_DOCUMENT` call.
+ *
+ * The server returns the validation messages as the result itself, so `result` is the array. It is
+ * not wrapped in an object.
+ */
 export interface ValidateDocumentJsonRpc2Response extends JsonRpc2Response {
-	readonly result: {
-		readonly validationErrors: DocumentValidationError[];
-	};
+	readonly result: DocumentValidationError[];
 }
 
 export namespace ValidateDocumentJsonRpc2Response {
 	export function isInstance(obj: unknown): obj is ValidateDocumentJsonRpc2Response {
 		return (
-			JsonRpc2Response.ok.isInstance(obj) &&
-			"validationErrors" in obj.result &&
-			isArray(obj.result.validationErrors, DocumentValidationError.isInstance)
+			JsonRpc2Response.ok.isInstance(obj) && isArray(obj.result, DocumentValidationError.isInstance)
 		);
 	}
 }

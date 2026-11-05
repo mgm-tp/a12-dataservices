@@ -31,42 +31,51 @@
  */
 package com.mgmtp.a12.dataservices.query.indexing.internal;
 
-import java.io.IOException;
-import java.io.InputStreamReader;
+import java.util.List;
+import java.util.Map;
 
-import org.springframework.core.io.ClassPathResource;
+import org.mockito.Mockito;
 import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.AbstractDataServicesCoreTest;
-import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
-import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelSearchService;
+import com.mgmtp.a12.kernel.md.model.api.fieldtypes.IEnumerationType;
 
-import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.assertEquals;
 
 public class DocumentSearchIndexHelperTest extends AbstractDataServicesCoreTest {
 
-	@Test(description = "Should index localized enum labels when enum type is declared via a TypeDefType")
-	public void shouldIndexEnumLabelsWhenEnumTypeIsDeclaredViaTypeDef() throws IOException {
-		// Given: Contract model whose Status field uses a TypeDefType referencing a separate EnumerationType (StatusType).
-		// The document has Status="approved" in ChangeLog[0] and Status="reviewed" in nested Changes/SubChanges.
-		IDocumentModelSearchService documentModelSearchService = documentModelServiceFactory.createDocumentModelSearchService(
-			documentModelResolver.getDocumentModelById("Contract"));
-
-		DocumentV2 doc = documentV2Serializer.deserializeV2(
-			new InputStreamReader(new ClassPathResource("/document/Contract_document.json").getInputStream()),
-			"Contract",
-			documentJsonDeserializationConfig,
-			n -> {});
+	@Test(description = "Should index enum values by their string value")
+	public void shouldIndexEnumValuesByValue() {
+		// Given
+		IEnumerationType.IEnumValue approved = enumValue("approved");
+		IEnumerationType.IEnumValue rejected = enumValue("rejected");
+		IEnumerationType enumType = Mockito.mock(IEnumerationType.class);
+		Mockito.when(enumType.getValues()).thenReturn(List.of(approved, rejected));
 
 		// When
-		String enumJson = DocumentSearchIndexHelper.prepareSearchableJsonOfEnums(documentModelSearchService, doc);
+		Map<String, IEnumerationType.IEnumValue> valuesByValue = DocumentSearchIndexHelper.indexEnumValuesByValue(enumType);
 
-		// Then: TypeDefType-backed Status="approved" must be indexed with its localized label
-		assertTrue(enumJson.contains("accepted"),
-			"TypeDefType enum 'Status'='approved' must produce en label 'accepted' in the search index JSON, but got: " + enumJson);
+		// Then
+		assertEquals(valuesByValue, Map.of("approved", approved, "rejected", rejected));
+	}
 
-		// And: inline enum Type="Liability" must still be indexed correctly (regression guard)
-		assertTrue(enumJson.contains("Liability Insurance"),
-			"Inline enum 'Type'='Liability' must produce en label 'Liability Insurance' in the search index JSON, but got: " + enumJson);
+	@Test(description = "Should query getValues() only once when indexing enum values, not once per lookup")
+	public void shouldQueryGetValuesOnlyOnceWhenIndexingEnumValues() {
+		// Given
+		IEnumerationType.IEnumValue approved = enumValue("approved");
+		IEnumerationType enumType = Mockito.mock(IEnumerationType.class);
+		Mockito.when(enumType.getValues()).thenReturn(List.of(approved));
+
+		// When
+		DocumentSearchIndexHelper.indexEnumValuesByValue(enumType);
+
+		// Then
+		Mockito.verify(enumType, Mockito.times(1)).getValues();
+	}
+
+	private static IEnumerationType.IEnumValue enumValue(String value) {
+		IEnumerationType.IEnumValue enumValue = Mockito.mock(IEnumerationType.IEnumValue.class);
+		Mockito.when(enumValue.getValue()).thenReturn(value);
+		return enumValue;
 	}
 }

@@ -35,6 +35,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import com.mgmtp.a12.dataservices.document.persistence.DocumentComputationStrategy;
 import com.mgmtp.a12.dataservices.document.persistence.DocumentValidationStrategy;
@@ -62,6 +63,27 @@ import lombok.NonNull;
 	 * @authorizationResource DataServicesDocument
 	 */
 	DataServicesDocument create(@NonNull DocumentV2 document, Locale locale);
+
+	/**
+	 * Creates a new document and reports what the save produced about the document.
+	 *
+	 * Behaves exactly like {@link #create(DocumentV2, Locale)}, except that every {@link DocumentReport} produced while
+	 * saving is handed to the given consumer. Currently the only report kind is {@link DocumentValidationResult}, of
+	 * which only `WARNING` and `INFO` results are reported; an `ERROR` aborts the save and is raised as a
+	 * `DocumentValidationException`, so the consumer never receives one. Consumers must dispatch on the concrete report
+	 * type and ignore the kinds they are not interested in.
+	 *
+	 * @param document kernel {@link DocumentV2} representing the new document
+	 * @param locale for kernel error messages
+	 * @param reportConsumer receives every report produced while saving, one report per call; not called at all when
+	 * 		the save produced no report. Reports are handed over as soon as they are produced, which is before the save
+	 * 		completes — a save that fails afterwards can therefore leave reports already reported, even though the
+	 * 		transaction is rolled back
+	 * @return Data Services wrapper of new document
+	 * @authorizationScope Document Create
+	 * @authorizationResource DataServicesDocument
+	 */
+	DataServicesDocument create(@NonNull DocumentV2 document, Locale locale, @NonNull Consumer<DocumentReport> reportConsumer);
 
 	/**
 	 * Creates a new document with a specified validation strategy.
@@ -96,6 +118,30 @@ import lombok.NonNull;
 	DataServicesDocument update(@NonNull DocumentReference documentReference, @NonNull DocumentV2 newDocument, Locale locale);
 
 	/**
+	 * Updates an existing document and reports what the save produced about the document.
+	 *
+	 * Behaves exactly like {@link #update(DocumentReference, DocumentV2, Locale)}, except that every
+	 * {@link DocumentReport} produced while saving is handed to the given consumer. Currently the only report kind is
+	 * {@link DocumentValidationResult}, of which only `WARNING` and `INFO` results are reported; an `ERROR` aborts the
+	 * save and is raised as a `DocumentValidationException`. Consumers must dispatch on the concrete report type and
+	 * ignore the kinds they are not interested in.
+	 *
+	 * @param documentReference of existing document
+	 * @param newDocument kernel {@link DocumentV2} representing the updated document
+	 * @param locale for kernel error messages
+	 * @param reportConsumer receives every report produced while saving, one report per call; not called at all when
+	 * 		the save produced no report. Reports are handed over as soon as they are produced, which is before the save
+	 * 		completes — a save that fails afterwards can therefore leave reports already reported, even though the
+	 * 		transaction is rolled back
+	 * @return Data Services wrapper of updated document
+	 *
+	 * @authorizationScope Document Update
+	 * @authorizationResource DataServicesDocument
+	 */
+	DataServicesDocument update(@NonNull DocumentReference documentReference, @NonNull DocumentV2 newDocument, Locale locale,
+		@NonNull Consumer<DocumentReport> reportConsumer);
+
+	/**
 	 * Secure update of a document with a specified validation strategy.
 	 * This method is executed within a specified JPA transaction. If an error occurs during execution,
 	 * all database changes are automatically rolled back.
@@ -127,6 +173,30 @@ import lombok.NonNull;
 	 * @authorizationResource DataServicesDocument
 	 */
 	DataServicesDocument update(@NonNull DocumentReference documentReference, @NonNull List<DocumentPart> documentParts, Locale locale);
+
+	/**
+	 * Partially updates an existing document and reports what the save produced about the document.
+	 *
+	 * Behaves exactly like {@link #update(DocumentReference, List, Locale)}, except that every {@link DocumentReport}
+	 * produced while saving is handed to the given consumer. Currently the only report kind is
+	 * {@link DocumentValidationResult}, of which only `WARNING` and `INFO` results are reported; an `ERROR` aborts the
+	 * save and is raised as a `DocumentValidationException`. Consumers must dispatch on the concrete report type and
+	 * ignore the kinds they are not interested in.
+	 *
+	 * @param documentReference of existing document
+	 * @param documentParts the parts of the document to update
+	 * @param locale for kernel error messages
+	 * @param reportConsumer receives every report produced while saving, one report per call; not called at all when
+	 * 		the save produced no report. Reports are handed over as soon as they are produced, which is before the save
+	 * 		completes — a save that fails afterwards can therefore leave reports already reported, even though the
+	 * 		transaction is rolled back
+	 * @return Data Services wrapper of updated document
+	 *
+	 * @authorizationScope Document Update
+	 * @authorizationResource DataServicesDocument
+	 */
+	DataServicesDocument update(@NonNull DocumentReference documentReference, @NonNull List<DocumentPart> documentParts, Locale locale,
+		@NonNull Consumer<DocumentReport> reportConsumer);
 
 	/**
 	 * Secure update of a document with a specified validation strategy.

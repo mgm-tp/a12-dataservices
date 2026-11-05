@@ -42,7 +42,7 @@ import com.mgmtp.a12.dataservices.internal.model.SmeWorkspaceLinkDescriptor;
 import com.mgmtp.a12.dataservices.internal.model.SmeWorkspaceRoleSpec;
 import com.mgmtp.a12.dataservices.relationship.factory.RelationshipLinkFactory;
 import com.mgmtp.a12.dataservices.relationship.internal.DataServicesRelationshipLink;
-import com.mgmtp.a12.dataservices.relationship.internal.ranks.ComputedRank;
+import com.mgmtp.a12.dataservices.relationship.rank.ComputedRank;
 import com.mgmtp.a12.dataservices.relationship.persistence.RelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkPosition;

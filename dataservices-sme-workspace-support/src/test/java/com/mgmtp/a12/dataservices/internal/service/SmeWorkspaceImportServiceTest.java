@@ -42,7 +42,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -54,6 +56,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.reflect.FieldUtils;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationEventPublisher;
@@ -107,6 +110,7 @@ import com.mgmtp.a12.dataservices.internal.service.exporter.DocumentExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.LinkExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.MetadataExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.ModelExporter;
+import com.mgmtp.a12.dataservices.internal.service.exporter.ResourceExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.RoleExporter;
 import com.mgmtp.a12.dataservices.internal.service.exporter.UserExporter;
 import com.mgmtp.a12.dataservices.internal.service.importer.AttachmentImporter;
@@ -135,6 +139,7 @@ import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.entity.R
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.entity.RelationshipRoleEntity;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.repository.RelationshipLinkJpaRepository;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.repository.RelationshipRoleJpaRepository;
+import com.mgmtp.a12.dataservices.utils.ResourceFileService;
 import com.mgmtp.a12.dataservices.utils.internal.DsResourceUtils;
 import com.mgmtp.a12.dataservices.wcf.IWorkspaceSupplier;
 import com.mgmtp.a12.dataservices.wcf.WorkspaceConversionService;
@@ -176,11 +181,15 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.fail;
 
 public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 
 	private final DataServicesCoreProperties dataServicesCoreProperties = spy(new DataServicesCoreProperties());
+	private final ResourceFileService resourceFileService = spy(new ResourceFileService(dataServicesCoreProperties));
 	private final SmeWorkspaceProperties smeWorkspaceProperties = spy(new SmeWorkspaceProperties());
 	private final AuthenticationPrincipalExtensionProperties authenticationPrincipalExtensionProperties = spy(new AuthenticationPrincipalExtensionProperties());
 	private final AuthenticatedUserLoader backendUserLoader = mock(AuthenticatedUserLoader.class);
@@ -212,8 +221,6 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 	private final RelationshipLinkRepository relationshipLinkRepository = mock(RelationshipLinkRepository.class);
 	private final RuntimeModelImporter runtimeModelImporter =
 		mock(RuntimeModelImporter.class);
-	private final ModelImportConfiguration modelImportConfiguration =
-		ModelImportConfiguration.builder().overwriteModelsDefault(true).overwriteDocumentModels(true).build();
 	private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
 	private final DefaultAttachmentService defaultAttachmentService = mock(DefaultAttachmentService.class);
 	private final DocumentService documentService = mock(DocumentService.class);
@@ -234,13 +241,13 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 	private final HeaderParser headerParser = spy(new DefaultHeaderParser());
 	private final WorkspaceFactory workspaceFactory = spy(WorkspaceFactory.getInstance());
 	private final IWorkspaceSupplier workspaceSupplier = spy(new DefaultWorkspaceSupplier(workspaceFactory, headerParser));
-	private final DataServicesSmeWorkspaceConverter dataServicesSmeWorkspaceConverter = spy(new DataServicesSmeWorkspaceConverter());
+	private final DataServicesSmeWorkspaceConverter dataServicesSmeWorkspaceConverter = spy(new DataServicesSmeWorkspaceConverter(resourceFileService));
 
 	// Importers need to be manually created and injected for testing
 	private final MetadataImporter metadataImporter = spy(new MetadataImporter(smeWorkspaceProperties, jsonMapper));
 	private final UserImporter userImporter = spy(new UserImporter(authenticationPrincipalExtensionProperties, Optional.of(localUserManager)));
 	private final RoleImporter roleImporter = spy(new RoleImporter(authenticationPrincipalExtensionProperties, roleMappingProcessor));
-	private final ModelImporter modelImporter = spy(new ModelImporter(runtimeModelImporter, modelImportConfiguration, eventPublisher));
+	private final ModelImporter modelImporter = spy(new ModelImporter(runtimeModelImporter, eventPublisher));
 	private final DocumentImporter documentImporter = spy(new DocumentImporter(documentService, documentSupport));
 	private final AttachmentImporter attachmentImporter = spy(new AttachmentImporter(Optional.of(defaultAttachmentService)));
 	private final LinkImporter linkImporter = spy(new LinkImporter(relationshipLinkRepository, relationshipLinkFactory, jsonMapper));
@@ -259,15 +266,16 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 	private final DocumentExporter documentExporter = spy(new DocumentExporter(modelHeaderJpaRepository, defaultDocumentRepository, jsonMapper));
 	private final AttachmentExporter attachmentExporter = spy(new AttachmentExporter(Optional.of(attachmentRepository), httpServletRequest, new ContentStoreClientProperties()));
 	private final LinkExporter linkExporter = spy(new LinkExporter(relationshipModelLoader, relationshipLinkJpaRepository, jsonMapper));
+	private final ResourceExporter resourceExporter = spy(new ResourceExporter(resourceFileService));
 
 	private final SmeWorkspaceImportService workspaceImportService =
-		spy(new SmeWorkspaceImportService(backendAuthenticationService, dataServicesCoreProperties, cacheManager, modelCacheManager,
+		spy(new SmeWorkspaceImportService(backendAuthenticationService, dataServicesCoreProperties, resourceFileService, cacheManager, modelCacheManager,
 			relationshipLinkJpaRepository,
 			relationshipRoleJpaRepository, documentJpaRepository, documentUniqueConstraintJpaRepository, queryIndexManager,
 			modelHeaderJpaRepository, modelJpaRepository, modelFieldsJpaRepository,
 			attachmentHeaderJpaRepository, attachmentReferenceJpaRepository, attachmentAnnotationJpaRepository, dirtyAttachmentJpaRepository, entityManager,
 			workspaceConversionService,
-			metadataExporter, userExporter, roleExporter, modelExporter, documentExporter, attachmentExporter, linkExporter));
+			metadataExporter, userExporter, roleExporter, modelExporter, documentExporter, attachmentExporter, linkExporter, resourceExporter));
 
 	protected final DefaultResourceLoader defaultResourceLoader = new DefaultResourceLoader();
 	protected final ObjectMapper yamlObjectMapper = YAMLMapper.builder()
@@ -381,9 +389,9 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 	}
 
 	private boolean verifyComputedRank(Object computedRank) {
-		var rank = (com.mgmtp.a12.dataservices.relationship.internal.ranks.ComputedRank) computedRank;
-		return rank.getOrderRank().equals("sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssl")
-			&& rank.getComplementaryOrderRank().equals("ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssst");
+		var rank = (com.mgmtp.a12.dataservices.relationship.rank.ComputedRank) computedRank;
+		return rank.orderRank().equals("sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssl")
+			&& rank.complementaryOrderRank().equals("ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssst");
 	}
 
 	private void verifyImportedRolesAndUsers(Path adminFile) throws IOException {
@@ -716,6 +724,93 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 		}
 	}
 
+	// ========================================
+	// Partial (model subset) import
+	// ========================================
+
+	private static final String CONTRACT_MODEL = "Contract";
+	private static final String ADDRESS_MODEL = "Address";
+	private static final String UNTOUCHED_MODEL = "Untouched";
+	private static final String UNTOUCHED_MODEL_CONTENT = "{\"untouched\": true}";
+	private static final String STALE_MODEL_CONTENT = "{\"stale\": true}";
+
+	private final Map<String, String> modelStore = new HashMap<>();
+
+	/**
+	 * Replaces the mocked `RuntimeModelImporter` with an in-memory model store that reproduces the upsert
+	 * semantics of {@link RuntimeModelImporter#importRuntimeModel(String, ModelImportConfiguration)}, so the
+	 * effect of an import on the stored models can be asserted.
+	 */
+	private void installModelStoreBackedImporter() throws HeaderParseException {
+		Mockito.reset(runtimeModelImporter);
+		modelStore.clear();
+		doAnswer(invocation -> {
+			String content = invocation.getArgument(0);
+			ModelImportConfiguration configuration = invocation.getArgument(1);
+			Header header = headerParser.parseJson(content);
+			if (modelStore.containsKey(header.getId()) && !configuration.getOverwriteModel(header.getModelType())) {
+				return null;
+			}
+			modelStore.put(header.getId(), content);
+			return header;
+		}).when(runtimeModelImporter).importRuntimeModel(anyString(), any(ModelImportConfiguration.class));
+	}
+
+	private void importModelOnlyArchive(String... modelNames) throws IOException {
+		ByteArrayOutputStream archive = new ByteArrayOutputStream();
+		SmeWorkspaceServiceTestHelper.createModelOnlySmeWorkspaceTar(archive, modelNames);
+		workspaceImportService.importData(new ByteArrayInputStream(archive.toByteArray()));
+	}
+
+	@Test(description = "Should create all models when the archive only contains models that do not exist yet")
+	void shouldCreateAllModelsWhenArchiveContainsOnlyNewModels() throws IOException, HeaderParseException {
+		installModelStoreBackedImporter();
+
+		importModelOnlyArchive(CONTRACT_MODEL, ADDRESS_MODEL);
+
+		assertEquals(modelStore.keySet(), Set.of(CONTRACT_MODEL, ADDRESS_MODEL));
+	}
+
+	@Test(description = "Should overwrite all models when the archive only contains models that already exist")
+	void shouldOverwriteAllModelsWhenArchiveContainsOnlyExistingModels() throws IOException, HeaderParseException {
+		installModelStoreBackedImporter();
+		importModelOnlyArchive(CONTRACT_MODEL, ADDRESS_MODEL);
+		modelStore.replaceAll((id, content) -> STALE_MODEL_CONTENT);
+
+		importModelOnlyArchive(CONTRACT_MODEL, ADDRESS_MODEL);
+
+		assertEquals(modelStore.keySet(), Set.of(CONTRACT_MODEL, ADDRESS_MODEL));
+		modelStore.forEach((id, content) -> assertNotEquals(content, STALE_MODEL_CONTENT, "model " + id + " must have been overwritten"));
+	}
+
+	@Test(description = "Should overwrite contained models, create new ones and leave models absent from the archive untouched")
+	void shouldPerformPartialUpdateWhenArchiveContainsSubsetOfModels() throws IOException, HeaderParseException {
+		installModelStoreBackedImporter();
+		importModelOnlyArchive(CONTRACT_MODEL);
+		modelStore.put(CONTRACT_MODEL, STALE_MODEL_CONTENT);
+		modelStore.put(UNTOUCHED_MODEL, UNTOUCHED_MODEL_CONTENT);
+
+		importModelOnlyArchive(CONTRACT_MODEL, ADDRESS_MODEL);
+
+		assertEquals(modelStore.keySet(), Set.of(CONTRACT_MODEL, ADDRESS_MODEL, UNTOUCHED_MODEL));
+		assertNotEquals(modelStore.get(CONTRACT_MODEL), STALE_MODEL_CONTENT, "an existing model contained in the archive must be overwritten");
+		assertEquals(modelStore.get(UNTOUCHED_MODEL), UNTOUCHED_MODEL_CONTENT, "a model absent from the archive must stay untouched");
+	}
+
+	@Test(description = "Should import models with an overwriting configuration that is independent of the bootstrap model import properties")
+	void shouldImportModelsWithOverwritingConfigurationIndependentOfBootstrapProperties() throws IOException, HeaderParseException {
+		Mockito.reset(runtimeModelImporter);
+		doReturn(mock(Header.class)).when(runtimeModelImporter).importRuntimeModel(anyString(), any(ModelImportConfiguration.class));
+
+		importModelOnlyArchive(CONTRACT_MODEL);
+
+		ArgumentCaptor<ModelImportConfiguration> captor = ArgumentCaptor.forClass(ModelImportConfiguration.class);
+		verify(runtimeModelImporter).importRuntimeModel(anyString(), captor.capture());
+		ModelImportConfiguration usedConfiguration = captor.getValue();
+		assertTrue(usedConfiguration.getOverwriteModelsDefault(), "SME workspace import must overwrite models by default");
+		assertTrue(usedConfiguration.getOverwriteDocumentModels(), "SME workspace import must overwrite document models");
+	}
+
 	@Test void testExportAll_success() throws IOException {
 		ModelHeaderEntity modelHeaderEntity = spy(ModelHeaderEntity.class);
 		modelHeaderEntity.setId(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL);
@@ -859,5 +954,343 @@ public class SmeWorkspaceImportServiceTest extends AbstractKernelAwareTest {
 		);
 
 		return relationshipLinkEntity;
+	}
+
+	// ========================================
+	// Print Engine resource import, export and clear
+	// ========================================
+
+	/**
+	 * Verifies that font files present in the archive are written to the configured fonts directory when
+	 * importing a workspace.
+	 */
+	@Test(description = "Should write archive fonts to the configured fonts directory when importing a workspace")
+	public void shouldWriteArchiveFontsToConfiguredDirectoryWhenImportingWorkspace() throws IOException {
+		Path resourcesRoot = Files.createTempDirectory("sme-workspace-import-fonts");
+		Path fontsDirectory = resourcesRoot.resolve("fonts");
+		dataServicesCoreProperties.getResources().getFonts().setPath(fontsDirectory.toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(resourcesRoot.resolve("static-images").toString());
+
+		byte[] fontContent = defaultResourceLoader.getResource("classpath:import/resources/fonts/Arial.ttf").getContentAsByteArray();
+		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+		SmeWorkspaceServiceTestHelper.createSmeWorkspaceTar(outputStream, null, null, null, false, false, false, false,
+			Map.of("resources/fonts/Arial.ttf", fontContent));
+
+		workspaceImportService.importData(new ByteArrayInputStream(outputStream.toByteArray()));
+
+		Path copiedFile = fontsDirectory.resolve("Arial.ttf");
+		assertTrue(Files.exists(copiedFile));
+		assertEquals(Files.readAllBytes(copiedFile), fontContent);
+
+		FileUtils.deleteDirectory(resourcesRoot.toFile());
+	}
+
+	/**
+	 * Verifies that static image files present in the archive are written to the configured static images
+	 * directory when importing a workspace.
+	 */
+	@Test(description = "Should write archive static images to the configured static images directory when importing a workspace")
+	public void shouldWriteArchiveStaticImagesToConfiguredDirectoryWhenImportingWorkspace() throws IOException {
+		Path resourcesRoot = Files.createTempDirectory("sme-workspace-import-static-images");
+		Path staticImagesDirectory = resourcesRoot.resolve("static-images");
+		dataServicesCoreProperties.getResources().getFonts().setPath(resourcesRoot.resolve("fonts").toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(staticImagesDirectory.toString());
+
+		byte[] imageContent = defaultResourceLoader.getResource("classpath:import/resources/static-images/header.png").getContentAsByteArray();
+		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+		SmeWorkspaceServiceTestHelper.createSmeWorkspaceTar(outputStream, null, null, null, false, false, false, false,
+			Map.of("resources/static-images/header.png", imageContent));
+
+		workspaceImportService.importData(new ByteArrayInputStream(outputStream.toByteArray()));
+
+		Path copiedFile = staticImagesDirectory.resolve("header.png");
+		assertTrue(Files.exists(copiedFile));
+		assertEquals(Files.readAllBytes(copiedFile), imageContent);
+
+		FileUtils.deleteDirectory(resourcesRoot.toFile());
+	}
+
+	/**
+	 * Verifies that a pre-existing resource file is overwritten when the archive contains a resource file with
+	 * the same relative name.
+	 */
+	@Test(description = "Should overwrite an existing resource file when the archive contains the same relative name")
+	public void shouldOverwriteExistingResourceFileWhenArchiveContainsSameName() throws IOException {
+		Path resourcesRoot = Files.createTempDirectory("sme-workspace-import-overwrite");
+		Path fontsDirectory = resourcesRoot.resolve("fonts");
+		Files.createDirectories(fontsDirectory);
+		Files.write(fontsDirectory.resolve("Arial.ttf"), "old-bytes".getBytes(StandardCharsets.UTF_8));
+		dataServicesCoreProperties.getResources().getFonts().setPath(fontsDirectory.toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(resourcesRoot.resolve("static-images").toString());
+
+		byte[] newContent = "new-bytes".getBytes(StandardCharsets.UTF_8);
+		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+		SmeWorkspaceServiceTestHelper.createSmeWorkspaceTar(outputStream, null, null, null, false, false, false, false,
+			Map.of("resources/fonts/Arial.ttf", newContent));
+
+		workspaceImportService.importData(new ByteArrayInputStream(outputStream.toByteArray()));
+
+		assertEquals(Files.readAllBytes(fontsDirectory.resolve("Arial.ttf")), newContent);
+
+		FileUtils.deleteDirectory(resourcesRoot.toFile());
+	}
+
+	/**
+	 * Verifies that a nested relative sub-path of an archived static image is preserved when importing a
+	 * workspace.
+	 */
+	@Test(description = "Should preserve nested resource sub-paths when importing a workspace")
+	public void shouldPreserveResourceSubPathsWhenImportingWorkspace() throws IOException {
+		Path resourcesRoot = Files.createTempDirectory("sme-workspace-import-subpaths");
+		Path staticImagesDirectory = resourcesRoot.resolve("static-images");
+		dataServicesCoreProperties.getResources().getFonts().setPath(resourcesRoot.resolve("fonts").toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(staticImagesDirectory.toString());
+
+		byte[] imageContent = defaultResourceLoader.getResource("classpath:import/resources/static-images/logo/header.png").getContentAsByteArray();
+		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+		SmeWorkspaceServiceTestHelper.createSmeWorkspaceTar(outputStream, null, null, null, false, false, false, false,
+			Map.of("resources/static-images/logo/header.png", imageContent));
+
+		workspaceImportService.importData(new ByteArrayInputStream(outputStream.toByteArray()));
+
+		Path copiedFile = staticImagesDirectory.resolve("logo").resolve("header.png");
+		assertTrue(Files.exists(copiedFile));
+		assertEquals(Files.readAllBytes(copiedFile), imageContent);
+
+		FileUtils.deleteDirectory(resourcesRoot.toFile());
+	}
+
+	/**
+	 * Verifies that a pre-existing resource file absent from the archive is left untouched when importing a
+	 * workspace that adds an unrelated resource file.
+	 */
+	@Test(description = "Should keep pre-existing resource files absent from the archive when importing a workspace")
+	public void shouldKeepPreexistingResourceFilesAbsentFromArchiveWhenImportingWorkspace() throws IOException {
+		Path resourcesRoot = Files.createTempDirectory("sme-workspace-import-keep-existing");
+		Path fontsDirectory = resourcesRoot.resolve("fonts");
+		Files.createDirectories(fontsDirectory);
+		byte[] legacyContent = "legacy-bytes".getBytes(StandardCharsets.UTF_8);
+		Files.write(fontsDirectory.resolve("Legacy.ttf"), legacyContent);
+		dataServicesCoreProperties.getResources().getFonts().setPath(fontsDirectory.toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(resourcesRoot.resolve("static-images").toString());
+
+		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+		SmeWorkspaceServiceTestHelper.createSmeWorkspaceTar(outputStream, null, null, null, false, false, false, false,
+			Map.of("resources/fonts/Arial.ttf", "font-bytes".getBytes(StandardCharsets.UTF_8)));
+
+		workspaceImportService.importData(new ByteArrayInputStream(outputStream.toByteArray()));
+
+		assertTrue(Files.exists(fontsDirectory.resolve("Legacy.ttf")));
+		assertEquals(Files.readAllBytes(fontsDirectory.resolve("Legacy.ttf")), legacyContent);
+
+		FileUtils.deleteDirectory(resourcesRoot.toFile());
+	}
+
+		/**
+	 * Verifies that both configured resource directories, `resources/fonts` and `resources/static-images`, are
+	 * included in the exported TAR archive.
+	 */
+	@Test(description = "Should include resources/fonts and resources/static-images entries when exporting all data")
+	public void shouldIncludeResourceEntriesInTarWhenExportingAllData() throws IOException {
+		authenticationPrincipalExtensionProperties.setAccessRightsResource(defaultResourceLoader.getResource("/user/roles.yaml"));
+		authenticationPrincipalExtensionProperties.getLocalConfig()
+			.setUserResources(new Resource[] { defaultResourceLoader.getResource("/user/admin.yaml") });
+
+		Path resourcesRoot = Files.createTempDirectory("sme-workspace-export-resources");
+		Path fontsDirectory = resourcesRoot.resolve("fonts");
+		Files.createDirectories(fontsDirectory);
+		byte[] fontContent = defaultResourceLoader.getResource("classpath:import/resources/fonts/Arial.ttf").getContentAsByteArray();
+		Files.write(fontsDirectory.resolve("Arial.ttf"), fontContent);
+		dataServicesCoreProperties.getResources().getFonts().setPath(fontsDirectory.toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(resourcesRoot.resolve("static-images").toString());
+
+		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+		workspaceImportService.exportAllData(outputStream, false);
+
+		assertTarEntryContent(outputStream, "resources/fonts/Arial.ttf", fontContent);
+
+		FileUtils.deleteDirectory(resourcesRoot.toFile());
+	}
+
+	/**
+	 * Verifies that a nested resource file survives an export followed by an import into fresh target
+	 * directories byte-identically, exercising the full export/import round trip.
+	 */
+	@Test(description = "Should round-trip resource files byte-identically when exporting and then importing a workspace")
+	public void shouldRoundTripResourceFilesByteIdenticallyWhenExportingAndImporting() throws IOException, HeaderParseException {
+		authenticationPrincipalExtensionProperties.setAccessRightsResource(defaultResourceLoader.getResource("/user/roles.yaml"));
+		authenticationPrincipalExtensionProperties.getLocalConfig()
+			.setUserResources(new Resource[] { defaultResourceLoader.getResource("/user/admin.yaml") });
+
+		Path exportResourcesRoot = Files.createTempDirectory("sme-workspace-roundtrip-export");
+		Path exportStaticImagesDirectory = exportResourcesRoot.resolve("static-images");
+		Files.createDirectories(exportStaticImagesDirectory.resolve("logo"));
+		byte[] imageContent = defaultResourceLoader.getResource("classpath:import/resources/static-images/logo/header.png").getContentAsByteArray();
+		Files.write(exportStaticImagesDirectory.resolve("logo").resolve("header.png"), imageContent);
+		dataServicesCoreProperties.getResources().getFonts().setPath(exportResourcesRoot.resolve("fonts").toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(exportStaticImagesDirectory.toString());
+
+		ByteArrayOutputStream exportedTar = new ByteArrayOutputStream();
+		workspaceImportService.exportAllData(exportedTar, false);
+
+		Path importResourcesRoot = Files.createTempDirectory("sme-workspace-roundtrip-import");
+		Path importStaticImagesDirectory = importResourcesRoot.resolve("static-images");
+		dataServicesCoreProperties.getResources().getFonts().setPath(importResourcesRoot.resolve("fonts").toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(importStaticImagesDirectory.toString());
+
+		Path path = Files.createTempDirectory("temp");
+		Path metadataFile = path.resolve("metadata.json");
+		Path roleFile = path.resolve("roles.yaml");
+		Path adminFile = path.resolve("admin.yaml");
+		Files.copy(defaultResourceLoader.getResource("/user/admin.yaml").getInputStream(), adminFile, REPLACE_EXISTING);
+		setupCommonMocksForImport(metadataFile, roleFile, adminFile);
+
+		workspaceImportService.importData(new ByteArrayInputStream(exportedTar.toByteArray()));
+
+		Path importedFile = importStaticImagesDirectory.resolve("logo").resolve("header.png");
+		assertTrue(Files.exists(importedFile));
+		assertEquals(Files.readAllBytes(importedFile), imageContent);
+
+		FileUtils.deleteDirectory(exportResourcesRoot.toFile());
+		FileUtils.deleteDirectory(importResourcesRoot.toFile());
+		FileUtils.deleteDirectory(path.toFile());
+	}
+
+	/**
+	 * Verifies that `deleteAllData` clears the content of both configured resource directories.
+	 */
+	@Test(description = "Should clear both configured resource directories when deleteAllData is called")
+	public void shouldClearBothResourceDirectoriesWhenDeleteAllDataIsCalled() throws IOException {
+		resetDeleteAllDataMocks();
+
+		Path resourcesRoot = Files.createTempDirectory("sme-workspace-clear-resources");
+		Path fontsDirectory = resourcesRoot.resolve("fonts");
+		Path staticImagesDirectory = resourcesRoot.resolve("static-images");
+		Files.createDirectories(fontsDirectory);
+		Files.createDirectories(staticImagesDirectory);
+		Files.write(fontsDirectory.resolve("Arial.ttf"), "font-bytes".getBytes(StandardCharsets.UTF_8));
+		Files.write(staticImagesDirectory.resolve("header.png"), "image-bytes".getBytes(StandardCharsets.UTF_8));
+		dataServicesCoreProperties.getResources().getFonts().setPath(fontsDirectory.toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(staticImagesDirectory.toString());
+
+		workspaceImportService.deleteAllData();
+
+		assertFalse(Files.exists(fontsDirectory.resolve("Arial.ttf")));
+		assertFalse(Files.exists(staticImagesDirectory.resolve("header.png")));
+
+		FileUtils.deleteDirectory(resourcesRoot.toFile());
+	}
+
+	/**
+	 * Verifies that `deleteAllData` deletes nested sub-directories of a configured resource directory while keeping
+	 * the configured root directory itself.
+	 */
+	@Test(description = "Should delete nested resource sub-directories but keep the configured root when deleteAllData is called")
+	public void shouldDeleteNestedResourceSubDirectoriesButKeepRootWhenDeleteAllDataIsCalled() throws IOException {
+		resetDeleteAllDataMocks();
+
+		Path resourcesRoot = Files.createTempDirectory("sme-workspace-clear-nested");
+		Path fontsDirectory = resourcesRoot.resolve("fonts");
+		Path staticImagesDirectory = resourcesRoot.resolve("static-images");
+		Files.createDirectories(staticImagesDirectory.resolve("logo"));
+		Files.write(staticImagesDirectory.resolve("logo").resolve("header.png"), "image-bytes".getBytes(StandardCharsets.UTF_8));
+		dataServicesCoreProperties.getResources().getFonts().setPath(fontsDirectory.toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(staticImagesDirectory.toString());
+
+		workspaceImportService.deleteAllData();
+
+		assertFalse(Files.exists(staticImagesDirectory.resolve("logo")));
+		assertTrue(Files.isDirectory(staticImagesDirectory));
+
+		FileUtils.deleteDirectory(resourcesRoot.toFile());
+	}
+
+	/**
+	 * Verifies that `deleteAllData` tolerates a configured resource directory that does not exist.
+	 */
+	@Test(description = "Should not fail when a configured resource directory is missing and deleteAllData is called")
+	public void shouldNotFailWhenConfiguredResourceDirectoryIsMissingAndDeleteAllDataIsCalled() throws IOException {
+		resetDeleteAllDataMocks();
+
+		Path resourcesRoot = Files.createTempDirectory("sme-workspace-clear-missing");
+		Path fontsDirectory = resourcesRoot.resolve("fonts");
+		Path staticImagesDirectory = resourcesRoot.resolve("static-images");
+		dataServicesCoreProperties.getResources().getFonts().setPath(fontsDirectory.toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(staticImagesDirectory.toString());
+
+		workspaceImportService.deleteAllData();
+
+		assertFalse(Files.exists(fontsDirectory));
+		assertFalse(Files.exists(staticImagesDirectory));
+
+		FileUtils.deleteDirectory(resourcesRoot.toFile());
+	}
+
+	/**
+	 * Verifies that `deleteAllData` rejects a configured resource directory path that escapes after normalization.
+	 */
+	@Test(expectedExceptions = InvalidInputException.class,
+		description = "Should throw InvalidInputException when a configured resource path escapes after normalization and deleteAllData is called")
+	public void shouldThrowInvalidInputExceptionWhenConfiguredResourcePathEscapesAndDeleteAllDataIsCalled() throws IOException {
+		resetDeleteAllDataMocks();
+
+		Path resourcesRoot = Files.createTempDirectory("sme-workspace-clear-escaping");
+		try {
+			dataServicesCoreProperties.getResources().getFonts().setPath(resourcesRoot.resolve("fonts").resolve("..").toString());
+			dataServicesCoreProperties.getResources().getStaticImages().setPath(resourcesRoot.resolve("static-images").toString());
+
+			workspaceImportService.deleteAllData();
+		} finally {
+			FileUtils.deleteDirectory(resourcesRoot.toFile());
+		}
+	}
+
+	private void resetDeleteAllDataMocks() {
+		Mockito.reset(backendAuthenticationService, relationshipRoleJpaRepository, relationshipLinkJpaRepository,
+			documentUniqueConstraintJpaRepository, queryIndexManager, documentJpaRepository, attachmentReferenceJpaRepository,
+			attachmentHeaderJpaRepository, attachmentAnnotationJpaRepository, dirtyAttachmentJpaRepository,
+			modelFieldsJpaRepository, modelHeaderJpaRepository, modelJpaRepository, cacheManager, entityManager,
+			modelCacheManager);
+	}
+
+	/**
+	 * Verifies that importing an archive containing a resource entry with a path traversal name fails with
+	 * {@link InvalidInputException} and writes no file into the configured resource directory.
+	 */
+	@Test(expectedExceptions = InvalidInputException.class,
+		description = "Should fail import without writing any resource file when the archive contains a path traversal entry")
+	public void shouldFailImportWithoutWritingResourcesWhenArchiveContainsTraversalEntry() throws IOException {
+		Path resourcesRoot = Files.createTempDirectory("sme-workspace-import-traversal");
+		Path fontsDirectory = resourcesRoot.resolve("fonts");
+		dataServicesCoreProperties.getResources().getFonts().setPath(fontsDirectory.toString());
+		dataServicesCoreProperties.getResources().getStaticImages().setPath(resourcesRoot.resolve("static-images").toString());
+
+		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+		SmeWorkspaceServiceTestHelper.createSmeWorkspaceTar(outputStream, null, null, null, false, false, false, false,
+			Map.of("resources/fonts/../../../etc/malicious.ttf", "malicious-bytes".getBytes(StandardCharsets.UTF_8)));
+
+		try {
+			workspaceImportService.importData(new ByteArrayInputStream(outputStream.toByteArray()));
+		} finally {
+			assertFalse(Files.exists(fontsDirectory.resolve("malicious.ttf")));
+			FileUtils.deleteDirectory(resourcesRoot.toFile());
+		}
+	}
+
+	private void assertTarEntryContent(ByteArrayOutputStream outputStream, String entryName, byte[] expectedContent) throws IOException {
+		try (GzipCompressorInputStream gzipIn = new GzipCompressorInputStream(new ByteArrayInputStream(outputStream.toByteArray()));
+			TarArchiveInputStream tar = new TarArchiveInputStream(gzipIn)) {
+
+			ArchiveEntry entry;
+			while ((entry = tar.getNextEntry()) != null) {
+				if (entry.getName().equals(entryName)) {
+					byte[] content = new byte[(int) entry.getSize()];
+					IOUtils.read(tar, content);
+					assertEquals(content, expectedContent);
+					return;
+				}
+			}
+		}
+		fail("Expected tar entry not found: " + entryName);
 	}
 }

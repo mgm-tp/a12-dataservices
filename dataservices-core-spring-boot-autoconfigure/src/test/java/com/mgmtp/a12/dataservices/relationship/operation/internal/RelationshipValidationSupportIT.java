@@ -37,6 +37,7 @@ import java.util.Map;
 
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -50,11 +51,11 @@ import com.mgmtp.a12.dataservices.relationship.exception.RelationshipRoleMismatc
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipValidationException;
 import com.mgmtp.a12.dataservices.relationship.internal.DataServicesRelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.internal.DataServicesRelationshipRole;
-import com.mgmtp.a12.dataservices.relationship.internal.DefaultRelationshipValidationSupport;
 import com.mgmtp.a12.dataservices.relationship.operation.AbstractListITBase;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipRoleSpec;
+import com.mgmtp.a12.dataservices.relationship.validation.RelationshipValidationSupport;
 
 public class RelationshipValidationSupportIT extends AbstractListITBase {
 
@@ -92,6 +93,9 @@ public class RelationshipValidationSupportIT extends AbstractListITBase {
 	private static final RelationshipLinkSpec OTHER_RM_LINK_REF =
 		linkRefBuilder(Role.BUNDLE, Role.PRODUCT, OTHER_RELATIONSHIPMODEL);
 	private String invalidVersionRM;
+
+	@Autowired
+	private RelationshipValidationSupport relationshipValidationSupport;
 
 	private static RelationshipLink relationshipLinkEntityBuilder(
 		Role role1, Role role2) {
@@ -137,8 +141,8 @@ public class RelationshipValidationSupportIT extends AbstractListITBase {
 
 	@Test public void testValidateLinkSuccessful() {
 		try {
-			DefaultRelationshipValidationSupport.validateLink(BRAND_PRODUCT_ENTITY, BRAND_PRODUCT_LINK_REF.getLinkDescriptor());
-			DefaultRelationshipValidationSupport.validateLink(BRAND_PRODUCT_ENTITY, PRODUCT_BRAND_LINK_REF.getLinkDescriptor());
+			relationshipValidationSupport.validateLink(BRAND_PRODUCT_ENTITY, BRAND_PRODUCT_LINK_REF.getLinkDescriptor());
+			relationshipValidationSupport.validateLink(BRAND_PRODUCT_ENTITY, PRODUCT_BRAND_LINK_REF.getLinkDescriptor());
 		} catch (RelationshipValidationException e) {
 			Assert.fail(e.getMessage());
 		}
@@ -166,7 +170,7 @@ public class RelationshipValidationSupportIT extends AbstractListITBase {
 
 	private void assertValidation(RelationshipLink bundleProductEntity, RelationshipLinkSpec otherRMLinkRef, String wrongRelationshipModel) {
 		try {
-			DefaultRelationshipValidationSupport.validateLink(bundleProductEntity, otherRMLinkRef.getLinkDescriptor());
+			relationshipValidationSupport.validateLink(bundleProductEntity, otherRMLinkRef.getLinkDescriptor());
 		} catch (RelationshipValidationException e) {
 			Assert.assertEquals(e.getTitle(), wrongRelationshipModel);
 			throw e;

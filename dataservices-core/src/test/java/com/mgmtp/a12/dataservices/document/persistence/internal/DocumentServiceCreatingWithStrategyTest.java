@@ -57,6 +57,7 @@ import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocument;
 import com.mgmtp.a12.dataservices.document.persistence.DocumentComputationStrategy;
 import com.mgmtp.a12.dataservices.document.persistence.DocumentValidationStrategy;
 import com.mgmtp.a12.dataservices.model.metadata.DocumentMetadataConstants;
+import com.mgmtp.a12.kernel.md.document.apiV2.PartiallyKnownDocumentMultiPointer;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 import com.mgmtp.a12.kernel.md.rt.api.IDocumentValidationResult;
 import com.mgmtp.a12.kernel.md.rt.api.IMessage;
@@ -561,6 +562,9 @@ public class DocumentServiceCreatingWithStrategyTest extends AbstractDefaultDocu
 
 		IDocumentValidationResult mockedDocumentValidationResult = Mockito.mock(IDocumentValidationResult.class);
 		IMessage mockedMessage = Mockito.mock(IMessage.class);
+		when(mockedMessage.getMessageType()).thenReturn(IMessage.MessageType.VALUE_ERROR);
+		when(mockedMessage.getSeverity()).thenReturn(IMessage.Severity.ERROR);
+		when(mockedMessage.getErrorFieldPointer()).thenReturn(PartiallyKnownDocumentMultiPointer.of("/A", List.of(0)));
 
 		when(documentRepository.supports(any())).thenReturn(true);
 		when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);

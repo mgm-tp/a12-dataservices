@@ -65,6 +65,7 @@ import com.mgmtp.a12.dataservices.query.topology.QueryRoot;
 import com.mgmtp.a12.dataservices.query.validation.internal.QueryValidator;
 import com.mgmtp.a12.dataservices.query.validation.internal.ValidationResult;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
+import com.mgmtp.a12.dataservices.request.internal.LocaleProvider;
 import com.mgmtp.a12.dataservices.utils.internal.FormattingUtils;
 import com.mgmtp.a12.kernel.md.facade.DocumentModelServiceFactory;
 import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
@@ -93,6 +94,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.INVALID_QUERY_E
 	private final ApplicationEventPublisher applicationEventPublisher;
 	private final QueryContextHelper queryContextHelper;
 	private final IndexedModelFieldCache indexedModelFieldCache;
+	private final Optional<LocaleProvider> localeProvider;
 
 	/**
 	 * @param queryRoot The query to be executed.
@@ -103,7 +105,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.INVALID_QUERY_E
 		try {
 			StopWatch stopWatch = StopWatch.createStarted();
 			documentPermissionEvaluator.checkDocumentQueryPermission(queryRoot.getTargetDocumentModel());
-			QueryPage<T> results = queryInternal(queryRoot, Arrays.asList(DocumentTreeNodeType.values()), locale);
+			QueryPage<T> results = queryInternal(queryRoot, Arrays.asList(DocumentTreeNodeType.values()), resolveLocale(locale));
 			log.debug("Query Executed in {} ms", stopWatch.getDuration().toMillis());
 			QueryAfterPostProcessPhaseEvent<T> afterPostProcessPhaseEvent = new QueryAfterPostProcessPhaseEvent<>(results, queryRoot, locale);
 			applicationEventPublisher.publishEvent(afterPostProcessPhaseEvent);
@@ -115,6 +117,12 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.INVALID_QUERY_E
 			throw new QueryException(ExecutionPhase.QUERY_GENERAL, ExceptionCodes.QUERY_GENERAL_ERROR_CODE, INVALID_QUERY_ERROR_KEY, null, e)
 				.withAnonymityMessage("Unexpected error during query execution.");
 		}
+	}
+
+	private String resolveLocale(String locale) {
+		return localeProvider
+			.map(r -> r.resolveLocale(locale))
+			.orElse(locale);
 	}
 
 	private <T> QueryPage<T> queryInternal(QueryRoot originalQuery, List<DocumentTreeNodeType> types, String locale) {

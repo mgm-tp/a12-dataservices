@@ -295,13 +295,13 @@ public class DefaultAttachmentService implements AttachmentService {
 		}
 	}
 
-	private DataServicesAttachment beforeCreate(AttachmentHeader header, InputStream content) {
+	private AttachmentBeforeCreateEvent beforeCreate(AttachmentHeader header, InputStream content) {
 		DataServicesAttachmentBuilder attachmentBuilder = DataServicesAttachment.builder()
 			.header(header)
 			.content(() -> content);
 		AttachmentBeforeCreateEvent beforeCreateEvent = new AttachmentBeforeCreateEvent(attachmentBuilder.build());
 		eventPublisher.publishEvent(beforeCreateEvent);
-		return beforeCreateEvent.getAttachment();
+		return beforeCreateEvent;
 	}
 
 	private int getThumbnailSize(ThumbnailType type) {
@@ -342,7 +342,8 @@ public class DefaultAttachmentService implements AttachmentService {
 		StopWatch stopWatch = StopWatch.createStarted();
 
 		attachmentPermissionEvaluator.checkUploadPermission(attachmentHeader);
-		DataServicesAttachment attachment = beforeCreate(attachmentHeader, is);
+		AttachmentBeforeCreateEvent beforeCreateEvent = beforeCreate(attachmentHeader, is);
+		DataServicesAttachment attachment = beforeCreateEvent.getAttachment();
 
 		if (dataServicesCoreProperties.getAttachments().getThumbnail().getPreview().isEnabled()) {
 			saveContentInputStreamIntoMemory(attachment);
@@ -360,7 +361,8 @@ public class DefaultAttachmentService implements AttachmentService {
 				streamForCreate = contentStream;
 			}
 			AttachmentPersistenceResult persistenceResult = attachmentRepository
-				.create(attachmentHeader.getAttachmentId(), streamForCreate, attachmentHeader.getFilename(), typeOfTheContent, mimeType);
+				.create(attachmentHeader.getAttachmentId(), streamForCreate, attachmentHeader.getFilename(), typeOfTheContent, mimeType,
+					beforeCreateEvent.getCustomHeaders().build());
 			attachmentHeader.setSize(persistenceResult.getSize());
 			attachmentHeader.setMimeType(persistenceResult.getMimeType());
 			attachmentHeader.setTypeOfTheContent(typeOfTheContent);

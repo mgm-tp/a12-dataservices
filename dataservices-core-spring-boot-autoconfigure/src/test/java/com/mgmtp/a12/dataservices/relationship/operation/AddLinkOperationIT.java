@@ -75,7 +75,7 @@ import com.mgmtp.a12.dataservices.relationship.internal.DataServicesRelationship
 import com.mgmtp.a12.dataservices.relationship.internal.DataServicesRelationshipRole;
 import com.mgmtp.a12.dataservices.relationship.internal.RelationshipSortConstants;
 import com.mgmtp.a12.dataservices.relationship.internal.ranks.NoAvailableRanksException;
-import com.mgmtp.a12.dataservices.relationship.internal.ranks.RelationshipRankService;
+import com.mgmtp.a12.dataservices.relationship.rank.RelationshipRankService;
 import com.mgmtp.a12.dataservices.relationship.persistence.RelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkPosition;
@@ -138,7 +138,7 @@ public class AddLinkOperationIT extends AbstractListITBase {
 		Assert.assertNotNull(linkSpec.getLinkDescriptor().getLinkDocumentDocRef(), "linkDocumentDocRef should be set in the response");
 
 		QueryRoot queryLink = constructQueryLink(contractDocRef5);
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink, null);
 		JsonNode link = result.getLinks().stream().filter(e -> e.getType() == DocumentTreeNodeType.LINK && linkID.equals(e.getLinkId()))
 			.map(documentTreeResult -> {
 				return objectMapper.readTree(documentTreeResult.getDocument().toString());
@@ -297,7 +297,7 @@ public class AddLinkOperationIT extends AbstractListITBase {
 	private void assertLinksOrder(DocumentReference contractDocRef, List<DocumentReference> businessPartnerDocRefs) {
 		QueryRoot queryLink = constructQueryLink(contractDocRef);
 
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink, null);
 
 		Assert.assertEquals(result.getFullSize(), PARTNER_COUNT);
 		Assert.assertEquals(result.getLinks().stream()

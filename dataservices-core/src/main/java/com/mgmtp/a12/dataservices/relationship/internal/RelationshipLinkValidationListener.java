@@ -47,6 +47,7 @@ import com.mgmtp.a12.dataservices.common.events.CommonDataServicesEventListener;
 import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
+import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.RelationshipRole;
 import com.mgmtp.a12.dataservices.relationship.events.AbstractRelationshipLinkEvent;
 import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterCreateEvent;
@@ -70,7 +71,7 @@ import lombok.extern.slf4j.Slf4j;
 	private final ThreadLocal<Set<RelationshipLinkAfterCreateEvent>> addedLinks = ThreadLocal.withInitial(HashSet::new);
 	private final ThreadLocal<Set<RelationshipLinkAfterDeleteEvent>> deletedLinks = ThreadLocal.withInitial(HashSet::new);
 
-	private final DefaultRelationshipLinkService relationshipLinkService;
+	private final RelationshipLinkService relationshipLinkService;
 
 	@Order(100)
 	@CommonDataServicesEventListener public void linkAddedEventListener(RelationshipLinkAfterCreateEvent relationshipLinkAfterCreateEvent) {
@@ -159,7 +160,7 @@ import lombok.extern.slf4j.Slf4j;
 	}
 
 	private long getNumberOfLinksPerRole(RelationshipRole role, String relationshipModelName) {
-		return relationshipLinkService.countByRole(relationshipModelName, role.getName(), role.getDocRef());
+		return relationshipLinkService.countLinksForDocumentInRole(relationshipModelName, role.getName(), role.getDocRef());
 	}
 
 	private void validateDuplicatesAllowed(Map<RelationshipModel, Set<RelationshipLink>> linksByModel) {
@@ -176,7 +177,7 @@ import lombok.extern.slf4j.Slf4j;
 				uniqueRolePairs.putIfAbsent(key, roleList);
 			});
 			uniqueRolePairs.values().forEach(roleList -> {
-				if (relationshipLinkService.countByRoles(relationshipModel.getHeader().getId(), roleList.getFirst(), roleList.get(1)) > 1) {
+				if (relationshipLinkService.countLinksInDirection(relationshipModel.getHeader().getId(), roleList.getFirst(), roleList.get(1)) > 1) {
 					throw RpcExceptionSupport.createException(ExceptionCodes.RELATIONSHIP_INVALID_LINK_EXCEPTION_CODE, ExceptionKeys.RELATIONSHIP_LINK_VALIDATION_ERROR_KEY,
 						"Duplicated link constraint violated",
 						"Creation of the link of model [%s] between [%s] and [%s] violates duplication constraint".formatted(

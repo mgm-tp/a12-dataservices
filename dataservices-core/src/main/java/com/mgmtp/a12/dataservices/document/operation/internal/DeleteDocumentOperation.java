@@ -54,7 +54,8 @@ import lombok.extern.slf4j.Slf4j;
  *
  * All relationship links in which the document participates will be deleted before the deletion of the document itself.
  *
- * The operation fires the following events during document deletion: <<events,`DocumentBeforeDeleteEvent, DocumentAfterDeleteEvent, DocumentAfterRepositoryLoadEvent`>>.
+ * The operation fires the following events during document deletion:
+ * xref:events[`DocumentBeforeDeleteEvent`, `DocumentAfterDeleteEvent`, `DocumentAfterRepositoryLoadEvent`].
  */
 @Slf4j
 @RemoteOperation(name = CoreOperationConstants.DELETE_DOCUMENT_OPERATION, group = CoreOperationConstants.DOCUMENT_OPERATIONS_GROUP)

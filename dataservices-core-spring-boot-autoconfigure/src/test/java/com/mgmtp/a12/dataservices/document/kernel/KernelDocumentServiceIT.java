@@ -32,7 +32,6 @@
 package com.mgmtp.a12.dataservices.document.kernel;
 
 import java.io.StringReader;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -215,7 +214,7 @@ public class KernelDocumentServiceIT extends AbstractSpringContextIT {
 			List<String> computationEnabledForModels, boolean enabledCleanupErrorAndNotComputedValue) {
 
 		return new KernelDocumentService(validation, partialValidationForModels,
-			Collections.emptyList(), Collections.emptyList(),
+			null, null,
 			skipValidationForModels, computationEnabledForModels,
 			rtService, documentModelResolver, enabledCleanupErrorAndNotComputedValue);
 	}

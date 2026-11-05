@@ -31,13 +31,30 @@
  */
 package com.mgmtp.a12.dataservices.document;
 
+import java.util.List;
+
 /**
  * JSON-RPC operation result that wraps a {@link DocumentReference}.
  *
- * Serializes to `{"docRef":"model/documentId"}`, preserving the wire format
+ * Serializes to `{"docRef":"model/documentId","validationResults":[...]}`, preserving the wire format
  * for operations such as `ADD_DOCUMENT` and `COPY_DOCUMENT`.
  *
  * @param docRef the document reference returned by the operation; never null.
+ * @param validationResults the non-error validation results produced while saving the document; never null, empty when
+ * validation produced no messages or was skipped.
  */
-public record DocumentReferenceResult(DocumentReference docRef) {
+public record DocumentReferenceResult(DocumentReference docRef, List<DocumentValidationResult> validationResults) {
+
+	public DocumentReferenceResult {
+		validationResults = validationResults == null ? List.of() : List.copyOf(validationResults);
+	}
+
+	/**
+	 * Creates a result without validation results.
+	 *
+	 * @param docRef the document reference returned by the operation; never null.
+	 */
+	public DocumentReferenceResult(DocumentReference docRef) {
+		this(docRef, List.of());
+	}
 }

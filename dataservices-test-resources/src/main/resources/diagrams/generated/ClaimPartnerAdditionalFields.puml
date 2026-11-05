@@ -78,110 +78,110 @@ title Document Model ClaimPartnerAdditionalFields
 
 package "ClaimPartnerAdditionalFields" as ClaimPartnerAdditionalFields <<Frame>> {
 	() "documentRoot" as ClaimPartnerAdditionalFieldsDocumentRoot
-	group('"ClaimPartnerRoot" as group_cpaf01')
-	field('"PartnerRole" as field_cpaf01 <<EnumerationType>>')
-	group_cpaf01 -- field_cpaf01
-	field('"InvolvementDate" as field_cpaf02 <<DateType>>')
-	group_cpaf01 -- field_cpaf02
-	field('"Notes" as field_cpaf03 <<StringType>>')
-	group_cpaf01 -- field_cpaf03
-	field('"Verified" as field_cpaf04 <<BooleanType>>')
-	group_cpaf01 -- field_cpaf04
-	field('"InvolvementEndDate" as field_cpaf05 <<DateType>>')
-	group_cpaf01 -- field_cpaf05
-	field('"InvolvementType" as field_cpaf06 <<EnumerationType>>')
-	group_cpaf01 -- field_cpaf06
-	field('"CompensationAmount" as field_cpaf07 <<NumberType>>')
-	group_cpaf01 -- field_cpaf07
-	field('"CompensationCurrency" as field_cpaf08 <<EnumerationType>>')
-	group_cpaf01 -- field_cpaf08
-	group('"ContactInformation" as group_cpaf02')
-	field('"PhoneNumber" as field_cpaf09 <<StringType>>')
-	group_cpaf02 -- field_cpaf09
-	field('"AlternativePhone" as field_cpaf22 <<StringType>>')
-	group_cpaf02 -- field_cpaf22
-	field('"EmailAddress" as field_cpaf10 <<StringType>>')
-	group_cpaf02 -- field_cpaf10
-	field('"PreferredContactMethod" as field_cpaf11 <<EnumerationType>>')
-	group_cpaf02 -- field_cpaf11
-	group('"PostalAddress" as group_cpaf03')
-	field('"Street" as field_cpaf12 <<StringType>>')
-	group_cpaf03 -- field_cpaf12
-	field('"City" as field_cpaf13 <<StringType>>')
-	group_cpaf03 -- field_cpaf13
-	field('"PostalCode" as field_cpaf14 <<StringType>>')
-	group_cpaf03 -- field_cpaf14
-	field('"Country" as field_cpaf15 <<EnumerationType>>')
-	group_cpaf03 -- field_cpaf15
+	group('"ClaimPartnerRoot" as ClaimPartnerAdditionalFields_group_cpaf01')
+	field('"PartnerRole" as ClaimPartnerAdditionalFields_field_cpaf01 <<EnumerationType>>')
+	ClaimPartnerAdditionalFields_group_cpaf01 -- ClaimPartnerAdditionalFields_field_cpaf01
+	field('"InvolvementDate" as ClaimPartnerAdditionalFields_field_cpaf02 <<DateType>>')
+	ClaimPartnerAdditionalFields_group_cpaf01 -- ClaimPartnerAdditionalFields_field_cpaf02
+	field('"Notes" as ClaimPartnerAdditionalFields_field_cpaf03 <<StringType>>')
+	ClaimPartnerAdditionalFields_group_cpaf01 -- ClaimPartnerAdditionalFields_field_cpaf03
+	field('"Verified" as ClaimPartnerAdditionalFields_field_cpaf04 <<BooleanType>>')
+	ClaimPartnerAdditionalFields_group_cpaf01 -- ClaimPartnerAdditionalFields_field_cpaf04
+	field('"InvolvementEndDate" as ClaimPartnerAdditionalFields_field_cpaf05 <<DateType>>')
+	ClaimPartnerAdditionalFields_group_cpaf01 -- ClaimPartnerAdditionalFields_field_cpaf05
+	field('"InvolvementType" as ClaimPartnerAdditionalFields_field_cpaf06 <<EnumerationType>>')
+	ClaimPartnerAdditionalFields_group_cpaf01 -- ClaimPartnerAdditionalFields_field_cpaf06
+	field('"CompensationAmount" as ClaimPartnerAdditionalFields_field_cpaf07 <<NumberType>>')
+	ClaimPartnerAdditionalFields_group_cpaf01 -- ClaimPartnerAdditionalFields_field_cpaf07
+	field('"CompensationCurrency" as ClaimPartnerAdditionalFields_field_cpaf08 <<EnumerationType>>')
+	ClaimPartnerAdditionalFields_group_cpaf01 -- ClaimPartnerAdditionalFields_field_cpaf08
+	group('"ContactInformation" as ClaimPartnerAdditionalFields_group_cpaf02')
+	field('"PhoneNumber" as ClaimPartnerAdditionalFields_field_cpaf09 <<StringType>>')
+	ClaimPartnerAdditionalFields_group_cpaf02 -- ClaimPartnerAdditionalFields_field_cpaf09
+	field('"AlternativePhone" as ClaimPartnerAdditionalFields_field_cpaf22 <<StringType>>')
+	ClaimPartnerAdditionalFields_group_cpaf02 -- ClaimPartnerAdditionalFields_field_cpaf22
+	field('"EmailAddress" as ClaimPartnerAdditionalFields_field_cpaf10 <<StringType>>')
+	ClaimPartnerAdditionalFields_group_cpaf02 -- ClaimPartnerAdditionalFields_field_cpaf10
+	field('"PreferredContactMethod" as ClaimPartnerAdditionalFields_field_cpaf11 <<EnumerationType>>')
+	ClaimPartnerAdditionalFields_group_cpaf02 -- ClaimPartnerAdditionalFields_field_cpaf11
+	group('"PostalAddress" as ClaimPartnerAdditionalFields_group_cpaf03')
+	field('"Street" as ClaimPartnerAdditionalFields_field_cpaf12 <<StringType>>')
+	ClaimPartnerAdditionalFields_group_cpaf03 -- ClaimPartnerAdditionalFields_field_cpaf12
+	field('"City" as ClaimPartnerAdditionalFields_field_cpaf13 <<StringType>>')
+	ClaimPartnerAdditionalFields_group_cpaf03 -- ClaimPartnerAdditionalFields_field_cpaf13
+	field('"PostalCode" as ClaimPartnerAdditionalFields_field_cpaf14 <<StringType>>')
+	ClaimPartnerAdditionalFields_group_cpaf03 -- ClaimPartnerAdditionalFields_field_cpaf14
+	field('"Country" as ClaimPartnerAdditionalFields_field_cpaf15 <<EnumerationType>>')
+	ClaimPartnerAdditionalFields_group_cpaf03 -- ClaimPartnerAdditionalFields_field_cpaf15
 
-	group_cpaf02 ||--o| "0..1" group_cpaf03
+	ClaimPartnerAdditionalFields_group_cpaf02 ||--o| "0..1" ClaimPartnerAdditionalFields_group_cpaf03
 
-	group_cpaf01 ||--o| "0..1" group_cpaf02
-	group('"CommunicationLog" as group_cpaf04')
-	field('"PreferredLanguage" as field_cpaf16 <<EnumerationType>>')
-	group_cpaf04 -- field_cpaf16
-	field('"RequiresTranslator" as field_cpaf17 <<BooleanType>>')
-	group_cpaf04 -- field_cpaf17
-	group('"Interactions" as group_cpaf05')
-	field('"InteractionDate" as field_cpaf18 <<DateType>>')
-	group_cpaf05 -- field_cpaf18
-	field('"Channel" as field_cpaf19 <<EnumerationType>>')
-	group_cpaf05 -- field_cpaf19
-	field('"Summary" as field_cpaf20 <<StringType>>')
-	group_cpaf05 -- field_cpaf20
-	field('"FollowUpRequired" as field_cpaf21 <<BooleanType>>')
-	group_cpaf05 -- field_cpaf21
-	field('"Duration" as field_cpaf23 <<NumberType>>')
-	group_cpaf05 -- field_cpaf23
-	field('"HandledBy" as field_cpaf24 <<StringType>>')
-	group_cpaf05 -- field_cpaf24
-	field('"Outcome" as field_cpaf25 <<EnumerationType>>')
-	group_cpaf05 -- field_cpaf25
+	ClaimPartnerAdditionalFields_group_cpaf01 ||--o| "0..1" ClaimPartnerAdditionalFields_group_cpaf02
+	group('"CommunicationLog" as ClaimPartnerAdditionalFields_group_cpaf04')
+	field('"PreferredLanguage" as ClaimPartnerAdditionalFields_field_cpaf16 <<EnumerationType>>')
+	ClaimPartnerAdditionalFields_group_cpaf04 -- ClaimPartnerAdditionalFields_field_cpaf16
+	field('"RequiresTranslator" as ClaimPartnerAdditionalFields_field_cpaf17 <<BooleanType>>')
+	ClaimPartnerAdditionalFields_group_cpaf04 -- ClaimPartnerAdditionalFields_field_cpaf17
+	group('"Interactions" as ClaimPartnerAdditionalFields_group_cpaf05')
+	field('"InteractionDate" as ClaimPartnerAdditionalFields_field_cpaf18 <<DateType>>')
+	ClaimPartnerAdditionalFields_group_cpaf05 -- ClaimPartnerAdditionalFields_field_cpaf18
+	field('"Channel" as ClaimPartnerAdditionalFields_field_cpaf19 <<EnumerationType>>')
+	ClaimPartnerAdditionalFields_group_cpaf05 -- ClaimPartnerAdditionalFields_field_cpaf19
+	field('"Summary" as ClaimPartnerAdditionalFields_field_cpaf20 <<StringType>>')
+	ClaimPartnerAdditionalFields_group_cpaf05 -- ClaimPartnerAdditionalFields_field_cpaf20
+	field('"FollowUpRequired" as ClaimPartnerAdditionalFields_field_cpaf21 <<BooleanType>>')
+	ClaimPartnerAdditionalFields_group_cpaf05 -- ClaimPartnerAdditionalFields_field_cpaf21
+	field('"Duration" as ClaimPartnerAdditionalFields_field_cpaf23 <<NumberType>>')
+	ClaimPartnerAdditionalFields_group_cpaf05 -- ClaimPartnerAdditionalFields_field_cpaf23
+	field('"HandledBy" as ClaimPartnerAdditionalFields_field_cpaf24 <<StringType>>')
+	ClaimPartnerAdditionalFields_group_cpaf05 -- ClaimPartnerAdditionalFields_field_cpaf24
+	field('"Outcome" as ClaimPartnerAdditionalFields_field_cpaf25 <<EnumerationType>>')
+	ClaimPartnerAdditionalFields_group_cpaf05 -- ClaimPartnerAdditionalFields_field_cpaf25
 
-	group_cpaf04 ||--o{ "0..15" group_cpaf05
+	ClaimPartnerAdditionalFields_group_cpaf04 ||--o{ "0..15" ClaimPartnerAdditionalFields_group_cpaf05
 
-	group_cpaf01 ||--o| "0..1" group_cpaf04
-	group('"ClaimImpact" as group_cpaf06')
-	field('"InjurySeverity" as field_cpaf26 <<EnumerationType>>')
-	group_cpaf06 -- field_cpaf26
-	field('"MedicalTreatmentRequired" as field_cpaf27 <<BooleanType>>')
-	group_cpaf06 -- field_cpaf27
-	field('"TreatmentPeriod" as field_cpaf28 <<DateRangeType>>')
-	group_cpaf06 -- field_cpaf28
-	group('"InjuredBodyParts" as group_cpaf07')
-	field('"BodyPart" as field_cpaf29 <<EnumerationType>>')
-	group_cpaf07 -- field_cpaf29
-	field('"Description" as field_cpaf30 <<StringType>>')
-	group_cpaf07 -- field_cpaf30
-	field('"TreatmentCost" as field_cpaf31 <<NumberType>>')
-	group_cpaf07 -- field_cpaf31
+	ClaimPartnerAdditionalFields_group_cpaf01 ||--o| "0..1" ClaimPartnerAdditionalFields_group_cpaf04
+	group('"ClaimImpact" as ClaimPartnerAdditionalFields_group_cpaf06')
+	field('"InjurySeverity" as ClaimPartnerAdditionalFields_field_cpaf26 <<EnumerationType>>')
+	ClaimPartnerAdditionalFields_group_cpaf06 -- ClaimPartnerAdditionalFields_field_cpaf26
+	field('"MedicalTreatmentRequired" as ClaimPartnerAdditionalFields_field_cpaf27 <<BooleanType>>')
+	ClaimPartnerAdditionalFields_group_cpaf06 -- ClaimPartnerAdditionalFields_field_cpaf27
+	field('"TreatmentPeriod" as ClaimPartnerAdditionalFields_field_cpaf28 <<DateRangeType>>')
+	ClaimPartnerAdditionalFields_group_cpaf06 -- ClaimPartnerAdditionalFields_field_cpaf28
+	group('"InjuredBodyParts" as ClaimPartnerAdditionalFields_group_cpaf07')
+	field('"BodyPart" as ClaimPartnerAdditionalFields_field_cpaf29 <<EnumerationType>>')
+	ClaimPartnerAdditionalFields_group_cpaf07 -- ClaimPartnerAdditionalFields_field_cpaf29
+	field('"Description" as ClaimPartnerAdditionalFields_field_cpaf30 <<StringType>>')
+	ClaimPartnerAdditionalFields_group_cpaf07 -- ClaimPartnerAdditionalFields_field_cpaf30
+	field('"TreatmentCost" as ClaimPartnerAdditionalFields_field_cpaf31 <<NumberType>>')
+	ClaimPartnerAdditionalFields_group_cpaf07 -- ClaimPartnerAdditionalFields_field_cpaf31
 
-	group_cpaf06 ||--o{ "0..10" group_cpaf07
+	ClaimPartnerAdditionalFields_group_cpaf06 ||--o{ "0..10" ClaimPartnerAdditionalFields_group_cpaf07
 
-	group_cpaf01 ||--o| "0..1" group_cpaf06
+	ClaimPartnerAdditionalFields_group_cpaf01 ||--o| "0..1" ClaimPartnerAdditionalFields_group_cpaf06
 
-	ClaimPartnerAdditionalFieldsDocumentRoot ||--o| "0..1" group_cpaf01
+	ClaimPartnerAdditionalFieldsDocumentRoot ||--o| "0..1" ClaimPartnerAdditionalFields_group_cpaf01
 
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1')
-	field('"docRef" as abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1169c
-	field('"modelReference" as abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cfb40
-	field('"modelVersion" as abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_17e3b
-	field('"creator" as abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cdaf9
-	field('"createdAt" as abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_65672
-	field('"modifier" as abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1fa32
-	field('"modifiedAt" as abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_5cd66
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1')
+	group('"__meta" as ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1')
+	field('"docRef" as ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
+	ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_1169c
+	field('"modelReference" as ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
+	ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_cfb40
+	field('"modelVersion" as ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
+	ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_17e3b
+	field('"creator" as ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
+	ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_cdaf9
+	field('"createdAt" as ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
+	ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_65672
+	field('"modifier" as ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
+	ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_1fa32
+	field('"modifiedAt" as ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
+	ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_field_5cd66
+	group('"extensions" as ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_4c9a1')
 
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
+	ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_4c9a1
 
-	ClaimPartnerAdditionalFieldsDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
+	ClaimPartnerAdditionalFieldsDocumentRoot ||--o| "0..1" ClaimPartnerAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1
 
 }
 @enduml

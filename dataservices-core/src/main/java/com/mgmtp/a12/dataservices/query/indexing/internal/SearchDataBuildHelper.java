@@ -60,6 +60,8 @@ import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelSearchService;
 import com.mgmtp.a12.kernel.md.model.internal.wrapper.fieldtypes.EnumerationTypeWrapper;
 import com.rometools.utils.Strings;
 
+import tools.jackson.databind.node.ObjectNode;
+
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -78,21 +80,29 @@ public class SearchDataBuildHelper {
 	private static final int GUESSTIMATED_AVG_FIELD_LENGTH = 50;
 
 	/**
-	 * This method will create a flat key/value map of all field values of the document.
+	 * The flat full-text search string (`searchData`), and the JSON of localized enum labels (`enumValuesJson`), both built from a
+	 * single document traversal.
+	 */
+	public record SearchIndexData(String searchData, String enumValuesJson) {}
+
+	/**
+	 * Builds the flat full-text search string and the localized-enum-labels JSON for the given document in a single traversal.
 	 *
-	 * If not all fields should be included, this must be done before passing the DocumentV2 instance.
-	 *
-	 * Basic de-duplication is applied when building the search string.
+	 * The search string is a flat key/value map of all field values of the document. If not all fields should be included, this
+	 * must be done before passing the DocumentV2 instance. Basic de-duplication is applied when building the search string.
 	 * This is mainly helpful if there are many repeating groups that might contain identical values
 	 * (e.g. enum fields inside repeating groups).
 	 */
-	public static String buildSearchData(IDocumentModelSearchService documentModelSearchService, DocumentV2 document) {
+	public static SearchIndexData buildSearchIndexData(IDocumentModelSearchService documentModelSearchService, DocumentV2 document) {
 
 		// Storing the values per path in a set does a basic de-duplication which helps if a lot of repeatable groups are present in the document.
 		// And even more so if they contain enumerations with a low number of possible values.
 		// The Query API does not support searching inside a specific position of a repeatable group, so there is no sense in keeping duplicates.
 		Map<String, Set<String>> values = new HashMap<>();
 		Map<String, Set<ILocalizedTextMap>> localizedEnumValues = new HashMap<>();
+		// Caches the enum-value lookup map per field path, since repeating groups visit the same enum field once per repetition.
+		Map<String, Map<String, IEnumerationType.IEnumValue>> enumValuesByPath = new HashMap<>();
+		ObjectNode enumRootNode = DocumentSearchIndexBehaviour.OBJECT_MAPPER.createObjectNode();
 
 		AtomicInteger fieldVisitCount = new AtomicInteger(); // counts all visited fields
 
@@ -100,17 +110,20 @@ public class SearchDataBuildHelper {
 			@Override public void visitField(DocumentPointer pointerRelativeToBase, FieldInstanceV2 fieldInstance) {
 				fieldVisitCount.incrementAndGet();
 				IDocumentV2Visitor.super.visitField(pointerRelativeToBase, fieldInstance);
-				Optional<IField> field = DocumentModelUtils.findField(documentModelSearchService, pointerRelativeToBase.fullName());
+				String path = pointerRelativeToBase.fullName();
+				Optional<IField> field = DocumentModelUtils.findField(documentModelSearchService, path);
 				if (field.isPresent()) {
 					String value = getFormattedFieldValue(field.get(), fieldInstance.value());
 					if (Strings.isNotEmpty(value)) {
-						String path = pointerRelativeToBase.fullName();
 						values.computeIfAbsent(path, k -> new HashSet<>()).add(value);
 						if (getEffectiveFieldType(field.get(), QUERY_INDEXING) instanceof EnumerationTypeWrapper enumType) {
-							addLocalizedEnumValues(enumType, path, value, localizedEnumValues);
+							addLocalizedEnumValues(enumType, path, value, localizedEnumValues, enumValuesByPath);
 						}
 					}
 				}
+				DocumentSearchIndexHelper.findEnumValue(fieldInstance, documentModelSearchService, path, enumValuesByPath)
+					.ifPresent(enumValue -> DocumentSearchIndexHelper.addEnumField(DocumentSearchIndexRecursionHelper.prepareParentNode(
+						documentModelSearchService, enumRootNode, pointerRelativeToBase), enumValue));
 			}
 		});
 
@@ -119,7 +132,7 @@ public class SearchDataBuildHelper {
 		appendEnumValues(result, localizedEnumValues);
 		result.append(ModelConstants.FIELD_SEPARATOR);
 
-		return result.toString();
+		return new SearchIndexData(result.toString(), DocumentSearchIndexBehaviour.OBJECT_MAPPER.writeValueAsString(enumRootNode));
 	}
 
 	private static void appendFieldValues(StringBuilder result, Map<String, Set<String>> values) {
@@ -143,10 +156,10 @@ public class SearchDataBuildHelper {
 	}
 
 	private static void addLocalizedEnumValues(IEnumerationType enumType, String path, String fieldValue,
-		Map<String, Set<ILocalizedTextMap>> localizedValues) {
-		enumType.getValues().stream()
-			.filter(v -> v.getValue().equals(fieldValue))
-			.findAny()
+		Map<String, Set<ILocalizedTextMap>> localizedValues, Map<String, Map<String, IEnumerationType.IEnumValue>> enumValuesByPath) {
+		Map<String, IEnumerationType.IEnumValue> valuesByValue = enumValuesByPath.computeIfAbsent(path,
+			p -> DocumentSearchIndexHelper.indexEnumValuesByValue(enumType));
+		Optional.ofNullable(valuesByValue.get(fieldValue))
 			.ifPresent(iEnumValue -> localizedValues.computeIfAbsent(path, k -> new HashSet<>()).add(iEnumValue.getLabel()));
 	}
 

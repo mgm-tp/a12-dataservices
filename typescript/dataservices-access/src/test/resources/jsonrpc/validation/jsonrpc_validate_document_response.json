@@ -1,24 +1,32 @@
 {
 	"jsonrpc": "2.0",
 	"id": "ValidateDocument",
-	"result": {
-		"validationErrors": [
-			{
-				"errorText": "Field name cannot be empty",
-				"errorCode": "Error rule_f06c8",
-				"messageType": "OMISSION_ERROR",
-				"rulePath": "/ContractRoot/ContractName",
-				"referencedFields": ["/ContractRoot[1]/ContractName[1]"],
-				"severityType": "ERROR"
-			},
-			{
-				"errorText": "Field price cannot be empty",
-				"errorCode": "Error rule_9fa93",
-				"messageType": "OMISSION_ERROR",
-				"rulePath": "/ContractRoot/ContractValue",
-				"referencedFields": ["/ContractRoot[1]/ContractValue[1]"],
-				"severityType": "ERROR"
-			}
-		]
-	}
+	"result": [
+		{
+			"errorText": "Field name cannot be empty",
+			"errorCode": "Error rule_f06c8",
+			"messageType": "OMISSION_ERROR",
+			"severityType": "ERROR",
+			"rulePath": "/ContractRoot/ContractNameFilled",
+			"errorFieldPointer": "/ContractRoot[1]/ContractName[1]",
+			"referencedFieldsPointers": [
+				"/ContractRoot[1]/ContractName[1]"
+			],
+			"refOmissionErrorResponsiblePointers": [],
+			"errorTextKey": "documentModel.ruleErrorMessage.Contract.ContractRoot.ContractNameFilled"
+		},
+		{
+			"errorText": "Field price cannot be empty",
+			"errorCode": "Error rule_9fa93",
+			"messageType": "OMISSION_ERROR",
+			"severityType": "ERROR",
+			"rulePath": null,
+			"errorFieldPointer": "/ContractRoot[1]/ContractValue[1]",
+			"referencedFieldsPointers": [
+				"/ContractRoot[1]/ContractValue[1]"
+			],
+			"refOmissionErrorResponsiblePointers": [],
+			"errorTextKey": null
+		}
+	]
 }

@@ -34,13 +34,16 @@ import { strictEqual } from "node:assert/strict";
 import { LoadAttachmentUrlJsonRpc2 } from "../Attachment/index.js";
 import {
 	AddDocumentJsonRpc2Response,
+	CopyDocumentJsonRpc2Response,
 	DocumentJsonRpc2Request,
+	DocumentValidationError,
 	GetDocumentJsonRpc2Response,
 	ModifyJsonRpc2Response,
 	ValidateDocumentJsonRpc2Response
 } from "../Document/index.js";
 import { JsonRpc2Request } from "../json-rpc/index.js";
 
+import { loadResource } from "./utils/ObjectUtils.js";
 import {
 	addDocumentRequest,
 	copyDocumentRequest,
@@ -134,6 +137,120 @@ suite("JSON-RPC Document Tests", () => {
 		});
 	});
 
+	suite("Copy Document response", () => {
+		const copyResponse = {
+			jsonrpc: "2.0",
+			id: "CopyDocument",
+			result: {
+				docRef: "Contract/2",
+				validationResults: []
+			}
+		};
+
+		test("accepts a well formed copy response", () => {
+			strictEqual(
+				CopyDocumentJsonRpc2Response.isInstance(copyResponse),
+				true,
+				"Copy Document response should be recognized!"
+			);
+		});
+
+		test("accepts a copy response from a server without validationResults", () => {
+			strictEqual(
+				CopyDocumentJsonRpc2Response.isInstance({
+					jsonrpc: "2.0",
+					id: "CopyDocument",
+					result: { docRef: "Contract/2" }
+				}),
+				true,
+				"Copy Document response without validation results should still be recognized!"
+			);
+		});
+
+		test("rejects a null or empty result", () => {
+			strictEqual(
+				CopyDocumentJsonRpc2Response.isInstance({ ...copyResponse, result: null }),
+				false,
+				"Copy Document response with a null result should not be recognized!"
+			);
+			strictEqual(
+				CopyDocumentJsonRpc2Response.isInstance({ ...copyResponse, result: {} }),
+				false,
+				"Copy Document response without docRef should not be recognized!"
+			);
+		});
+
+		test("rejects a malformed validationResults", () => {
+			strictEqual(
+				CopyDocumentJsonRpc2Response.isInstance({
+					...copyResponse,
+					result: { docRef: "Contract/2", validationResults: [{ errorText: "incomplete" }] }
+				}),
+				false,
+				"Copy Document response with a malformed validation entry should not be recognized!"
+			);
+		});
+	});
+
+	suite("Add Document validation results", () => {
+		const addResponse = {
+			jsonrpc: "2.0",
+			id: "AddDocument",
+			result: {
+				docRef: "Contract/1",
+				validationResults: [
+					{
+						errorText: "Campaign not active",
+						errorCode: "Error rule_c418d",
+						messageType: "VALUE_ERROR",
+						severityType: "WARNING",
+						referencedFieldsPointers: [],
+						errorFieldPointer: "/CampaignDetails[1]/Status[1]"
+					}
+				]
+			}
+		};
+
+		test("accepts a populated validationResults", () => {
+			strictEqual(
+				AddDocumentJsonRpc2Response.isInstance(addResponse),
+				true,
+				"Add Document response carrying validation results should be recognized!"
+			);
+		});
+
+		test("accepts an omitted validationResults from an older server", () => {
+			strictEqual(
+				AddDocumentJsonRpc2Response.isInstance({
+					jsonrpc: "2.0",
+					id: "AddDocument",
+					result: { docRef: "Contract/1" }
+				}),
+				true,
+				"Add Document response without validation results should still be recognized!"
+			);
+		});
+
+		test("rejects a null result", () => {
+			strictEqual(
+				AddDocumentJsonRpc2Response.isInstance({ ...addResponse, result: null }),
+				false,
+				"Add Document response with a null result should not be recognized!"
+			);
+		});
+
+		test("rejects a malformed validationResults", () => {
+			strictEqual(
+				AddDocumentJsonRpc2Response.isInstance({
+					...addResponse,
+					result: { docRef: "Contract/1", validationResults: "garbage" }
+				}),
+				false,
+				"Add Document response with a non array validationResults should not be recognized!"
+			);
+		});
+	});
+
 	suite("ModifyDocumentRequest::OK", () => {
 		test("Request", () => {
 			strictEqual(
@@ -155,13 +272,19 @@ suite("JSON-RPC Document Tests", () => {
 			const rpcResponse = {
 				jsonrpc: "2.0",
 				id: "ModifyDocument",
-				result: {}
+				result: { validationResults: [] }
 			};
 
 			strictEqual(
 				ModifyJsonRpc2Response.isInstance(rpcResponse),
 				true,
 				"Modify Document response was not recognized!"
+			);
+
+			strictEqual(
+				ModifyJsonRpc2Response.isInstance({ jsonrpc: "2.0", id: "ModifyDocument", result: {} }),
+				false,
+				"Modify Document response with a result lacking validationResults should not be valid!"
 			);
 
 			const responseWithoutResult = { jsonrpc: "2.0", id: "ModifyDocument" };
@@ -179,6 +302,169 @@ suite("JSON-RPC Document Tests", () => {
 				ModifyJsonRpc2Response.isInstance(responseWithError),
 				false,
 				"Modify Document response should not be valid with both result and error fields!"
+			);
+		});
+
+		test("ModifyJsonRpc2Response.isInstance accepts a populated result", () => {
+			const responseWithValidationResults = {
+				jsonrpc: "2.0",
+				id: "ModifyDocument",
+				result: {
+					validationResults: [
+						{
+							errorText: "Field name should not be empty",
+							errorCode: "Error rule_c418d",
+							messageType: "VALUE_ERROR",
+							rulePath: "/ContractRoot[1]/ContractName[1]",
+							referencedFieldsPointers: ["/ContractRoot[1]/ContractName[1]"],
+							severityType: "WARNING",
+							errorFieldPointer: "/ContractRoot[1]/ContractName[1]"
+						}
+					]
+				}
+			};
+
+			strictEqual(
+				ModifyJsonRpc2Response.isInstance(responseWithValidationResults),
+				true,
+				"Modify Document response with validation results should be recognized!"
+			);
+		});
+
+		test("ModifyJsonRpc2Response.isInstance accepts a null result", () => {
+			const responseWithNullResult = { jsonrpc: "2.0", id: "ModifyDocument", result: null };
+
+			strictEqual(
+				ModifyJsonRpc2Response.isInstance(responseWithNullResult),
+				true,
+				"Modify Document response of an older server returning null should still be recognized!"
+			);
+		});
+
+		test("DocumentValidationError.isInstance accepts a real server payload", () => {
+			const serverPayload = {
+				errorText: "Field name should not be empty",
+				errorCode: "Error rule_f06c8",
+				messageType: "VALUE_ERROR",
+				severityType: "WARNING",
+				rulePath: "/ContractRoot/ContractNameFilled",
+				referencedFieldsPointers: ["/ContractRoot[1]/ContractName[1]"],
+				errorFieldPointer: "/ContractRoot[1]/ContractName[1]",
+				refOmissionErrorResponsiblePointers: ["/ContractRoot[1]"],
+				errorTextKey: "documentModel.ruleErrorMessage.Contract.ContractRoot.ContractNameFilled"
+			};
+
+			strictEqual(
+				DocumentValidationError.isInstance(serverPayload),
+				true,
+				"A real server validation payload should be recognized!"
+			);
+		});
+
+		test("DocumentValidationError.isInstance accepts a payload without optional pointers", () => {
+			const payloadWithoutOptionalPointers = {
+				errorText: "Field name should not be empty",
+				errorCode: "Error rule_c418d",
+				messageType: "VALUE_ERROR",
+				rulePath: "/ContractRoot[1]/ContractName[1]",
+				referencedFieldsPointers: [],
+				severityType: "WARNING"
+			};
+
+			strictEqual(
+				DocumentValidationError.isInstance(payloadWithoutOptionalPointers),
+				true,
+				"A validation payload without the optional pointer fields should be recognized!"
+			);
+		});
+
+		test("DocumentValidationError.isInstance accepts explicit nulls for the nullable fields", () => {
+			// the server DTO carries no @JsonInclude, so an unset value arrives as null rather than absent
+			const payloadWithExplicitNulls = {
+				errorText: "Field name should not be empty",
+				errorCode: "Error rule_c418d",
+				messageType: "VALUE_ERROR",
+				severityType: "WARNING",
+				referencedFieldsPointers: [],
+				rulePath: null,
+				errorFieldPointer: null,
+				refOmissionErrorResponsiblePointers: null,
+				errorTextKey: null
+			};
+
+			strictEqual(
+				DocumentValidationError.isInstance(payloadWithExplicitNulls),
+				true,
+				"A validation payload with explicit nulls should be recognized!"
+			);
+		});
+
+		test("DocumentValidationError.isInstance rejects a severity outside the enum", () => {
+			strictEqual(
+				DocumentValidationError.isInstance({
+					errorText: "Field name should not be empty",
+					errorCode: "Error rule_c418d",
+					messageType: "VALUE_ERROR",
+					severityType: "FATAL",
+					referencedFieldsPointers: []
+				}),
+				false,
+				"A severity that is not an IMessage.Severity constant should not be recognized!"
+			);
+		});
+
+		test("DocumentValidationError.isInstance rejects a message type outside the enum", () => {
+			strictEqual(
+				DocumentValidationError.isInstance({
+					errorText: "Field name should not be empty",
+					errorCode: "Error rule_c418d",
+					messageType: "ERROR",
+					severityType: "WARNING",
+					referencedFieldsPointers: []
+				}),
+				false,
+				"A message type that is not an IMessage.MessageType constant should not be recognized!"
+			);
+		});
+
+		test("DocumentValidationError.isInstance rejects a wrongly typed nullable field", () => {
+			const payloadWithWrongRulePathType = {
+				errorText: "Field name should not be empty",
+				errorCode: "Error rule_c418d",
+				messageType: "VALUE_ERROR",
+				severityType: "WARNING",
+				referencedFieldsPointers: [],
+				rulePath: 42
+			};
+
+			strictEqual(
+				DocumentValidationError.isInstance(payloadWithWrongRulePathType),
+				false,
+				"A validation payload with a non string rulePath should not be recognized!"
+			);
+		});
+
+		test("ModifyJsonRpc2Response.isInstance rejects a null validationResults", () => {
+			strictEqual(
+				ModifyJsonRpc2Response.isInstance({
+					jsonrpc: "2.0",
+					id: "ModifyDocument",
+					result: { validationResults: null }
+				}),
+				false,
+				"Modify Document response with a null validationResults should not be recognized!"
+			);
+		});
+
+		test("ModifyJsonRpc2Response.isInstance rejects malformed validation entries", () => {
+			strictEqual(
+				ModifyJsonRpc2Response.isInstance({
+					jsonrpc: "2.0",
+					id: "ModifyDocument",
+					result: { validationResults: [{ errorText: "incomplete" }] }
+				}),
+				false,
+				"Modify Document response with a malformed validation entry should not be recognized!"
 			);
 		});
 	});
@@ -297,18 +583,17 @@ suite("JSON-RPC Document Tests", () => {
 			const validateDocumentResponse = {
 				jsonrpc: "2.0",
 				id: "ValidateDocument",
-				result: {
-					validationErrors: [
-						{
-							errorText: "Field name cannot be empty",
-							errorCode: "VALIDATION_ERROR",
-							messageType: "ERROR",
-							rulePath: "/ContractRoot/ContractName",
-							referencedFields: ["/ContractRoot/ContractName"],
-							severityType: "ERROR"
-						}
-					]
-				}
+				// VALIDATE_DOCUMENT returns the messages as the result itself, not wrapped in an object
+				result: [
+					{
+						errorText: "Field name cannot be empty",
+						errorCode: "Error rule_f06c8",
+						messageType: "OMISSION_ERROR",
+						rulePath: "/ContractRoot[1]/ContractName[1]",
+						referencedFieldsPointers: ["/ContractRoot[1]/ContractName[1]"],
+						severityType: "ERROR"
+					}
+				]
 			};
 
 			strictEqual(
@@ -320,7 +605,7 @@ suite("JSON-RPC Document Tests", () => {
 			strictEqual(
 				ValidateDocumentJsonRpc2Response.isInstance({ ...validateDocumentResponse, result: {} }),
 				false,
-				"Check invalid response (no validationErrors)"
+				"Check invalid response (result is not an array)"
 			);
 
 			const responseWithoutResult = { jsonrpc: "2.0", id: "ValidateDocument" };
@@ -330,29 +615,25 @@ suite("JSON-RPC Document Tests", () => {
 				"Validate Document response without result field should not be valid"
 			);
 
-			const responseWithWrongValidationErrorsType = {
-				...validateDocumentResponse,
-				result: { validationErrors: "not an array" }
-			};
 			strictEqual(
-				ValidateDocumentJsonRpc2Response.isInstance(responseWithWrongValidationErrorsType),
+				ValidateDocumentJsonRpc2Response.isInstance({
+					...validateDocumentResponse,
+					result: [{ errorText: "incomplete" }]
+				}),
 				false,
-				"Validate Document response with wrong validationErrors type should not be valid"
+				"Check invalid response (array with a malformed validation entry)"
 			);
 
-			const responseWithInvalidValidationError = {
-				...validateDocumentResponse,
-				result: {
-					validationErrors: [
-						{ errorText: "Missing fields" } // Missing required fields
-					]
-				}
-			};
-			strictEqual(
-				ValidateDocumentJsonRpc2Response.isInstance(responseWithInvalidValidationError),
-				false,
-				"Validate Document response with invalid validation error should not be valid"
+			// the recorded server payload, so the guard is checked against real data and not only inline fixtures
+			const recordedResponse = loadResource(
+				"./src/test/resources/jsonrpc/validation/jsonrpc_validate_document_response.json"
 			);
+			strictEqual(
+				ValidateDocumentJsonRpc2Response.isInstance(recordedResponse),
+				true,
+				"The recorded VALIDATE_DOCUMENT payload should be recognized!"
+			);
+			strictEqual(recordedResponse.result.length, 2, "The recorded payload carries two messages");
 
 			const responseWithError = {
 				...validateDocumentResponse,

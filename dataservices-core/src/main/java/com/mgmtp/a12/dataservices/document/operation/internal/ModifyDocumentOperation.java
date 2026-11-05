@@ -31,7 +31,9 @@
  */
 package com.mgmtp.a12.dataservices.document.operation.internal;
 
+import java.util.ArrayList;
 import java.util.Locale;
+import java.util.List;
 
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,7 +41,9 @@ import tools.jackson.databind.JsonNode;
 import com.googlecode.jsonrpc4j.JsonRpcParam;
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
+import com.mgmtp.a12.dataservices.document.DocumentModificationResult;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
+import com.mgmtp.a12.dataservices.document.DocumentReport;
 import com.mgmtp.a12.dataservices.document.DocumentService;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterRepositoryLoadEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeRepositorySaveEvent;
@@ -58,7 +62,8 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Update the content of the document.
  *
- * The operation fires the following events during document modification: <<events,`DocumentBeforeUpdateEvent, DocumentAfterUpdateEvent, DocumentAfterRepositoryLoadEvent`>>.
+ * The operation fires the following events during document modification:
+ * xref:events[`DocumentBeforeUpdateEvent`, `DocumentAfterUpdateEvent`, `DocumentAfterRepositoryLoadEvent`].
  */
 @Slf4j
 @RemoteOperation(name = CoreOperationConstants.MODIFY_DOCUMENT_OPERATION, group = CoreOperationConstants.DOCUMENT_OPERATIONS_GROUP)
@@ -72,16 +77,17 @@ public class ModifyDocumentOperation extends AbstractDocumentOperation {
 	}
 
 	/**
-	 * @param documentReference The reference to the document that should be updated in the format `DocumentModel/DocumentId`.
+	 * @param docRef The reference to the document that should be updated in the format `DocumentModel/DocumentId`.
 	 * @param documentContent A document in JSON format.
 	 * @param locale The locale against which the document will be validated (language of the locale must be present in
 	 * the language definition of the document model).
 	 * @event {@link DocumentBeforeRepositorySaveEvent}
 	 * @event {@link DocumentAfterRepositoryUpdateEvent}
 	 * @event {@link DocumentAfterRepositoryLoadEvent}
+	 * @return The non-error validation results produced while saving the document; never null.
 	 */
 	@Transactional
-	public void rpc(@JsonRpcParam("docRef") String docRef,
+	public DocumentModificationResult rpc(@JsonRpcParam("docRef") String docRef,
 		@NonNull @JsonRpcParam("document") JsonNode documentContent, @JsonRpcParam("locale") Locale locale) {
 		DocumentReference documentReference = RpcDocRefParser.parseDocRef(docRef);
 		log.debug("{} called with parameters [docRef={}, locale={}]",
@@ -92,7 +98,9 @@ public class ModifyDocumentOperation extends AbstractDocumentOperation {
 		try {
 			DocumentV2 document = documentSupport.convertJSONToDocument(documentReference.getDocumentModelName(), documentContent, documentReference);
 
-			documentService.update(documentReference, document, locale);
+			List<DocumentReport> reports = new ArrayList<>();
+			documentService.update(documentReference, document, locale, reports::add);
+			return new DocumentModificationResult(validationResultsOf(reports));
 		} catch (NotFoundException notFoundEx) {
 			throw RpcExceptionSupport.createException(notFoundEx.getCode(), ExceptionKeys.MODIFY_DOCUMENT_NOT_FOUND_ERROR_KEY,
 				"Document [%s] was not found".formatted(documentReference),

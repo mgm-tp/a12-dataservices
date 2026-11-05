@@ -31,8 +31,10 @@
  */
 package com.mgmtp.a12.dataservices.autoconfigure;
 
+import java.util.List;
 import java.util.Locale;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -42,12 +44,16 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.PropertySource;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.mgmtp.a12.dataservices.autoconfigure.kernel.internal.KernelPropertiesTransientFieldsBridge;
 import com.mgmtp.a12.dataservices.cdd.internal.CddSkeletonFactory;
 import com.mgmtp.a12.dataservices.client.rpc.RequestBuilderFactory;
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
@@ -55,7 +61,7 @@ import com.mgmtp.a12.dataservices.common.anonymizing.RuntimeSwitchingAnonymizer;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.configuration.ExposePropertiesToActuator;
 import com.mgmtp.a12.dataservices.configuration.internal.ConfigurationPropertiesData;
-import com.mgmtp.a12.dataservices.configuration.internal.MonitorPropertiesData;
+import com.mgmtp.a12.dataservices.configuration.internal.MonitoredPropertiesData;
 import com.mgmtp.a12.dataservices.configuration.internal.validation.validator.JsonRpcPropertiesValidator;
 import com.mgmtp.a12.dataservices.document.IDataServicesDocumentMetadataExtractor;
 import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocumentMetadataExtractor;
@@ -64,6 +70,7 @@ import com.mgmtp.a12.dataservices.document.persistence.internal.AggregatedDocume
 import com.mgmtp.a12.dataservices.document.persistence.internal.DefaultDocumentService;
 import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
 import com.mgmtp.a12.dataservices.initialization.internal.ModelImportConfiguration;
+import com.mgmtp.a12.dataservices.kernel.configuration.KernelConfiguration;
 import com.mgmtp.a12.dataservices.model.document.IValidationCodeProvider;
 import com.mgmtp.a12.dataservices.model.document.internal.ValidationCodeGenerator;
 import com.mgmtp.a12.dataservices.model.internal.DataServicesDocumentDynamicServiceConfig;
@@ -76,31 +83,29 @@ import com.mgmtp.a12.dataservices.query.internal.marshalling.QuerySubtypeProvide
 import com.mgmtp.a12.dataservices.relationship.internal.DefaultRelationshipValidationSupport;
 import com.mgmtp.a12.dataservices.utils.internal.GenericUtils;
 import com.mgmtp.a12.dataservices.relationship.factory.RelationshipLinkFactory;
+import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.internal.DefaultRelationshipLinkFactory;
 import com.mgmtp.a12.dataservices.relationship.internal.DefaultRelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.internal.DocumentDeletionListener;
-import com.mgmtp.a12.dataservices.relationship.internal.ranks.RelationshipRankService;
+import com.mgmtp.a12.dataservices.relationship.internal.ranks.AggregatedLinkOrderRepository;
+import com.mgmtp.a12.dataservices.relationship.internal.ranks.DefaultLinkOrderRepository;
+import com.mgmtp.a12.dataservices.relationship.internal.ranks.DefaultRelationshipRankService;
+import com.mgmtp.a12.dataservices.relationship.rank.LinkOrderRepository;
+import com.mgmtp.a12.dataservices.relationship.rank.RelationshipRankService;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModelSerializer;
 import com.mgmtp.a12.dataservices.relationship.model.internal.DefaultRelationshipModelSerializer;
-import com.mgmtp.a12.dataservices.relationship.persistence.internal.DefaultRelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.relationship.persistence.RelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.repository.RelationshipLinkJpaRepository;
 import com.mgmtp.a12.dataservices.relationship.validation.RelationshipValidationSupport;
 import com.mgmtp.a12.dataservices.rpc.internal.marshalling.DataServicesJacksonModule;
 import com.mgmtp.a12.dataservices.state.VersionInfo;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
-import com.mgmtp.a12.kernel.md.document.apiV2.services.IDocumentV2Serializer;
 import com.mgmtp.a12.kernel.md.facade.DocumentModelServiceFactory;
-import com.mgmtp.a12.kernel.md.facade.DocumentRtServiceFactory;
-import com.mgmtp.a12.kernel.md.facade.DocumentServiceFactory;
 import com.mgmtp.a12.kernel.md.model.a12internal.services.DocumentModelService;
 import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
-import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelResolver;
-import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelSerializer;
 import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelService;
 import com.mgmtp.a12.kernel.md.model.api.services.IValidationCodeGeneratorConfig;
-import com.mgmtp.a12.kernel.md.rt.api.IDocumentRtService;
 import com.mgmtp.a12.kernel.md.rt.api.IDocumentServiceConfig;
 import com.mgmtp.a12.model.header.DefaultHeaderParser;
 import com.mgmtp.a12.model.header.HeaderParser;
@@ -121,13 +126,34 @@ import tools.jackson.databind.module.SimpleModule;
  *
  * Registers core factories and services for document models, serialization, anonymization,
  * relationship handling, Jackson customization, and auxiliary infrastructure beans.
+ *
+ * The inner {@link DocumentModelServiceFactoryConfiguration} member class is intentional: Spring
+ * processes member classes before `@Import`-ed classes, so the DataServices-specific
+ * {@link DocumentModelServiceFactory} is registered before {@link KernelConfiguration}'s
+ * `@ConditionalOnMissingBean` default is evaluated, ensuring the caching subclass wins.
  */
+@Import(KernelConfiguration.class)
 @RequiredArgsConstructor
 @PropertySource({ "classpath:dataservices-common_jpa.properties",
 	"classpath:dataservices-common_quartz.properties", "classpath:dataservices-common_cache.properties",
 	"classpath:dataservices-common_liquibase.properties", "classpath:services-version.properties" })
 @EnableScheduling @EnableCaching
 @Configuration public class DataServicesCoreAutoconfiguration {
+
+	/**
+	 * Registers the DataServices-specific {@link DocumentModelServiceFactory} as a member class so
+	 * that it is processed before `@Import`-ed {@link KernelConfiguration}, causing the kernel's
+	 * `@ConditionalOnMissingBean` default to back off in favour of this caching subclass.
+	 */
+	@Configuration
+	static class DocumentModelServiceFactoryConfiguration {
+
+		@ConditionalOnMissingBean
+		@Bean
+		public DocumentModelServiceFactory documentModelServiceFactory() {
+			return new DataServicesDocumentModelServiceFactory();
+		}
+	}
 
 	@Value("${groupId}")
 	private String groupId;
@@ -154,51 +180,8 @@ import tools.jackson.databind.module.SimpleModule;
 		return new ConfigurationPropertiesData(applicationContext);
 	}
 
-	@Bean MonitorPropertiesData monitorPropertiesData(ApplicationContext applicationContext, ConfigurableEnvironment environment) {
-		return new MonitorPropertiesData(applicationContext, environment);
-	}
-
-	/**
-	 * Creates the {@link IDocumentModelService}.
-	 *
-	 * @param documentModelServiceFactory Factory for document model services.
-	 * @return The {@link IDocumentModelService}.
-	 */
-	@Bean public IDocumentModelService iDocumentModelService(DocumentModelServiceFactory documentModelServiceFactory) {
-		return documentModelServiceFactory.createDocumentModelService();
-	}
-
-	/**
-	 * Provides the {@link DocumentModelServiceFactory}.
-	 * The actual instance is a `DataServicesDocumentModelServiceFactory`, which extends
-	 * `DocumentModelServiceFactory` solely to add `@Cacheable` behavior to
-	 * `createDocumentModelSearchService`.
-	 *
-	 * @return A `DataServicesDocumentModelServiceFactory` instance typed as {@link DocumentModelServiceFactory}.
-	 * @see DataServicesDocumentModelServiceFactory
-	 */
-	@Bean public DocumentModelServiceFactory documentModelServiceFactory() {
-		return new DataServicesDocumentModelServiceFactory();
-	}
-
-	/**
-	 * Creates the {@link IDocumentModelSerializer}.
-	 *
-	 * @param documentServiceFactory Factory to create the serializer.
-	 * @return The {@link IDocumentModelSerializer}.
-	 */
-	@Bean public IDocumentModelSerializer documentModelSerializer(DocumentModelServiceFactory documentServiceFactory) {
-		return documentServiceFactory.createDocumentModelSerializer();
-	}
-
-	/**
-	 * Provides the {@link DocumentRtServiceFactory}.
-	 *
-	 * @param documentModelResolver Resolver for document models.
-	 * @return The {@link DocumentRtServiceFactory}.
-	 */
-	@Bean public DocumentRtServiceFactory documentRtServiceFactory(IDocumentModelResolver documentModelResolver) {
-		return new DocumentRtServiceFactory(documentModelResolver);
+	@Bean MonitoredPropertiesData monitorPropertiesData(ApplicationContext applicationContext, ConfigurableEnvironment environment) {
+		return new MonitoredPropertiesData(applicationContext, environment);
 	}
 
 	/**
@@ -235,48 +218,6 @@ import tools.jackson.databind.module.SimpleModule;
 		IValidationCodeGeneratorConfig validationCodeGeneratorConfig, IModelLoader<IDocumentModel> documentModelLoader) {
 		return new ValidationCodeGenerator(iDocumentModelService, validationCodeGeneratorConfig, documentModelLoader);
 	}
-
-	/**
-	 * Creates the {@link IDocumentRtService} from the given factory and service config.
-	 *
-	 * @param documentRtServiceFactory Factory that builds RT services.
-	 * @param documentServiceConfig Dynamic service configuration.
-	 * @return The {@link IDocumentRtService}.
-	 */
-	@Bean public IDocumentRtService iDocumentRtService(DocumentRtServiceFactory documentRtServiceFactory,
-		IDocumentServiceConfig documentServiceConfig) {
-		return documentRtServiceFactory.createDocumentRtService(documentServiceConfig);
-	}
-
-	/**
-	 * Exposes configuration for validation code generation.
-	 *
-	 * @return The {@link IValidationCodeGeneratorConfig}.
-	 */
-	@Bean public IValidationCodeGeneratorConfig validationCodeGeneratorConfig() {
-		return () -> IValidationCodeGeneratorConfig.ProgrammingLanguage.JAVASCRIPT;
-	}
-
-	/**
-	 * Provides the {@link DocumentServiceFactory}.
-	 *
-	 * @param documentModelResolver Resolver for document models.
-	 * @return The {@link DocumentServiceFactory}.
-	 */
-	@Bean public DocumentServiceFactory documentServiceFactory(IDocumentModelResolver documentModelResolver) {
-		return new DocumentServiceFactory(documentModelResolver);
-	}
-
-	/**
-	 * Creates the {@link IDocumentV2Serializer}.
-	 *
-	 * @param documentServiceFactory Factory to create serializers.
-	 * @return The {@link IDocumentV2Serializer}.
-	 */
-	@Bean public IDocumentV2Serializer documentV2Serializer(DocumentServiceFactory documentServiceFactory) {
-		return documentServiceFactory.createDocumentV2Serializer();
-	}
-
 
 	/**
 	 * Provides internal document model service implementation.
@@ -431,7 +372,10 @@ import tools.jackson.databind.module.SimpleModule;
 
 
 	/**
-	 * Provides the {@link DefaultRelationshipLinkService}.
+	 * Provides the {@link RelationshipLinkService}.
+	 *
+	 * Exposed under its interface type so that callers — inside and outside Data Services — depend on
+	 * {@link RelationshipLinkService} rather than on the implementation class.
 	 *
 	 * @param repository Repository for relationship links.
 	 * @param relationshipLinkFactory Factory creating relationship links.
@@ -440,16 +384,18 @@ import tools.jackson.databind.module.SimpleModule;
 	 * @param properties Core properties controlling relationship behavior.
 	 * @param eventPublisher Publishes relationship events.
 	 * @param defaultDocumentService Default document service.
-	 * @return The {@link DefaultRelationshipLinkService}.
+	 * @param relationshipValidationSupport Validation support for relationship links.
+	 * @return The {@link RelationshipLinkService}.
 	 */
-	@Bean public DefaultRelationshipLinkService relationshipLinkService(
+	@Bean public RelationshipLinkService relationshipLinkService(
 		RelationshipLinkRepository repository,
 		RelationshipLinkFactory relationshipLinkFactory,
 		RelationshipModelLoader modelLoader,
 		DocumentSupport documentSupport,
 		DataServicesCoreProperties properties,
 		ApplicationEventPublisher eventPublisher,
-		DefaultDocumentService defaultDocumentService
+		DefaultDocumentService defaultDocumentService,
+		RelationshipValidationSupport relationshipValidationSupport
 	) {
 		return new DefaultRelationshipLinkService(
 			repository,
@@ -458,7 +404,8 @@ import tools.jackson.databind.module.SimpleModule;
 			documentSupport,
 			properties,
 			eventPublisher,
-			defaultDocumentService);
+			defaultDocumentService,
+			relationshipValidationSupport);
 	}
 
 	/**
@@ -468,7 +415,7 @@ import tools.jackson.databind.module.SimpleModule;
 	 * @param relationshipLinkJpaRepository JPA repository for relationship links.
 	 * @return The {@link DocumentDeletionListener}.
 	 */
-	@Bean public DocumentDeletionListener documentDeletionListener(DefaultRelationshipLinkService relationshipLinkService,
+	@Bean public DocumentDeletionListener documentDeletionListener(RelationshipLinkService relationshipLinkService,
 		RelationshipLinkJpaRepository relationshipLinkJpaRepository) {
 		return new DocumentDeletionListener(relationshipLinkService, relationshipLinkJpaRepository, dataServicesCoreProperties());
 	}
@@ -488,19 +435,54 @@ import tools.jackson.databind.module.SimpleModule;
 	}
 
 	/**
-	 * Provides the {@link RelationshipRankService}.
+	 * Provides the Data Services {@link LinkOrderRepository}, which reads the link order from the relationship link
+	 * repository.
+	 *
+	 * Registered at the lowest precedence and accepting every relationship model, so that an implementation
+	 * contributed by a project — which supports only the models it stores itself — is always consulted first.
 	 *
 	 * @param relationshipLinkRepository Repository for relationship links.
+	 * @return The default {@link LinkOrderRepository}.
+	 */
+	@Order(Ordered.LOWEST_PRECEDENCE)
+	@Bean public LinkOrderRepository dataServicesLinkOrderRepository(RelationshipLinkRepository relationshipLinkRepository) {
+		return new DefaultLinkOrderRepository(relationshipLinkRepository);
+	}
+
+	/**
+	 * Provides the routed view over all registered {@link LinkOrderRepository} implementations.
+	 *
+	 * Not a {@link LinkOrderRepository} itself, so it can be injected unambiguously alongside the implementations
+	 * it routes to.
+	 *
+	 * @param linkOrderRepositories All registered link-order repositories, in `@Order` precedence.
+	 * @return The {@link AggregatedLinkOrderRepository}.
+	 */
+	@Bean public AggregatedLinkOrderRepository aggregatedLinkOrderRepository(List<LinkOrderRepository> linkOrderRepositories) {
+		return new AggregatedLinkOrderRepository(linkOrderRepositories);
+	}
+
+	/**
+	 * Provides the {@link RelationshipRankService}.
+	 *
+	 * The ranking algorithm belongs to Data Services and is not meant to be replaced: a project that stores
+	 * relationship links itself contributes a {@link LinkOrderRepository}, which is enough to have this service
+	 * rank the links of that store.
+	 *
+	 * @param aggregatedLinkOrderRepository The routed view over all registered link-order repositories.
+	 * @param relationshipLinkRepository Repository for relationship links, for the rank sequence only.
 	 * @param dataServicesCoreProperties Configuration properties.
 	 * @param relationshipModelLoader Loader for relationship models, used to inspect the `ordered` flag per role.
 	 * @return The {@link RelationshipRankService}.
 	 */
 	@Bean public RelationshipRankService relationshipRankService(
-		DefaultRelationshipLinkRepository relationshipLinkRepository,
+		AggregatedLinkOrderRepository aggregatedLinkOrderRepository,
+		RelationshipLinkRepository relationshipLinkRepository,
 		DataServicesCoreProperties dataServicesCoreProperties,
 		IModelLoader<RelationshipModel> relationshipModelLoader
 	) {
-		return new RelationshipRankService(relationshipLinkRepository, dataServicesCoreProperties, relationshipModelLoader);
+		return new DefaultRelationshipRankService(aggregatedLinkOrderRepository, relationshipLinkRepository,
+			dataServicesCoreProperties, relationshipModelLoader);
 	}
 
 	/**
@@ -536,6 +518,19 @@ import tools.jackson.databind.module.SimpleModule;
 		return new JsonRpcPropertiesValidator();
 	}
 
+	/**
+	 * Provides the {@link KernelPropertiesTransientFieldsBridge} that maps the deprecated
+	 * `mgmtp.a12.dataservices.documents.persistTransientFields.enabled` to the new
+	 * `mgmtp.a12.kernel.document.serialization.skipTransientFields.enabled` when the new key is not
+	 * explicitly configured.
+	 *
+	 * @param coreProperties provider of the current {@link DataServicesCoreProperties}.
+	 * @return the {@link KernelPropertiesTransientFieldsBridge}.
+	 */
+	@Bean
+	public static KernelPropertiesTransientFieldsBridge kernelPropertiesTransientFieldsBridge(ObjectProvider<DataServicesCoreProperties> coreProperties) {
+		return new KernelPropertiesTransientFieldsBridge(coreProperties::getObject);
+	}
 
 	@Bean Locale defautlLocale() {
 		return Locale.US;

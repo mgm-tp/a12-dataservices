@@ -168,7 +168,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(order))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: Results should be ordered by partner Name (Engine*, First, Second, then NULL)
 		Assert.assertNotNull(result);
@@ -229,7 +229,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(order))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: Results should be ordered: NULL, Second, First, Engine*
 		Assert.assertNotNull(result);
@@ -286,7 +286,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(order))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: Query should succeed (actual ordering depends on test data)
 		Assert.assertNotNull(result);
@@ -325,7 +325,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(order))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: Query should succeed with case-insensitive sorting
 		Assert.assertNotNull(result);
@@ -365,7 +365,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(order))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: contract2 (partnerA 2020) before contract3 (partnerB 2022) before contract1 (partnerC 2024)
 		Assert.assertNotNull(result);
@@ -418,7 +418,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(order))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: contract2 (partnerA 2020) before contract3 (partnerB 2021) before contract1 (partnerC 2023)
 		Assert.assertNotNull(result);
@@ -470,7 +470,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(order))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: code-sorted order (ASC): "100%" < "20%" < "80%"  (lexicographic by code string)
 		Assert.assertNotNull(result);
@@ -524,7 +524,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(order))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: numeric order (ASC): 1 < 9 < 10 (NOT lexicographic 1, 10, 9)
 		Assert.assertNotNull(result);
@@ -563,7 +563,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.build();
 
 		// When / Then: query succeeds (no QueryValidationException)
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot, null);
 		Assert.assertNotNull(result);
 	}
 
@@ -597,7 +597,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.build();
 
 		// Then: Should throw RpcException
-		queryOperation.rpc(queryRoot);
+		queryOperation.rpc(queryRoot, null);
 	}
 
 	/**
@@ -633,7 +633,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.build();
 
 		// Then: Should throw RpcException
-		queryOperation.rpc(queryRoot);
+		queryOperation.rpc(queryRoot, null);
 	}
 
 	/**
@@ -679,7 +679,7 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			.build();
 
 		// Must not throw
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: Root contracts are present in the expected sort order
 		Assert.assertNotNull(result);

@@ -309,6 +309,67 @@ public class ModelChangeListenerTest {
 		Mockito.verifyNoInteractions(modelCacheManager, modelCodeCache);
 	}
 
+	@Test(description = "The model ids cache is evicted when a model is created")
+	public void shouldEvictModelIdsCacheWhenModelCreated() {
+		GenericModel model = createDocumentModel(TEST_MODEL_ID);
+		ModelAfterCreateEvent event = new ModelAfterCreateEvent(model);
+
+		modelChangeListener.listenOnModelIdSetChanged(event);
+
+		Mockito.verify(modelCacheManager).invalidateModelIdsCache();
+	}
+
+	@Test(description = "The model ids cache is evicted when a model is deleted")
+	public void shouldEvictModelIdsCacheWhenModelDeleted() {
+		GenericModel model = createDocumentModel(TEST_MODEL_ID);
+		ModelAfterDeleteEvent event = new ModelAfterDeleteEvent(model);
+
+		modelChangeListener.listenOnModelIdSetChanged(event);
+
+		Mockito.verify(modelCacheManager).invalidateModelIdsCache();
+	}
+
+	@Test(description = "The model ids cache is evicted when models are bulk imported")
+	public void shouldEvictModelIdsCacheWhenModelsImported() {
+		ModelsAfterImportEvent event = new ModelsAfterImportEvent(Collections.emptySet());
+
+		modelChangeListener.listenOnBulkImportEvent(event);
+
+		Mockito.verify(modelCacheManager).invalidateModelIdsCache();
+	}
+
+	@Test(description = "The model ids cache is not evicted when a model is updated, since update cannot change the id set")
+	public void shouldNotEvictModelIdsCacheWhenModelUpdated() {
+		GenericModel model = createDocumentModel(TEST_MODEL_ID);
+		GenericModel oldModel = createDocumentModel(TEST_MODEL_ID);
+		ModelAfterUpdateEvent event = new ModelAfterUpdateEvent(oldModel, model);
+
+		modelChangeListener.listenOnModelUpdated(event);
+
+		Mockito.verify(modelCacheManager, Mockito.never()).invalidateModelIdsCache();
+	}
+
+	@Test(description = "The model ids cache is not evicted while bulk cache invalidation is disabled")
+	public void shouldNotEvictModelIdsCacheWhenBulkInvalidationIsDisabled() {
+		BulkModelOperationContext.disable();
+		GenericModel model = createDocumentModel(TEST_MODEL_ID);
+		ModelAfterCreateEvent event = new ModelAfterCreateEvent(model);
+
+		modelChangeListener.listenOnModelIdSetChanged(event);
+
+		Mockito.verifyNoInteractions(modelCacheManager);
+	}
+
+	@Test(description = "The model ids cache is evicted by the bulk import completion event even when per-item invalidation was disabled during the import")
+	public void shouldEvictModelIdsCacheWhenBulkImportFinishesAfterDisabledInvalidation() {
+		BulkModelOperationContext.disable();
+		ModelsAfterImportEvent event = new ModelsAfterImportEvent(Collections.emptySet());
+
+		modelChangeListener.listenOnBulkImportEvent(event);
+
+		Mockito.verify(modelCacheManager).invalidateModelIdsCache();
+	}
+
 	private GenericModel createDocumentModel(String modelId) {
 		TestHeader header = new TestHeader();
 		header.setId(modelId);

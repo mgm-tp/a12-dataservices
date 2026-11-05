@@ -153,4 +153,29 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 	 * Message used when the content MIME type is mandatory but missing.
 	 */
 	String CONTENT_MIME_TYPE_MANDATORY_ERROR = "Content mime type is mandatory";
+
+	/**
+	 * Message used when a custom header name is not a valid HTTP token.
+	 */
+	String INVALID_CUSTOM_HEADER_NAME_PATTERN = "Custom header name [%s] is not a valid HTTP header name";
+
+	/**
+	 * Message used when a custom header value contains a character that is not allowed in an HTTP header value.
+	 */
+	String INVALID_CUSTOM_HEADER_VALUE_PATTERN = "Custom header [%s] contains a control character in its value";
+
+	/**
+	 * Message used when a custom header name must not be set by a client.
+	 */
+	String FORBIDDEN_CUSTOM_HEADER_NAME_PATTERN = "Custom header [%s] must not be set";
+
+	/**
+	 * Message used when the number of custom headers exceeds the configured limit.
+	 */
+	String CUSTOM_HEADERS_COUNT_CANNOT_EXCEED_LIMIT_PATTERN = "Number of custom headers cannot exceed %s";
+
+	/**
+	 * Message used when the size of the custom headers exceeds the configured limit.
+	 */
+	String CUSTOM_HEADERS_SIZE_CANNOT_EXCEED_LIMIT_PATTERN = "Custom headers size cannot exceed %s";
 }

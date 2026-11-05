@@ -78,49 +78,49 @@ title Document Model Address
 
 package "Address" as Address <<Frame>> {
 	() "documentRoot" as AddressDocumentRoot
-	group('"AddressRoot" as group_48575')
-	field('"AddressType" as field_a48cs <<EnumerationType>>')
-	group_48575 -- field_a48cs
-	field('"Location" as field_c51b9 <<StringType>>')
-	group_48575 -- field_c51b9
-	field('"Street" as field_7bc6c <<StringType>>')
-	group_48575 -- field_7bc6c
-	field('"HouseNumber" as field_38cf3 <<StringType>>')
-	group_48575 -- field_38cf3
-	field('"City" as field_42965 <<StringType>>')
-	group_48575 -- field_42965
-	field('"PostCode" as field_623a3 <<StringType>>')
-	group_48575 -- field_623a3
-	field('"Country" as field_804c7 <<StringType>>')
-	group_48575 -- field_804c7
-	field('"PostalAddress" as field_ce1e7 <<ConfirmType>>')
-	group_48575 -- field_ce1e7
-	rule('"MustContainCountry" as rule_7c66e') {
+	group('"AddressRoot" as Address_group_48575')
+	field('"AddressType" as Address_field_a48cs <<EnumerationType>>')
+	Address_group_48575 -- Address_field_a48cs
+	field('"Location" as Address_field_c51b9 <<StringType>>')
+	Address_group_48575 -- Address_field_c51b9
+	field('"Street" as Address_field_7bc6c <<StringType>>')
+	Address_group_48575 -- Address_field_7bc6c
+	field('"HouseNumber" as Address_field_38cf3 <<StringType>>')
+	Address_group_48575 -- Address_field_38cf3
+	field('"City" as Address_field_42965 <<StringType>>')
+	Address_group_48575 -- Address_field_42965
+	field('"PostCode" as Address_field_623a3 <<StringType>>')
+	Address_group_48575 -- Address_field_623a3
+	field('"Country" as Address_field_804c7 <<StringType>>')
+	Address_group_48575 -- Address_field_804c7
+	field('"PostalAddress" as Address_field_ce1e7 <<ConfirmType>>')
+	Address_group_48575 -- Address_field_ce1e7
+	rule('"MustContainCountry" as Address_rule_7c66e') {
 }
-	group_48575 -- rule_7c66e
+	Address_group_48575 -- Address_rule_7c66e
 
-	AddressDocumentRoot ||--o| "0..1" group_48575
+	AddressDocumentRoot ||--o| "0..1" Address_group_48575
 
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1')
-	field('"docRef" as abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1169c
-	field('"modelReference" as abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cfb40
-	field('"modelVersion" as abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_17e3b
-	field('"creator" as abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cdaf9
-	field('"createdAt" as abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_65672
-	field('"modifier" as abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1fa32
-	field('"modifiedAt" as abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_5cd66
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1')
+	group('"__meta" as Address_abc6a6767a60488754aace2accb73824_group_8f4b1')
+	field('"docRef" as Address_abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
+	Address_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Address_abc6a6767a60488754aace2accb73824_field_1169c
+	field('"modelReference" as Address_abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
+	Address_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Address_abc6a6767a60488754aace2accb73824_field_cfb40
+	field('"modelVersion" as Address_abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
+	Address_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Address_abc6a6767a60488754aace2accb73824_field_17e3b
+	field('"creator" as Address_abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
+	Address_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Address_abc6a6767a60488754aace2accb73824_field_cdaf9
+	field('"createdAt" as Address_abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
+	Address_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Address_abc6a6767a60488754aace2accb73824_field_65672
+	field('"modifier" as Address_abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
+	Address_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Address_abc6a6767a60488754aace2accb73824_field_1fa32
+	field('"modifiedAt" as Address_abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
+	Address_abc6a6767a60488754aace2accb73824_group_8f4b1 -- Address_abc6a6767a60488754aace2accb73824_field_5cd66
+	group('"extensions" as Address_abc6a6767a60488754aace2accb73824_group_4c9a1')
 
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
+	Address_abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" Address_abc6a6767a60488754aace2accb73824_group_4c9a1
 
-	AddressDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
+	AddressDocumentRoot ||--o| "0..1" Address_abc6a6767a60488754aace2accb73824_group_8f4b1
 
 }
 @enduml

@@ -82,7 +82,12 @@ import lombok.SneakyThrows;
 				}
 				postgresBuilder.setCleanDataDirectory(csEmbeddedPostgresProperties.isCleanDataDirectory());
 			});
-			postgresBuilder.setPort(csEmbeddedPostgresProperties.getPort());
+			// A port of 0 means "let Zonky pick and bind a free port atomically at startup" rather than
+			// a port pre-checked as free ahead of time, which another concurrently starting instance could
+			// grab before this one actually binds it.
+			if (csEmbeddedPostgresProperties.getPort() > 0) {
+				postgresBuilder.setPort(csEmbeddedPostgresProperties.getPort());
+			}
 			csEmbeddedPostgresProperties.getConnectConfig().forEach(postgresBuilder::setConnectConfig);
 			postgresBuilder.setLocaleConfig(EmbeddedPostgresProperties.LC_CTYPE, csEmbeddedPostgresProperties.getLocaleCType());
 			postgresBuilder.setLocaleConfig(EmbeddedPostgresProperties.LC_COLLATE, csEmbeddedPostgresProperties.getLocaleCollate());

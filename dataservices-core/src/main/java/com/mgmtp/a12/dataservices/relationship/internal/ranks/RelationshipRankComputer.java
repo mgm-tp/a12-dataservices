@@ -35,7 +35,8 @@ import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.tuple.Pair;
+
+import com.mgmtp.a12.dataservices.relationship.rank.RankRange;
 
 import java.util.List;
 import java.util.stream.IntStream;
@@ -59,37 +60,37 @@ public class RelationshipRankComputer {
 
 	/**
 	 * Method  returns next available rank for different combinations of already existing ranks.
-	 * If there is no previous and following rank we are initializing the collection
-	 * If there is no following rank, we are inserting to the head
+	 * If there is no predecessor and successor rank we are initializing the collection
+	 * If there is no successor rank, we are inserting to the head
 	 * otherwise we insert in the middle
 	 *
 	 * @param range boundaries for searching the rank
-	 * @return rank in between previous and following
+	 * @return rank in between the predecessor and the successor rank
 	 */
-	public static String computeRank(@NonNull Pair<String , String> range) throws OutOfRanksException {
+	public static String computeRank(@NonNull RankRange range) throws OutOfRanksException {
 		// initial entry
-		if (StringUtils.isBlank(range.getLeft()) && StringUtils.isBlank(range.getRight())) {
+		if (StringUtils.isBlank(range.predecessorRank()) && StringUtils.isBlank(range.successorRank())) {
 			return INITIAL_RANK;
-		} else if (StringUtils.isBlank(range.getLeft()) && StringUtils.isNotBlank(range.getRight())) {
+		} else if (StringUtils.isBlank(range.predecessorRank()) && StringUtils.isNotBlank(range.successorRank())) {
 			// head
-			return computePreviousHigherRank(range.getRight());
+			return computePreviousHigherRank(range.successorRank());
 		}
-		// tail (There is no following rank after the previous rank)
-		if (StringUtils.isNotBlank(range.getLeft()) && StringUtils.isBlank(range.getRight())) {
-			return computeFollowingLowerRank(range.getLeft());
+		// tail (There is no successor rank after the predecessor rank)
+		if (StringUtils.isNotBlank(range.predecessorRank()) && StringUtils.isBlank(range.successorRank())) {
+			return computeFollowingLowerRank(range.predecessorRank());
 		} else {
 			// middle
-			String potentialRank = computeFollowingLowerRank(range.getLeft());
-			int compared = potentialRank.compareTo(range.getRight());
+			String potentialRank = computeFollowingLowerRank(range.predecessorRank());
+			int compared = potentialRank.compareTo(range.successorRank());
 			if (compared == 0) {
-				return range.getLeft() + MIDDLE_CHARACTER;
+				return range.predecessorRank() + MIDDLE_CHARACTER;
 			} else if (compared < 0) {
 				return potentialRank;
 			} else {
-				if (StringUtils.endsWith(range.getRight(), SAFE_APPEND)) {
+				if (StringUtils.endsWith(range.successorRank(), SAFE_APPEND)) {
 					return potentialRank + SAFE_APPEND;
 				} else {
-					return computePreviousHigherRank(range.getRight());
+					return computePreviousHigherRank(range.successorRank());
 				}
 			}
 		}

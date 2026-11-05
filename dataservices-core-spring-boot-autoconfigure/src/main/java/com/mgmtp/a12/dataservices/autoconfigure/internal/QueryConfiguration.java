@@ -41,6 +41,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 
@@ -48,18 +49,21 @@ import com.mgmtp.a12.dataservices.attachment.persitence.AttachmentHeaderReposito
 import com.mgmtp.a12.dataservices.attachment.persitence.IAttachmentRepository;
 import com.mgmtp.a12.dataservices.authorization.DocumentPermissionEvaluator;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
+import com.mgmtp.a12.dataservices.configuration.internal.validation.condition.cdd.OnEnabledCddFlatFieldConstraintRewriterCondition;
 import com.mgmtp.a12.dataservices.document.internal.kernel.KernelDocumentService;
 import com.mgmtp.a12.dataservices.document.persistence.internal.AggregatedDocumentRepository;
 import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
 import com.mgmtp.a12.dataservices.export.IDocumentExporter;
 import com.mgmtp.a12.dataservices.model.ModelTypeService;
 import com.mgmtp.a12.dataservices.model.cdm.persistence.internal.ComposeDocumentModelLoader;
-import com.mgmtp.a12.dataservices.query.enrichment.internal.HasOperatorEnricher;
-import com.mgmtp.a12.dataservices.query.enrichment.internal.IQueryAPIOperatorEnricher;
+import com.mgmtp.a12.dataservices.model.persistence.IModelLoader;
+import com.mgmtp.a12.dataservices.query.CddFlatFieldConstraintRewriter;
 import com.mgmtp.a12.dataservices.query.enrichment.QueryEnricher;
 import com.mgmtp.a12.dataservices.query.enrichment.internal.AggregationEnricher;
 import com.mgmtp.a12.dataservices.query.enrichment.internal.ConstraintEnricher;
 import com.mgmtp.a12.dataservices.query.enrichment.internal.DefaultQueryEnricher;
+import com.mgmtp.a12.dataservices.query.enrichment.internal.HasOperatorEnricher;
+import com.mgmtp.a12.dataservices.query.enrichment.internal.IQueryAPIOperatorEnricher;
 import com.mgmtp.a12.dataservices.query.enrichment.internal.LinkEnricher;
 import com.mgmtp.a12.dataservices.query.enrichment.internal.QueryAPIOperatorWalker;
 import com.mgmtp.a12.dataservices.query.enrichment.internal.SortEnricher;
@@ -79,6 +83,7 @@ import com.mgmtp.a12.dataservices.utils.internal.DocumentModelUtils;
 import com.mgmtp.a12.kernel.md.document.apiV2.services.IDocumentV2Serializer;
 import com.mgmtp.a12.kernel.md.facade.DocumentModelServiceFactory;
 import com.mgmtp.a12.kernel.md.facade.DocumentServiceFactory;
+import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
 import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelService;
 
 import jakarta.persistence.EntityManager;
@@ -133,6 +138,11 @@ import tools.jackson.databind.ObjectMapper;
 			attachmentRepositoryOpt, documentPermissionEvaluator, composeDocumentModelLoader, dataServicesCoreProperties);
 	}
 
+	@Conditional(OnEnabledCddFlatFieldConstraintRewriterCondition.class)
+	@Bean public CddFlatFieldConstraintRewriter cddFlatFieldConstraintRewriter(IModelLoader<IDocumentModel> documentModelLoader) {
+		return new CddFlatFieldConstraintRewriter(documentModelLoader);
+	}
+
 	@Bean public HasOperatorEnricher hasOperatorEnricher(
 		ModelTypeService modelTypeService,
 		DocumentModelUtils documentModelUtils,
@@ -177,5 +187,4 @@ import tools.jackson.databind.ObjectMapper;
 		return new DefaultQueryEnricher(modelTypeService, documentModelUtils, documentModelServiceFactory, sortEnricher, constraintEnricher,
 			aggregationEnricher, linkEnricher);
 	}
-
 }

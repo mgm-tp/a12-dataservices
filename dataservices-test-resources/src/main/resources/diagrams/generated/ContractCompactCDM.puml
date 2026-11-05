@@ -78,229 +78,229 @@ title Compose Document Model ContractCompactCDM<Contract}>
 
 package "ContractCompactCDM<Contract>" as ContractCompactCDM <<Frame>> {
 	() "documentRoot" as ContractCompactCDMDocumentRoot
-	group('"ContractRoot" as include_71fc7')
-	field('"ContractName" as field_770f2 <<StringType>>')
-	include_71fc7 -- field_770f2
-	field('"ContractValue" as field_29708 <<NumberType>>')
-	include_71fc7 -- field_29708
-	field('"Valid" as field_a09a6 <<BooleanType>>')
-	include_71fc7 -- field_a09a6
-	field('"Type" as field_48s48 <<StringType>>')
-	include_71fc7 -- field_48s48
-	group('"ContractDates" as G2')
-	field('"ContractStartDate" as G2F1 <<DateTimeType>>')
-	G2 -- G2F1
-	field('"ContractEndDate" as G2F2 <<DateType>>')
-	G2 -- G2F2
-	field('"ContractEndTime" as G2F3 <<TimeType>>')
-	G2 -- G2F3
-	field('"ContractReviewDate" as G2F4 <<DateFragmentType>>')
-	G2 -- G2F4
-	field('"LastPremiumPaidDate" as G2F5 <<DateType>>')
-	G2 -- G2F5
-	field('"CoveragePeriod" as G2F6 <<DateRangeType>>')
-	G2 -- G2F6
+	group('"ContractRoot" as ContractCompactCDM_include_71fc7')
+	field('"ContractName" as ContractCompactCDM_field_770f2 <<StringType>>')
+	ContractCompactCDM_include_71fc7 -- ContractCompactCDM_field_770f2
+	field('"ContractValue" as ContractCompactCDM_field_29708 <<NumberType>>')
+	ContractCompactCDM_include_71fc7 -- ContractCompactCDM_field_29708
+	field('"Valid" as ContractCompactCDM_field_a09a6 <<BooleanType>>')
+	ContractCompactCDM_include_71fc7 -- ContractCompactCDM_field_a09a6
+	field('"Type" as ContractCompactCDM_field_48s48 <<StringType>>')
+	ContractCompactCDM_include_71fc7 -- ContractCompactCDM_field_48s48
+	group('"ContractDates" as ContractCompactCDM_G2')
+	field('"ContractStartDate" as ContractCompactCDM_G2F1 <<DateTimeType>>')
+	ContractCompactCDM_G2 -- ContractCompactCDM_G2F1
+	field('"ContractEndDate" as ContractCompactCDM_G2F2 <<DateType>>')
+	ContractCompactCDM_G2 -- ContractCompactCDM_G2F2
+	field('"ContractEndTime" as ContractCompactCDM_G2F3 <<TimeType>>')
+	ContractCompactCDM_G2 -- ContractCompactCDM_G2F3
+	field('"ContractReviewDate" as ContractCompactCDM_G2F4 <<DateFragmentType>>')
+	ContractCompactCDM_G2 -- ContractCompactCDM_G2F4
+	field('"LastPremiumPaidDate" as ContractCompactCDM_G2F5 <<DateType>>')
+	ContractCompactCDM_G2 -- ContractCompactCDM_G2F5
+	field('"CoveragePeriod" as ContractCompactCDM_G2F6 <<DateRangeType>>')
+	ContractCompactCDM_G2 -- ContractCompactCDM_G2F6
 
-	include_71fc7 ||--o| "0..1" G2
-	group('"ChangeLog" as group_7a5d0')
-	field('"Number" as field_f9502 <<NumberType>>')
-	group_7a5d0 -- field_f9502
-	field('"ChangeTimestamp" as field_5b05b <<DateType>>')
-	group_7a5d0 -- field_5b05b
-	field('"Description" as field_e1113 <<StringType>>')
-	group_7a5d0 -- field_e1113
-	field('"User" as field_ccb79 <<StringType>>')
-	group_7a5d0 -- field_ccb79
-	field('"Status" as field_980c8 <<StringType>>')
-	group_7a5d0 -- field_980c8
-	field('"Priority" as field_18ea0 <<StringType>>')
-	group_7a5d0 -- field_18ea0
-	group('"Changes" as group_61e6a')
-	field('"Title" as field_bf1d6 <<StringType>>')
-	group_61e6a -- field_bf1d6
-	field('"Details" as field_7de61 <<StringType>>')
-	group_61e6a -- field_7de61
-	field('"Priority" as field_69efa <<StringType>>')
-	group_61e6a -- field_69efa
-	field('"Status" as field_1ecc4 <<StringType>>')
-	group_61e6a -- field_1ecc4
+	ContractCompactCDM_include_71fc7 ||--o| "0..1" ContractCompactCDM_G2
+	group('"ChangeLog" as ContractCompactCDM_group_7a5d0')
+	field('"Number" as ContractCompactCDM_field_f9502 <<NumberType>>')
+	ContractCompactCDM_group_7a5d0 -- ContractCompactCDM_field_f9502
+	field('"ChangeTimestamp" as ContractCompactCDM_field_5b05b <<DateType>>')
+	ContractCompactCDM_group_7a5d0 -- ContractCompactCDM_field_5b05b
+	field('"Description" as ContractCompactCDM_field_e1113 <<StringType>>')
+	ContractCompactCDM_group_7a5d0 -- ContractCompactCDM_field_e1113
+	field('"User" as ContractCompactCDM_field_ccb79 <<StringType>>')
+	ContractCompactCDM_group_7a5d0 -- ContractCompactCDM_field_ccb79
+	field('"Status" as ContractCompactCDM_field_980c8 <<StringType>>')
+	ContractCompactCDM_group_7a5d0 -- ContractCompactCDM_field_980c8
+	field('"Priority" as ContractCompactCDM_field_18ea0 <<StringType>>')
+	ContractCompactCDM_group_7a5d0 -- ContractCompactCDM_field_18ea0
+	group('"Changes" as ContractCompactCDM_group_61e6a')
+	field('"Title" as ContractCompactCDM_field_bf1d6 <<StringType>>')
+	ContractCompactCDM_group_61e6a -- ContractCompactCDM_field_bf1d6
+	field('"Details" as ContractCompactCDM_field_7de61 <<StringType>>')
+	ContractCompactCDM_group_61e6a -- ContractCompactCDM_field_7de61
+	field('"Priority" as ContractCompactCDM_field_69efa <<StringType>>')
+	ContractCompactCDM_group_61e6a -- ContractCompactCDM_field_69efa
+	field('"Status" as ContractCompactCDM_field_1ecc4 <<StringType>>')
+	ContractCompactCDM_group_61e6a -- ContractCompactCDM_field_1ecc4
 
-	group_7a5d0 ||--o{ "0..99" group_61e6a
+	ContractCompactCDM_group_7a5d0 ||--o{ "0..99" ContractCompactCDM_group_61e6a
 
-	include_71fc7 ||--o{ "0..10000" group_7a5d0
+	ContractCompactCDM_include_71fc7 ||--o{ "0..10000" ContractCompactCDM_group_7a5d0
 
-	ContractCompactCDMDocumentRoot ||--o| "0..1" include_71fc7
+	ContractCompactCDMDocumentRoot ||--o| "0..1" ContractCompactCDM_include_71fc7
 
-	cdmGroup('"ContractBusinessPartner" as group_f3eb0')
-	group('"BusinessPartnerRoot" as group_36785')
-	field('"Name" as field_4d864 <<StringType>>')
-	group_36785 -- field_4d864
-	field('"Industry" as field_d6581 <<StringType>>')
-	group_36785 -- field_d6581
+	cdmGroup('"ContractBusinessPartner" as ContractCompactCDM_group_f3eb0')
+	group('"BusinessPartnerRoot" as ContractCompactCDM_group_36785')
+	field('"Name" as ContractCompactCDM_field_4d864 <<StringType>>')
+	ContractCompactCDM_group_36785 -- ContractCompactCDM_field_4d864
+	field('"Industry" as ContractCompactCDM_field_d6581 <<StringType>>')
+	ContractCompactCDM_group_36785 -- ContractCompactCDM_field_d6581
 
-	group_f3eb0 ||--o| "0..1" group_36785
-	cdmGroup('"PartnerAddresses" as group_513ee')
-	group('"AddressRoot" as include_4be24')
-	field('"Country" as field_804c7 <<StringType>>')
-	include_4be24 -- field_804c7
-	field('"AddressType" as field_a48cs <<StringType>>')
-	include_4be24 -- field_a48cs
+	ContractCompactCDM_group_f3eb0 ||--o| "0..1" ContractCompactCDM_group_36785
+	cdmGroup('"PartnerAddresses" as ContractCompactCDM_group_513ee')
+	group('"AddressRoot" as ContractCompactCDM_include_4be24')
+	field('"Country" as ContractCompactCDM_field_804c7 <<StringType>>')
+	ContractCompactCDM_include_4be24 -- ContractCompactCDM_field_804c7
+	field('"AddressType" as ContractCompactCDM_field_a48cs <<StringType>>')
+	ContractCompactCDM_include_4be24 -- ContractCompactCDM_field_a48cs
 
-	group_513ee ||--o| "0..1" include_4be24
-	group('"__meta" as group_513ee_group_8f4b1')
-	field('"docRef" as group_513ee_field_1169c <<StringType>>')
-	group_513ee_group_8f4b1 -- group_513ee_field_1169c
-	field('"modelReference" as group_513ee_field_cfb40 <<StringType>>')
-	group_513ee_group_8f4b1 -- group_513ee_field_cfb40
-	field('"modelVersion" as group_513ee_field_17e3b <<StringType>>')
-	group_513ee_group_8f4b1 -- group_513ee_field_17e3b
-	field('"creator" as group_513ee_field_cdaf9 <<StringType>>')
-	group_513ee_group_8f4b1 -- group_513ee_field_cdaf9
-	field('"createdAt" as group_513ee_field_65672 <<DateTimeType>>')
-	group_513ee_group_8f4b1 -- group_513ee_field_65672
-	field('"modifier" as group_513ee_field_1fa32 <<StringType>>')
-	group_513ee_group_8f4b1 -- group_513ee_field_1fa32
-	field('"modifiedAt" as group_513ee_field_5cd66 <<DateTimeType>>')
-	group_513ee_group_8f4b1 -- group_513ee_field_5cd66
-	group('"extensions" as group_513ee_group_4c9a1')
+	ContractCompactCDM_group_513ee ||--o| "0..1" ContractCompactCDM_include_4be24
+	group('"__meta" as ContractCompactCDM_group_513ee_group_8f4b1')
+	field('"docRef" as ContractCompactCDM_group_513ee_field_1169c <<StringType>>')
+	ContractCompactCDM_group_513ee_group_8f4b1 -- ContractCompactCDM_group_513ee_field_1169c
+	field('"modelReference" as ContractCompactCDM_group_513ee_field_cfb40 <<StringType>>')
+	ContractCompactCDM_group_513ee_group_8f4b1 -- ContractCompactCDM_group_513ee_field_cfb40
+	field('"modelVersion" as ContractCompactCDM_group_513ee_field_17e3b <<StringType>>')
+	ContractCompactCDM_group_513ee_group_8f4b1 -- ContractCompactCDM_group_513ee_field_17e3b
+	field('"creator" as ContractCompactCDM_group_513ee_field_cdaf9 <<StringType>>')
+	ContractCompactCDM_group_513ee_group_8f4b1 -- ContractCompactCDM_group_513ee_field_cdaf9
+	field('"createdAt" as ContractCompactCDM_group_513ee_field_65672 <<DateTimeType>>')
+	ContractCompactCDM_group_513ee_group_8f4b1 -- ContractCompactCDM_group_513ee_field_65672
+	field('"modifier" as ContractCompactCDM_group_513ee_field_1fa32 <<StringType>>')
+	ContractCompactCDM_group_513ee_group_8f4b1 -- ContractCompactCDM_group_513ee_field_1fa32
+	field('"modifiedAt" as ContractCompactCDM_group_513ee_field_5cd66 <<DateTimeType>>')
+	ContractCompactCDM_group_513ee_group_8f4b1 -- ContractCompactCDM_group_513ee_field_5cd66
+	group('"extensions" as ContractCompactCDM_group_513ee_group_4c9a1')
 
-	group_513ee_group_8f4b1 ||--o| "0..1" group_513ee_group_4c9a1
+	ContractCompactCDM_group_513ee_group_8f4b1 ||--o| "0..1" ContractCompactCDM_group_513ee_group_4c9a1
 
-	group_513ee ||--o| "0..1" group_513ee_group_8f4b1
+	ContractCompactCDM_group_513ee ||--o| "0..1" ContractCompactCDM_group_513ee_group_8f4b1
 
-	group_f3eb0 ||--o{ "0..100" group_513ee
-	cdmGroup('"PartnerPostalAddress" as group_368d1')
-	group('"AddressRoot" as include_19e70')
-	field('"Country" as field_854c7 <<StringType>>')
-	include_19e70 -- field_854c7
-	field('"AddressType" as field_b48cs <<StringType>>')
-	include_19e70 -- field_b48cs
+	ContractCompactCDM_group_f3eb0 ||--o{ "0..100" ContractCompactCDM_group_513ee
+	cdmGroup('"PartnerPostalAddress" as ContractCompactCDM_group_368d1')
+	group('"AddressRoot" as ContractCompactCDM_include_19e70')
+	field('"Country" as ContractCompactCDM_field_854c7 <<StringType>>')
+	ContractCompactCDM_include_19e70 -- ContractCompactCDM_field_854c7
+	field('"AddressType" as ContractCompactCDM_field_b48cs <<StringType>>')
+	ContractCompactCDM_include_19e70 -- ContractCompactCDM_field_b48cs
 
-	group_368d1 ||--o| "0..1" include_19e70
-	group('"__meta" as group_368d1_group_8f4b1')
-	field('"docRef" as group_368d1_field_1169c <<StringType>>')
-	group_368d1_group_8f4b1 -- group_368d1_field_1169c
-	field('"modelReference" as group_368d1_field_cfb40 <<StringType>>')
-	group_368d1_group_8f4b1 -- group_368d1_field_cfb40
-	field('"modelVersion" as group_368d1_field_17e3b <<StringType>>')
-	group_368d1_group_8f4b1 -- group_368d1_field_17e3b
-	field('"creator" as group_368d1_field_cdaf9 <<StringType>>')
-	group_368d1_group_8f4b1 -- group_368d1_field_cdaf9
-	field('"createdAt" as group_368d1_field_65672 <<DateTimeType>>')
-	group_368d1_group_8f4b1 -- group_368d1_field_65672
-	field('"modifier" as group_368d1_field_1fa32 <<StringType>>')
-	group_368d1_group_8f4b1 -- group_368d1_field_1fa32
-	field('"modifiedAt" as group_368d1_field_5cd66 <<DateTimeType>>')
-	group_368d1_group_8f4b1 -- group_368d1_field_5cd66
-	group('"extensions" as group_368d1_group_4c9a1')
+	ContractCompactCDM_group_368d1 ||--o| "0..1" ContractCompactCDM_include_19e70
+	group('"__meta" as ContractCompactCDM_group_368d1_group_8f4b1')
+	field('"docRef" as ContractCompactCDM_group_368d1_field_1169c <<StringType>>')
+	ContractCompactCDM_group_368d1_group_8f4b1 -- ContractCompactCDM_group_368d1_field_1169c
+	field('"modelReference" as ContractCompactCDM_group_368d1_field_cfb40 <<StringType>>')
+	ContractCompactCDM_group_368d1_group_8f4b1 -- ContractCompactCDM_group_368d1_field_cfb40
+	field('"modelVersion" as ContractCompactCDM_group_368d1_field_17e3b <<StringType>>')
+	ContractCompactCDM_group_368d1_group_8f4b1 -- ContractCompactCDM_group_368d1_field_17e3b
+	field('"creator" as ContractCompactCDM_group_368d1_field_cdaf9 <<StringType>>')
+	ContractCompactCDM_group_368d1_group_8f4b1 -- ContractCompactCDM_group_368d1_field_cdaf9
+	field('"createdAt" as ContractCompactCDM_group_368d1_field_65672 <<DateTimeType>>')
+	ContractCompactCDM_group_368d1_group_8f4b1 -- ContractCompactCDM_group_368d1_field_65672
+	field('"modifier" as ContractCompactCDM_group_368d1_field_1fa32 <<StringType>>')
+	ContractCompactCDM_group_368d1_group_8f4b1 -- ContractCompactCDM_group_368d1_field_1fa32
+	field('"modifiedAt" as ContractCompactCDM_group_368d1_field_5cd66 <<DateTimeType>>')
+	ContractCompactCDM_group_368d1_group_8f4b1 -- ContractCompactCDM_group_368d1_field_5cd66
+	group('"extensions" as ContractCompactCDM_group_368d1_group_4c9a1')
 
-	group_368d1_group_8f4b1 ||--o| "0..1" group_368d1_group_4c9a1
+	ContractCompactCDM_group_368d1_group_8f4b1 ||--o| "0..1" ContractCompactCDM_group_368d1_group_4c9a1
 
-	group_368d1 ||--o| "0..1" group_368d1_group_8f4b1
+	ContractCompactCDM_group_368d1 ||--o| "0..1" ContractCompactCDM_group_368d1_group_8f4b1
 
-	group_f3eb0 ||--o| "0..1" group_368d1
-	group('"__meta" as group_f3eb0_group_8f4b1')
-	field('"docRef" as group_f3eb0_field_1169c <<StringType>>')
-	group_f3eb0_group_8f4b1 -- group_f3eb0_field_1169c
-	field('"modelReference" as group_f3eb0_field_cfb40 <<StringType>>')
-	group_f3eb0_group_8f4b1 -- group_f3eb0_field_cfb40
-	field('"modelVersion" as group_f3eb0_field_17e3b <<StringType>>')
-	group_f3eb0_group_8f4b1 -- group_f3eb0_field_17e3b
-	field('"creator" as group_f3eb0_field_cdaf9 <<StringType>>')
-	group_f3eb0_group_8f4b1 -- group_f3eb0_field_cdaf9
-	field('"createdAt" as group_f3eb0_field_65672 <<DateTimeType>>')
-	group_f3eb0_group_8f4b1 -- group_f3eb0_field_65672
-	field('"modifier" as group_f3eb0_field_1fa32 <<StringType>>')
-	group_f3eb0_group_8f4b1 -- group_f3eb0_field_1fa32
-	field('"modifiedAt" as group_f3eb0_field_5cd66 <<DateTimeType>>')
-	group_f3eb0_group_8f4b1 -- group_f3eb0_field_5cd66
-	group('"extensions" as group_f3eb0_group_4c9a1')
+	ContractCompactCDM_group_f3eb0 ||--o| "0..1" ContractCompactCDM_group_368d1
+	group('"__meta" as ContractCompactCDM_group_f3eb0_group_8f4b1')
+	field('"docRef" as ContractCompactCDM_group_f3eb0_field_1169c <<StringType>>')
+	ContractCompactCDM_group_f3eb0_group_8f4b1 -- ContractCompactCDM_group_f3eb0_field_1169c
+	field('"modelReference" as ContractCompactCDM_group_f3eb0_field_cfb40 <<StringType>>')
+	ContractCompactCDM_group_f3eb0_group_8f4b1 -- ContractCompactCDM_group_f3eb0_field_cfb40
+	field('"modelVersion" as ContractCompactCDM_group_f3eb0_field_17e3b <<StringType>>')
+	ContractCompactCDM_group_f3eb0_group_8f4b1 -- ContractCompactCDM_group_f3eb0_field_17e3b
+	field('"creator" as ContractCompactCDM_group_f3eb0_field_cdaf9 <<StringType>>')
+	ContractCompactCDM_group_f3eb0_group_8f4b1 -- ContractCompactCDM_group_f3eb0_field_cdaf9
+	field('"createdAt" as ContractCompactCDM_group_f3eb0_field_65672 <<DateTimeType>>')
+	ContractCompactCDM_group_f3eb0_group_8f4b1 -- ContractCompactCDM_group_f3eb0_field_65672
+	field('"modifier" as ContractCompactCDM_group_f3eb0_field_1fa32 <<StringType>>')
+	ContractCompactCDM_group_f3eb0_group_8f4b1 -- ContractCompactCDM_group_f3eb0_field_1fa32
+	field('"modifiedAt" as ContractCompactCDM_group_f3eb0_field_5cd66 <<DateTimeType>>')
+	ContractCompactCDM_group_f3eb0_group_8f4b1 -- ContractCompactCDM_group_f3eb0_field_5cd66
+	group('"extensions" as ContractCompactCDM_group_f3eb0_group_4c9a1')
 
-	group_f3eb0_group_8f4b1 ||--o| "0..1" group_f3eb0_group_4c9a1
+	ContractCompactCDM_group_f3eb0_group_8f4b1 ||--o| "0..1" ContractCompactCDM_group_f3eb0_group_4c9a1
 
-	group_f3eb0 ||--o| "0..1" group_f3eb0_group_8f4b1
+	ContractCompactCDM_group_f3eb0 ||--o| "0..1" ContractCompactCDM_group_f3eb0_group_8f4b1
 
-	ContractCompactCDMDocumentRoot ||--o| "0..1" group_f3eb0
+	ContractCompactCDMDocumentRoot ||--o| "0..1" ContractCompactCDM_group_f3eb0
 
-	cdmGroup('"ContractCoInsuredPartner" as group_4bc78')
-	group('"BusinessPartnerRoot" as group_36405')
-	field('"Name" as field_fe6b2 <<StringType>>')
-	group_36405 -- field_fe6b2
-	field('"Industry" as field_d6580 <<StringType>>')
-	group_36405 -- field_d6580
+	cdmGroup('"ContractCoInsuredPartner" as ContractCompactCDM_group_4bc78')
+	group('"BusinessPartnerRoot" as ContractCompactCDM_group_36405')
+	field('"Name" as ContractCompactCDM_field_fe6b2 <<StringType>>')
+	ContractCompactCDM_group_36405 -- ContractCompactCDM_field_fe6b2
+	field('"Industry" as ContractCompactCDM_field_d6580 <<StringType>>')
+	ContractCompactCDM_group_36405 -- ContractCompactCDM_field_d6580
 
-	group_4bc78 ||--o| "0..1" group_36405
-	group('"relationship" as group_4da5e')
-	group('"CoInsuredRoot" as include_50c1e')
-	field('"Name" as field_aa07e <<StringType>>')
-	include_50c1e -- field_aa07e
+	ContractCompactCDM_group_4bc78 ||--o| "0..1" ContractCompactCDM_group_36405
+	group('"relationship" as ContractCompactCDM_group_4da5e')
+	group('"CoInsuredRoot" as ContractCompactCDM_include_50c1e')
+	field('"Name" as ContractCompactCDM_field_aa07e <<StringType>>')
+	ContractCompactCDM_include_50c1e -- ContractCompactCDM_field_aa07e
 
-	group_4da5e ||--o| "0..1" include_50c1e
-	group('"__meta" as group_4da5e_group_8f4b1')
-	field('"docRef" as group_4da5e_field_1169c <<StringType>>')
-	group_4da5e_group_8f4b1 -- group_4da5e_field_1169c
-	field('"modelReference" as group_4da5e_field_cfb40 <<StringType>>')
-	group_4da5e_group_8f4b1 -- group_4da5e_field_cfb40
-	field('"modelVersion" as group_4da5e_field_17e3b <<StringType>>')
-	group_4da5e_group_8f4b1 -- group_4da5e_field_17e3b
-	field('"creator" as group_4da5e_field_cdaf9 <<StringType>>')
-	group_4da5e_group_8f4b1 -- group_4da5e_field_cdaf9
-	field('"createdAt" as group_4da5e_field_65672 <<DateTimeType>>')
-	group_4da5e_group_8f4b1 -- group_4da5e_field_65672
-	field('"modifier" as group_4da5e_field_1fa32 <<StringType>>')
-	group_4da5e_group_8f4b1 -- group_4da5e_field_1fa32
-	field('"modifiedAt" as group_4da5e_field_5cd66 <<DateTimeType>>')
-	group_4da5e_group_8f4b1 -- group_4da5e_field_5cd66
-	group('"extensions" as group_4da5e_group_4c9a1')
+	ContractCompactCDM_group_4da5e ||--o| "0..1" ContractCompactCDM_include_50c1e
+	group('"__meta" as ContractCompactCDM_group_4da5e_group_8f4b1')
+	field('"docRef" as ContractCompactCDM_group_4da5e_field_1169c <<StringType>>')
+	ContractCompactCDM_group_4da5e_group_8f4b1 -- ContractCompactCDM_group_4da5e_field_1169c
+	field('"modelReference" as ContractCompactCDM_group_4da5e_field_cfb40 <<StringType>>')
+	ContractCompactCDM_group_4da5e_group_8f4b1 -- ContractCompactCDM_group_4da5e_field_cfb40
+	field('"modelVersion" as ContractCompactCDM_group_4da5e_field_17e3b <<StringType>>')
+	ContractCompactCDM_group_4da5e_group_8f4b1 -- ContractCompactCDM_group_4da5e_field_17e3b
+	field('"creator" as ContractCompactCDM_group_4da5e_field_cdaf9 <<StringType>>')
+	ContractCompactCDM_group_4da5e_group_8f4b1 -- ContractCompactCDM_group_4da5e_field_cdaf9
+	field('"createdAt" as ContractCompactCDM_group_4da5e_field_65672 <<DateTimeType>>')
+	ContractCompactCDM_group_4da5e_group_8f4b1 -- ContractCompactCDM_group_4da5e_field_65672
+	field('"modifier" as ContractCompactCDM_group_4da5e_field_1fa32 <<StringType>>')
+	ContractCompactCDM_group_4da5e_group_8f4b1 -- ContractCompactCDM_group_4da5e_field_1fa32
+	field('"modifiedAt" as ContractCompactCDM_group_4da5e_field_5cd66 <<DateTimeType>>')
+	ContractCompactCDM_group_4da5e_group_8f4b1 -- ContractCompactCDM_group_4da5e_field_5cd66
+	group('"extensions" as ContractCompactCDM_group_4da5e_group_4c9a1')
 
-	group_4da5e_group_8f4b1 ||--o| "0..1" group_4da5e_group_4c9a1
+	ContractCompactCDM_group_4da5e_group_8f4b1 ||--o| "0..1" ContractCompactCDM_group_4da5e_group_4c9a1
 
-	group_4da5e ||--o| "0..1" group_4da5e_group_8f4b1
+	ContractCompactCDM_group_4da5e ||--o| "0..1" ContractCompactCDM_group_4da5e_group_8f4b1
 
-	group_4bc78 ||--o| "0..1" group_4da5e
-	group('"__meta" as group_4bc78_group_8f4b1')
-	field('"docRef" as group_4bc78_field_1169c <<StringType>>')
-	group_4bc78_group_8f4b1 -- group_4bc78_field_1169c
-	field('"modelReference" as group_4bc78_field_cfb40 <<StringType>>')
-	group_4bc78_group_8f4b1 -- group_4bc78_field_cfb40
-	field('"modelVersion" as group_4bc78_field_17e3b <<StringType>>')
-	group_4bc78_group_8f4b1 -- group_4bc78_field_17e3b
-	field('"creator" as group_4bc78_field_cdaf9 <<StringType>>')
-	group_4bc78_group_8f4b1 -- group_4bc78_field_cdaf9
-	field('"createdAt" as group_4bc78_field_65672 <<DateTimeType>>')
-	group_4bc78_group_8f4b1 -- group_4bc78_field_65672
-	field('"modifier" as group_4bc78_field_1fa32 <<StringType>>')
-	group_4bc78_group_8f4b1 -- group_4bc78_field_1fa32
-	field('"modifiedAt" as group_4bc78_field_5cd66 <<DateTimeType>>')
-	group_4bc78_group_8f4b1 -- group_4bc78_field_5cd66
-	group('"extensions" as group_4bc78_group_4c9a1')
+	ContractCompactCDM_group_4bc78 ||--o| "0..1" ContractCompactCDM_group_4da5e
+	group('"__meta" as ContractCompactCDM_group_4bc78_group_8f4b1')
+	field('"docRef" as ContractCompactCDM_group_4bc78_field_1169c <<StringType>>')
+	ContractCompactCDM_group_4bc78_group_8f4b1 -- ContractCompactCDM_group_4bc78_field_1169c
+	field('"modelReference" as ContractCompactCDM_group_4bc78_field_cfb40 <<StringType>>')
+	ContractCompactCDM_group_4bc78_group_8f4b1 -- ContractCompactCDM_group_4bc78_field_cfb40
+	field('"modelVersion" as ContractCompactCDM_group_4bc78_field_17e3b <<StringType>>')
+	ContractCompactCDM_group_4bc78_group_8f4b1 -- ContractCompactCDM_group_4bc78_field_17e3b
+	field('"creator" as ContractCompactCDM_group_4bc78_field_cdaf9 <<StringType>>')
+	ContractCompactCDM_group_4bc78_group_8f4b1 -- ContractCompactCDM_group_4bc78_field_cdaf9
+	field('"createdAt" as ContractCompactCDM_group_4bc78_field_65672 <<DateTimeType>>')
+	ContractCompactCDM_group_4bc78_group_8f4b1 -- ContractCompactCDM_group_4bc78_field_65672
+	field('"modifier" as ContractCompactCDM_group_4bc78_field_1fa32 <<StringType>>')
+	ContractCompactCDM_group_4bc78_group_8f4b1 -- ContractCompactCDM_group_4bc78_field_1fa32
+	field('"modifiedAt" as ContractCompactCDM_group_4bc78_field_5cd66 <<DateTimeType>>')
+	ContractCompactCDM_group_4bc78_group_8f4b1 -- ContractCompactCDM_group_4bc78_field_5cd66
+	group('"extensions" as ContractCompactCDM_group_4bc78_group_4c9a1')
 
-	group_4bc78_group_8f4b1 ||--o| "0..1" group_4bc78_group_4c9a1
+	ContractCompactCDM_group_4bc78_group_8f4b1 ||--o| "0..1" ContractCompactCDM_group_4bc78_group_4c9a1
 
-	group_4bc78 ||--o| "0..1" group_4bc78_group_8f4b1
+	ContractCompactCDM_group_4bc78 ||--o| "0..1" ContractCompactCDM_group_4bc78_group_8f4b1
 
-	ContractCompactCDMDocumentRoot ||--o{ "0..100" group_4bc78
+	ContractCompactCDMDocumentRoot ||--o{ "0..100" ContractCompactCDM_group_4bc78
 
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1')
-	field('"docRef" as abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1169c
-	field('"modelReference" as abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cfb40
-	field('"modelVersion" as abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_17e3b
-	field('"creator" as abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cdaf9
-	field('"createdAt" as abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_65672
-	field('"modifier" as abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1fa32
-	field('"modifiedAt" as abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_5cd66
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1')
+	group('"__meta" as ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_8f4b1')
+	field('"docRef" as ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
+	ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_1169c
+	field('"modelReference" as ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
+	ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_cfb40
+	field('"modelVersion" as ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
+	ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_17e3b
+	field('"creator" as ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
+	ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_cdaf9
+	field('"createdAt" as ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
+	ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_65672
+	field('"modifier" as ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
+	ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_1fa32
+	field('"modifiedAt" as ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
+	ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractCompactCDM_abc6a6767a60488754aace2accb73824_field_5cd66
+	group('"extensions" as ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_4c9a1')
 
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
+	ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_4c9a1
 
-	ContractCompactCDMDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
+	ContractCompactCDMDocumentRoot ||--o| "0..1" ContractCompactCDM_abc6a6767a60488754aace2accb73824_group_8f4b1
 
 }
 @enduml

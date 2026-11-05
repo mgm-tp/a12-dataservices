@@ -50,17 +50,25 @@
   query can be overridden at runtime without rebuilding the image:
     -Djgroups.dns.query=dataservices-jgroups.my-namespace.svc.cluster.local
 
-  In single-pod or local-dev mode DNS_PING returns no peers and the node forms
-  a cluster of size 1 without errors — no additional configuration is required.
+  This example is clustered. The stack below opens the cluster transport on port
+  7800/TCP and the FD_SOCK2 failure detection socket on port 7900/TCP (transport port
+  + 100, probing up to 3 further ports if it is taken), both bound to the site-local
+  address. The JGroups diagnostics probe channel (224.0.75.75:7500/UDP) is switched off
+  through the transport's diag.enabled attribute and is turned back on with
+  -Djgroups.diag.enabled=true.
+
+  A single-node application should activate the dataservices-local_cache profile
+  instead, which selects the Data Services infinispan-local.xml and starts no network
+  transport at all.
 -->
 <infinispan xmlns="urn:infinispan:config:15.0">
 
 	<jgroups>
 		<stack name="tcp-dns">
-			<TCP bind_addr="SITE_LOCAL" bind_port="7800"/>
+			<TCP bind_addr="${jgroups.bind.addr:SITE_LOCAL}" bind_port="${jgroups.bind.port:7800}" diag.enabled="${jgroups.diag.enabled:false}"/>
 			<org.jgroups.protocols.dns.DNS_PING dns_query="${jgroups.dns.query:dataservices-jgroups.default.svc.cluster.local}" dns_record_type="A"/>
 			<MERGE3/>
-			<FD_SOCK2/>
+			<FD_SOCK2 bind_addr="${jgroups.bind.addr:SITE_LOCAL}"/>
 			<FD_ALL3/>
 			<VERIFY_SUSPECT2/>
 			<pbcast.NAKACK2/>

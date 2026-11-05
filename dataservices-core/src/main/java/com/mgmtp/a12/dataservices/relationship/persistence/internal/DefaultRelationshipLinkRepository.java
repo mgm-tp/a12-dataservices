@@ -97,13 +97,9 @@ import static com.mgmtp.a12.dataservices.relationship.internal.RelationshipSortC
 		return relationshipLinkJpaRepository.findByRelationshipModel(modelName, pageable);
 	}
 
-	/**
-	 * Returns the single boundary link (topmost or bottommost) for the given relationship model,
-	 * source role, and document reference, determined by `sort`. Returns empty if no links exist.
-	 */
 	@Transactional(readOnly = true)
-	public Optional<RelationshipLink> findFirstByRelationshipModelNameAndSource(@NonNull String relationshipModelName, @NonNull String sourceRole,
-		@NonNull DocumentReference sourceDocRef, Sort sort) {
+	@Override public Optional<? extends RelationshipLink> findFirstByRelationshipModelNameAndSource(@NonNull String relationshipModelName,
+		@NonNull String sourceRole, @NonNull DocumentReference sourceDocRef, Sort sort) {
 		Slice<RelationshipLinkEntity> slice = relationshipLinkJpaRepository.findBoundaryByRelationshipModelAndRoleNameAndRoleDocRef(
 				relationshipModelName, sourceRole, sourceDocRef.toString(), OffsetBasedPageRequest.ofOffset(0, 1, sort));
 		return slice.isEmpty() ? Optional.empty() : Optional.of(slice.getContent().getFirst());
@@ -155,10 +151,11 @@ import static com.mgmtp.a12.dataservices.relationship.internal.RelationshipSortC
 		return relationshipLinkJpaRepository.countByLinkDocumentDocRefIn(documentReferences);
 	}
 
-	public long nextRankSequenceValue() {
+	@Override public long nextRankSequenceValue() {
 		return ((Number) entityManager.createNativeQuery("SELECT NEXTVAL('relationship_link_rank_seq')").getSingleResult()).longValue();
 	}
 
+	@Override
 	public int reorder(String relationshipModelName, String role, DocumentReference roleDocRef, LongFunction<List<String>> reorderFunction) {
 		List<? extends RelationshipRoleEntity> roles = relationshipLinkJpaRepository.findByRelationshipModelAndRoleNameAndRoleDocRef(
 				relationshipModelName,
@@ -179,29 +176,20 @@ import static com.mgmtp.a12.dataservices.relationship.internal.RelationshipSortC
 	}
 
 	@Transactional(readOnly = true)
-	public Optional<String> findComplementaryBoundaryOrder(@NonNull String relationshipModelName, @NonNull String targetRole,
+	@Override public Optional<String> findComplementaryBoundaryOrder(@NonNull String relationshipModelName, @NonNull String targetRole,
 		@NonNull DocumentReference targetRoleDocRef) {
 		return relationshipRoleJpaRepository.findComplementaryRoleOrder(relationshipModelName, targetRole, targetRoleDocRef, PageRequest.of(0, 1))
 			.stream().findFirst();
 	}
 
-	/**
-	 * Returns the `ROLE_ORDER` value for the named role in the link identified by `linkId`,
-	 * scoped to the given relationship model and document reference. Returns empty if no matching role is found.
-	 */
 	@Transactional(readOnly = true)
-	public Optional<String> findRoleOrderByLinkIdAndModelAndRoleNameAndDocRef(@NonNull String linkId, @NonNull String model, @NonNull String roleName,
-		@NonNull DocumentReference docRef) {
+	@Override public Optional<String> findRoleOrder(@NonNull String linkId, @NonNull String model,
+		@NonNull String roleName, @NonNull DocumentReference docRef) {
 		return relationshipRoleJpaRepository.findOrderByLinkIdAndModelAndRoleNameAndDocRef(linkId, model, roleName, docRef);
 	}
 
-	/**
-	 * Returns the smallest `ROLE_ORDER` value strictly greater than `orderValue` for the given
-	 * relationship model, role name, and document reference. Returns empty if `orderValue` is already
-	 * the last rank (i.e. the predecessor is the final link in the role).
-	 */
 	@Transactional(readOnly = true)
-	public Optional<String> findNextRoleOrderAfterValue(@NonNull String model, @NonNull String roleName, @NonNull DocumentReference docRef,
+	@Override public Optional<String> findRoleOrderAfter(@NonNull String model, @NonNull String roleName, @NonNull DocumentReference docRef,
 		@NonNull String orderValue) {
 		List<String> result = relationshipRoleJpaRepository
 			.findNextOrderAfterValue(model, roleName, docRef, orderValue, PageRequest.of(0, 1));

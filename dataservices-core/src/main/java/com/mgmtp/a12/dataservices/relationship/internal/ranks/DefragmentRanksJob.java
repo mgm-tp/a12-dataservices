@@ -39,6 +39,7 @@ import org.quartz.JobExecutionException;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
+import com.mgmtp.a12.dataservices.relationship.rank.RelationshipRankService;
 import com.mgmtp.a12.uaa.authentication.backend.BackendAuthenticationService;
 
 import lombok.RequiredArgsConstructor;

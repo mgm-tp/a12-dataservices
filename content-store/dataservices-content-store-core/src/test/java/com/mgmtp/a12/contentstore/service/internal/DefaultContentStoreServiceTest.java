@@ -31,6 +31,7 @@
  */
 package com.mgmtp.a12.contentstore.service.internal;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Optional;
@@ -51,7 +52,9 @@ import org.testng.annotations.Test;
 import com.mgmtp.a12.contentstore.AbstractContentStoreTest;
 import com.mgmtp.a12.contentstore.ContentPersistenceResult;
 import com.mgmtp.a12.contentstore.content.ContentStream;
+import com.mgmtp.a12.contentstore.configuration.ContentStoreProperties;
 import com.mgmtp.a12.contentstore.content.internal.ContentValidator;
+import com.mgmtp.a12.contentstore.content.internal.CustomHeadersValidator;
 import com.mgmtp.a12.contentstore.content.internal.jpa.entity.ContentHeaderEntity;
 import com.mgmtp.a12.contentstore.events.ContentAfterCreateEvent;
 import com.mgmtp.a12.contentstore.events.ContentAfterDownloadEvent;
@@ -87,6 +90,7 @@ public class DefaultContentStoreServiceTest extends AbstractContentStoreTest {
 	private static final String CONTENT_MIME_TYPE_IS_MANDATORY = "Content mime type is mandatory";
 
 	private ContentValidator contentValidator;
+	private CustomHeadersValidator customHeadersValidator;
 	@Mock private ApplicationEventPublisher eventPublisher;
 	private DefaultContentStoreService contentStoreService;
 
@@ -98,8 +102,9 @@ public class DefaultContentStoreServiceTest extends AbstractContentStoreTest {
 		super.init();
 		contentValidator =
 			spy(new ContentValidator(contentTypeDetector, contentStoreProperties));
+		customHeadersValidator = spy(new CustomHeadersValidator(new ContentStoreProperties()));
 		contentStoreService = new DefaultContentStoreService(ticketService, contentService, ticketValidator, contentValidator,
-			contentStoreProperties, eventPublisher, contentTypeDetector);
+			customHeadersValidator, contentStoreProperties, eventPublisher, contentTypeDetector);
 		contentId = UUID.randomUUID().toString();
 		ticketId = UUID.randomUUID().toString();
 	}
@@ -213,7 +218,7 @@ public class DefaultContentStoreServiceTest extends AbstractContentStoreTest {
 			.size(0)
 			.url(BASE_URL.describeConstable())
 			.build();
-		Mockito.when(contentService.save(any(), any(), any(), any(InputStream.class))).thenReturn(expectedResult);
+		Mockito.when(contentService.save(any(), any(), any(), any(InputStream.class), any())).thenReturn(expectedResult);
 
 		Mockito.doReturn(2000L).when(contentValidator).getSizeAndValidate(any(byte[].class));
 		Mockito.doReturn("text/plain").when(contentTypeDetector).probeContentType(any(InputStream.class), eq(FILE_NAME));
@@ -251,7 +256,7 @@ public class DefaultContentStoreServiceTest extends AbstractContentStoreTest {
 			.size(0)
 			.url(BASE_URL.describeConstable())
 			.build();
-		Mockito.when(contentService.save(any(), any(), any(), any(InputStream.class))).thenReturn(expectedResult);
+		Mockito.when(contentService.save(any(), any(), any(), any(InputStream.class), any())).thenReturn(expectedResult);
 		Mockito.doReturn(2000L).when(contentValidator).getSizeAndValidate(any(byte[].class));
 
 		ContentPersistenceResult actualResult =
@@ -304,7 +309,7 @@ public class DefaultContentStoreServiceTest extends AbstractContentStoreTest {
 				.thenThrow(new InvalidSizeException(ExceptionKeys.INVALID_CONTENT_SIZE_ERROR_KEY,
 					Constants.CONTENT_SIZE_CANNOT_EXCEED_LIMIT_PATTERN.formatted("10MB"))) },
 			new Object[] {
-				(Runnable) () -> Mockito.when(contentService.save(anyString(), anyString(), anyString(), any(InputStream.class))).thenThrow(new RuntimeException()) },
+				(Runnable) () -> Mockito.when(contentService.save(anyString(), anyString(), anyString(), any(InputStream.class), any())).thenThrow(new RuntimeException()) },
 			new Object[] { (Runnable) () -> Mockito.doThrow(new RuntimeException()).when(eventPublisher).publishEvent(any(ContentBeforeCreateEvent.class)) },
 			new Object[] { (Runnable) () -> Mockito.doThrow(new RuntimeException()).when(eventPublisher).publishEvent(any(ContentAfterCreateEvent.class)) }
 		};
@@ -345,5 +350,183 @@ public class DefaultContentStoreServiceTest extends AbstractContentStoreTest {
 				.setReady();
 			return null; // void method, so return null
 		}).when(eventPublisher).publishEvent(any(ContentBeforeDownloadEvent.class));
+	}
+
+	@Test(
+		description = "Should default custom headers to an empty string when no listener sets any"
+	)
+	public void testSaveContent_shouldDefaultCustomHeadersToEmptyString_whenNoListenerSetsAny() throws IOException {
+		ContentPersistenceResult expectedResult = ContentPersistenceResult.builder()
+			.contentId(contentId)
+			.contentType(MediaType.TEXT_PLAIN.toString())
+			.size(0)
+			.url(BASE_URL.describeConstable())
+			.build();
+		Mockito.when(contentService.save(any(), any(), any(), any(InputStream.class), any())).thenReturn(expectedResult);
+		Mockito.doReturn(2000L).when(contentValidator).getSizeAndValidate(any(byte[].class));
+		Mockito.doReturn("text/plain").when(contentTypeDetector).probeContentType(any(InputStream.class), eq(FILE_NAME));
+
+		contentStoreService.saveContent(contentId, PERSISTENT_TYPE_PUBLIC, CONTENT_INPUT_STREAM, FILE_NAME);
+
+		ArgumentCaptor<String> customHeadersCaptor = ArgumentCaptor.forClass(String.class);
+		Mockito.verify(contentService).save(eq(contentId), eq(PERSISTENT_TYPE_PUBLIC), any(), any(InputStream.class), customHeadersCaptor.capture());
+		Assert.assertNotNull(customHeadersCaptor.getValue());
+		Assert.assertTrue(customHeadersCaptor.getValue().isEmpty());
+	}
+
+	@Test(
+		description = "Should read custom headers back from ContentBeforeCreateEvent after publishing it"
+	)
+	public void testSaveContent_shouldReadCustomHeadersBackFromEvent_afterPublishing() throws IOException {
+		String listenerHeaders = "X-Listener-Header: listener-value";
+		ContentPersistenceResult expectedResult = ContentPersistenceResult.builder()
+			.contentId(contentId)
+			.contentType(MediaType.TEXT_PLAIN.toString())
+			.size(0)
+			.url(BASE_URL.describeConstable())
+			.build();
+		Mockito.when(contentService.save(any(), any(), any(), any(InputStream.class), any())).thenReturn(expectedResult);
+		Mockito.doReturn(2000L).when(contentValidator).getSizeAndValidate(any(byte[].class));
+		Mockito.doReturn("text/plain").when(contentTypeDetector).probeContentType(any(InputStream.class), eq(FILE_NAME));
+		Mockito.doAnswer(invocation -> {
+			ContentBeforeCreateEvent event = invocation.getArgument(0);
+			event.getCustomHeaders().header("X-Listener-Header", "listener-value");
+			return null;
+		}).when(eventPublisher).publishEvent(any(ContentBeforeCreateEvent.class));
+
+		contentStoreService.saveContent(contentId, PERSISTENT_TYPE_PUBLIC, CONTENT_INPUT_STREAM, FILE_NAME);
+
+		ArgumentCaptor<String> customHeadersCaptor = ArgumentCaptor.forClass(String.class);
+		Mockito.verify(contentService).save(eq(contentId), eq(PERSISTENT_TYPE_PUBLIC), any(), any(InputStream.class), customHeadersCaptor.capture());
+		Assert.assertEquals(customHeadersCaptor.getValue(), listenerHeaders);
+	}
+
+	@Test(
+		description = "Should populate ContentStream with the persisted custom headers on download"
+	)
+	public void testGetContent_shouldPopulateContentStreamWithPersistedCustomHeaders() {
+		String persistedCustomHeaders = "X-Custom-Header: custom-value";
+		ContentHeaderEntity headerEntity =
+			new ContentHeaderEntity(contentId, PERSISTENT_TYPE_PUBLIC, MediaType.TEXT_PLAIN.toString(), persistedCustomHeaders);
+		Mockito.when(contentService.findByContentIdAndPersistentType(contentId, PERSISTENT_TYPE_PUBLIC)).thenReturn(Optional.of(headerEntity));
+		Mockito.when(contentService.findBinaryContentById(contentId)).thenReturn(Optional.of(CONTENT.getBytes()));
+		mockReadyContentStream();
+
+		ContentStream actualContentStream = contentStoreService.getContent(contentId);
+
+		Assert.assertEquals(actualContentStream.getCustomHeaders(), persistedCustomHeaders);
+	}
+
+	@Test(
+		description = "Should persist the custom headers passed to the saveContent overload"
+	)
+	public void testSaveContent_shouldPersistCustomHeadersPassedToOverload() throws IOException {
+		String passedHeaders = "X-Passed-Header: passed-value";
+		mockSuccessfulSave();
+
+		contentStoreService.saveContent(contentId, PERSISTENT_TYPE_PUBLIC, CONTENT_INPUT_STREAM, FILE_NAME, null, passedHeaders);
+
+		ArgumentCaptor<String> customHeadersCaptor = ArgumentCaptor.forClass(String.class);
+		Mockito.verify(contentService).save(eq(contentId), eq(PERSISTENT_TYPE_PUBLIC), any(), any(InputStream.class), customHeadersCaptor.capture());
+		Assert.assertEquals(customHeadersCaptor.getValue(), passedHeaders);
+	}
+
+	@Test(
+		description = "Should append the custom headers of a ContentBeforeCreateEvent listener behind the ones passed to the saveContent overload"
+	)
+	public void testSaveContent_shouldAppendListenerCustomHeadersBehindPassedOnes() throws IOException {
+		String passedHeaders = "X-Shared-Header: passed-value\nX-Passed-Only: passed-only-value";
+		mockSuccessfulSave();
+		Mockito.doAnswer(invocation -> {
+			ContentBeforeCreateEvent event = invocation.getArgument(0);
+			event.getCustomHeaders().header("X-Shared-Header", "listener-value");
+			event.getCustomHeaders().header("X-Listener-Only", "listener-only-value");
+			return null;
+		}).when(eventPublisher).publishEvent(any(ContentBeforeCreateEvent.class));
+
+		contentStoreService.saveContent(contentId, PERSISTENT_TYPE_PUBLIC, CONTENT_INPUT_STREAM, FILE_NAME, null, passedHeaders);
+
+		ArgumentCaptor<String> customHeadersCaptor = ArgumentCaptor.forClass(String.class);
+		Mockito.verify(contentService).save(eq(contentId), eq(PERSISTENT_TYPE_PUBLIC), any(), any(InputStream.class), customHeadersCaptor.capture());
+		Assert.assertEquals(customHeadersCaptor.getValue(),
+			"X-Shared-Header: passed-value\nX-Passed-Only: passed-only-value\nX-Shared-Header: listener-value\nX-Listener-Only: listener-only-value");
+	}
+
+	@Test(
+		description = "Should persist the whole content when a listener clears the input stream of ContentBeforeCreateEvent"
+	)
+	public void testSaveContent_shouldPersistWholeContent_whenListenerClearsInputStream() throws IOException {
+		mockSuccessfulSave();
+		Mockito.doAnswer(invocation -> {
+			ContentBeforeCreateEvent event = invocation.getArgument(0);
+			event.setInputStream(Optional.empty());
+			return null;
+		}).when(eventPublisher).publishEvent(any(ContentBeforeCreateEvent.class));
+
+		ContentPersistenceResult actualResult =
+			contentStoreService.saveContent(contentId, PERSISTENT_TYPE_PUBLIC, new ByteArrayInputStream(CONTENT.getBytes()), FILE_NAME);
+
+		ArgumentCaptor<InputStream> contentCaptor = ArgumentCaptor.forClass(InputStream.class);
+		Mockito.verify(contentService).save(eq(contentId), eq(PERSISTENT_TYPE_PUBLIC), any(), contentCaptor.capture(), any());
+		Assert.assertEquals(new String(contentCaptor.getValue().readAllBytes()), CONTENT);
+		Assert.assertEquals(actualResult.getSize(), 2000);
+	}
+
+	@Test(
+		description = "Should validate the custom headers after the event has been published, so that a listener cannot bypass the validation"
+	)
+	public void testSaveContent_shouldValidateCustomHeadersAfterEvent() throws IOException {
+		mockSuccessfulSave();
+		Mockito.doAnswer(invocation -> {
+			ContentBeforeCreateEvent event = invocation.getArgument(0);
+			event.getCustomHeaders().header("Set-Cookie", "session=stolen");
+			return null;
+		}).when(eventPublisher).publishEvent(any(ContentBeforeCreateEvent.class));
+
+		InvalidInputException exception = Assert.expectThrows(InvalidInputException.class,
+			() -> contentStoreService.saveContent(contentId, PERSISTENT_TYPE_PUBLIC, CONTENT_INPUT_STREAM, FILE_NAME));
+
+		Assert.assertEquals(exception.getMessage(), Constants.FORBIDDEN_CUSTOM_HEADER_NAME_PATTERN.formatted("Set-Cookie"));
+		Mockito.verify(contentService, Mockito.never()).save(anyString(), anyString(), any(), any(InputStream.class), any());
+	}
+
+	@Test(
+		description = "Should reject custom headers passed to the saveContent overload"
+	)
+	public void testSaveContent_shouldRejectInvalidCustomHeadersPassedToOverload() throws IOException {
+		mockSuccessfulSave();
+
+		InvalidInputException exception = Assert.expectThrows(InvalidInputException.class,
+			() -> contentStoreService.saveContent(contentId, PERSISTENT_TYPE_PUBLIC, CONTENT_INPUT_STREAM, FILE_NAME, null,
+				"X-Origin: value\0with NUL"));
+
+		Assert.assertEquals(exception.getMessage(), Constants.INVALID_CUSTOM_HEADER_VALUE_PATTERN.formatted("X-Origin"));
+		Mockito.verify(contentService, Mockito.never()).save(anyString(), anyString(), any(), any(InputStream.class), any());
+	}
+
+	@Test(
+		description = "Should reject a smuggled header when a custom header value contains a line break"
+	)
+	public void testSaveContent_shouldRejectSmuggledCustomHeaderPassedToOverload() throws IOException {
+		mockSuccessfulSave();
+
+		InvalidInputException exception = Assert.expectThrows(InvalidInputException.class,
+			() -> contentStoreService.saveContent(contentId, PERSISTENT_TYPE_PUBLIC, CONTENT_INPUT_STREAM, FILE_NAME, null,
+				"X-Origin: value\r\nSet-Cookie: session=stolen"));
+
+		Assert.assertEquals(exception.getMessage(), Constants.FORBIDDEN_CUSTOM_HEADER_NAME_PATTERN.formatted("Set-Cookie"));
+		Mockito.verify(contentService, Mockito.never()).save(anyString(), anyString(), any(), any(InputStream.class), any());
+	}
+
+	private void mockSuccessfulSave() throws IOException {
+		ContentPersistenceResult expectedResult = ContentPersistenceResult.builder()
+			.contentId(contentId)
+			.contentType(MediaType.TEXT_PLAIN.toString())
+			.size(0)
+			.url(BASE_URL.describeConstable())
+			.build();
+		Mockito.when(contentService.save(any(), any(), any(), any(InputStream.class), any())).thenReturn(expectedResult);
+		Mockito.doReturn(2000L).when(contentValidator).getSizeAndValidate(any(byte[].class));
+		Mockito.doReturn("text/plain").when(contentTypeDetector).probeContentType(any(InputStream.class), eq(FILE_NAME));
 	}
 }

@@ -85,6 +85,9 @@ import lombok.extern.slf4j.Slf4j;
 	 * @param filename The name of content.
 	 * @param mimeType The mime type of uploading content, this mime type will only be accepted
 	 * if `mgmtp.a12.dataservices.contentstore.server.api.mimeType.trustExternalMimeType.enabled` is true.
+	 * @param customHeaders The custom HTTP response headers to store alongside the content and to return when the content
+	 * is downloaded. The value is a multi-line string, one header per line, name and value separated by `": "`. It is stored
+	 * verbatim and is not decoded in any way. Omit the parameter if the content has no custom headers.
 	 * @return Information about uploaded content, if content is public then return.
 	 * @title Upload Content
 	 * @responseSuccess 200 OK:: Content has been uploaded to file system.
@@ -94,9 +97,10 @@ import lombok.extern.slf4j.Slf4j;
 		@RequestParam(RestConstants.CONTENT_ID_PARAM) String contentId,
 		@RequestParam(RestConstants.PERSISTENT_TYPE_PARAM) String persistentType,
 		@RequestParam(required = false, name = RestConstants.FILENAME_PARAM) String filename,
-		@RequestParam(required = false, name = RestConstants.MIME_TYPE_PARAM) String mimeType) {
+		@RequestParam(required = false, name = RestConstants.MIME_TYPE_PARAM) String mimeType,
+		@RequestParam(required = false, name = RestConstants.CUSTOM_HEADERS_PARAM) String customHeaders) {
 		try (InputStream is = content.getInputStream()) {
-			return ResponseEntity.ok(contentStoreService.saveContent(contentId, persistentType, is, filename, mimeType));
+			return ResponseEntity.ok(contentStoreService.saveContent(contentId, persistentType, is, filename, mimeType, customHeaders));
 		} catch (IOException e) {
 			throw new UnexpectedException(e).withAnonymityMessage("Content upload failed.");
 		}

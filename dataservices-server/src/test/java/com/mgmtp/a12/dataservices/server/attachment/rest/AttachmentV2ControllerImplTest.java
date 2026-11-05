@@ -59,6 +59,7 @@ import com.mgmtp.a12.dataservices.attachment.DataServicesAttachmentURL;
 import com.mgmtp.a12.dataservices.client.rpc.internal.JsonRpc2RequestBuilder;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
+import com.mgmtp.a12.dataservices.document.DocumentReferenceResult;
 import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.rpc.JsonRpc2Response;
 import com.mgmtp.a12.dataservices.server.AbstractSpringContextServerTests;
@@ -162,7 +163,7 @@ public class AttachmentV2ControllerImplTest extends AbstractSpringContextServerT
 		List<JsonRpc2Response> jsonRpc2Response = objectMapper.readValue(response.getContentAsString(), new TypeReference<>() {
 		});
 
-		return extractTypedResponse(jsonRpc2Response, DocumentReference.class, "AddDocument");
+		return extractTypedResponse(jsonRpc2Response, DocumentReferenceResult.class, "AddDocument").docRef();
 	}
 
 	private ImmutablePair<DataServicesAttachmentURL, AttachmentThumbnailUrl> assertGetUrls(AttachmentHeaderSpec newAttachmentHeader) throws Exception {

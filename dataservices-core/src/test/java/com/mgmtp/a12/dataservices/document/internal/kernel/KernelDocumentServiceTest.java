@@ -38,6 +38,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 import org.apache.commons.lang3.LocaleUtils;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.testng.Assert;
 import org.testng.annotations.BeforeMethod;
@@ -47,12 +48,14 @@ import com.mgmtp.a12.dataservices.AbstractDataServicesCoreTest;
 import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
 import com.mgmtp.a12.dataservices.constants.DocumentModelConstants;
 import com.mgmtp.a12.dataservices.document.exception.DocumentComputationException;
+import com.mgmtp.a12.kernel.core.customfieldtype.ICustomFieldTypeFactory;
 import com.mgmtp.a12.kernel.md.document.apiV2.DocumentPointer;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.FieldInstanceV2;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.utils.IDocumentV2Visitor;
 import com.mgmtp.a12.kernel.md.rt.api.DocumentProcessingConfig;
 import com.mgmtp.a12.kernel.md.rt.api.IComputedFieldInstance;
+import com.mgmtp.a12.kernel.md.rt.api.ICustomConditionFactory;
 import com.mgmtp.a12.kernel.md.rt.api.IDocumentComputationResult;
 import com.mgmtp.a12.kernel.md.rt.api.IDocumentRtService;
 import com.mgmtp.a12.kernel.md.rt.api.IDocumentValidationResult;
@@ -72,8 +75,8 @@ public class KernelDocumentServiceTest extends AbstractDataServicesCoreTest {
 		service = new KernelDocumentService(
 			true,
 			List.of(DocumentModelConstants.ADDRESS_DOCUMENT_MODEL),
-			Collections.emptyList(),
-			Collections.emptyList(),
+			null,
+			null,
 			List.of("model2"),
 			List.of(DocumentModelConstants.ADDRESS_DOCUMENT_MODEL),
 			rtService,
@@ -89,8 +92,8 @@ public class KernelDocumentServiceTest extends AbstractDataServicesCoreTest {
 		new KernelDocumentService(
 			true,
 			Arrays.asList(DocumentModelConstants.ADDRESS_DOCUMENT_MODEL, "model2"),
-			Collections.emptyList(),
-			Collections.emptyList(),
+			null,
+			null,
 			List.of("model2"),
 			Collections.emptyList(),
 			rtService,
@@ -216,6 +219,63 @@ public class KernelDocumentServiceTest extends AbstractDataServicesCoreTest {
 		IDocumentValidationResult result = spyService.validatePartially(document, locale);
 
 		Assert.assertEquals(result, validationResult);
+	}
+
+	@Test(description = "Should apply the configured custom field type factory to the resulting config")
+	public void shouldApplyTheConfiguredCustomFieldTypeFactory() {
+		ICustomFieldTypeFactory factory = Mockito.mock(ICustomFieldTypeFactory.class);
+
+		KernelDocumentService singleFactoryService = new KernelDocumentService(
+			true,
+			List.of(DocumentModelConstants.ADDRESS_DOCUMENT_MODEL),
+			null,
+			factory,
+			List.of("model2"),
+			List.of(DocumentModelConstants.ADDRESS_DOCUMENT_MODEL),
+			rtService,
+			documentModelResolver,
+			true
+		);
+
+		DocumentProcessingConfig config = captureComputationConfig(singleFactoryService);
+
+		Assert.assertEquals(config.customFieldTypeFactory(), factory);
+	}
+
+	@Test(description = "Should apply the configured custom condition factory to the resulting config")
+	public void shouldApplyTheConfiguredCustomConditionFactory() {
+		ICustomConditionFactory factory = Mockito.mock(ICustomConditionFactory.class);
+
+		KernelDocumentService singleFactoryService = new KernelDocumentService(
+			true,
+			List.of(DocumentModelConstants.ADDRESS_DOCUMENT_MODEL),
+			factory,
+			null,
+			List.of("model2"),
+			List.of(DocumentModelConstants.ADDRESS_DOCUMENT_MODEL),
+			rtService,
+			documentModelResolver,
+			true
+		);
+
+		DocumentProcessingConfig config = captureComputationConfig(singleFactoryService);
+
+		Assert.assertEquals(config.customConditionFactory(), factory);
+	}
+
+	private DocumentProcessingConfig captureComputationConfig(KernelDocumentService serviceUnderTest) {
+		IDocumentComputationResult computationResult = Mockito.mock(IDocumentComputationResult.class);
+		Mockito.when(computationResult.getComputedFieldInstancesWithErrors()).thenReturn(Collections.emptyList());
+		Mockito.when(computationResult.applyTo(document)).thenReturn(document);
+		ArgumentCaptor<DocumentProcessingConfig> configCaptor = ArgumentCaptor.forClass(DocumentProcessingConfig.class);
+		Mockito.when(rtService.compute(Mockito.eq(document), configCaptor.capture())).thenReturn(computationResult);
+
+		KernelDocumentService spyService = Mockito.spy(serviceUnderTest);
+		Mockito.doReturn(locale).when(spyService).resolveLocale(Mockito.any(), Mockito.any(), Mockito.anyBoolean());
+
+		spyService.compute(document, locale);
+
+		return configCaptor.getValue();
 	}
 
 	@Test

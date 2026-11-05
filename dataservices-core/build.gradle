@@ -56,13 +56,16 @@ dependencies {
 	implementation libs.bundles.imageIOExtension
 	implementation libs.springBootStarterRestClient
 	compileOnly libs.servletApi
+	compileOnly libs.jetbrainsAnnotations
 
+	testFixturesCompileOnly libs.jetbrainsAnnotations
 	testFixturesImplementation libs.jmh
 	testFixturesImplementation libs.mockitoTestNG
 	testFixturesImplementation libs.springTest
 	testFixturesImplementation libs.springBootStarterRestClient
 	testFixturesAnnotationProcessor libs.jmhAnnprocessor
 
+	testCompileOnly libs.jetbrainsAnnotations
 	testImplementation libs.mockitoTestNG
 	testImplementation files("${projectDir}/src/test/resources/utils/resourceSorting/models.jar")
 	testImplementation project(':dataservices-test-resources')

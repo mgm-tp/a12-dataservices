@@ -31,7 +31,9 @@
  */
 package com.mgmtp.a12.dataservices.document.operation.internal;
 
+import java.util.ArrayList;
 import java.util.Locale;
+import java.util.List;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,6 +46,7 @@ import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentReferenceResult;
+import com.mgmtp.a12.dataservices.document.DocumentReport;
 import com.mgmtp.a12.dataservices.document.DocumentService;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterCreateEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterLoadEvent;
@@ -68,7 +71,8 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.SECURITY_NOT_AU
  * Copy the document together with its attachments to a new one with the new {@link DocumentReference}.
  * The attachment IDs stay the same for the new document, but the attachment content is duplicated to be independent of the source document.
  *
- * The operation fires the following events during document creation: <<events,`DocumentBeforeCreateEvent, DocumentAfterCreateEvent, DocumentBeforeRepositorySaveEvent, DocumentAfterLoadEvent`>>.
+ * The operation fires the following events during document creation:
+ * xref:events[`DocumentBeforeCreateEvent`, `DocumentAfterCreateEvent`, `DocumentBeforeRepositorySaveEvent`, `DocumentAfterLoadEvent`].
  */
 @Slf4j
 @RemoteOperation(name = CoreOperationConstants.COPY_DOCUMENT_OPERATION, group = CoreOperationConstants.DOCUMENT_OPERATIONS_GROUP)
@@ -84,7 +88,9 @@ public class CopyDocumentOperation extends AbstractDocumentOperation {
 	/**
 	 * @param docRef The {@link DocumentReference} of the source document.
 	 * @param locale The locale for document validations and computations.
-	 * @return In case no error occurs the response will contain the docRef of the newly created document.
+	 * @return In case no error occurs the response contains the docRef of the newly created document and, in
+	 * `validationResults`, the warning and info validation messages that did not prevent the save. The list is never
+	 * null and empty when validation produced no messages or was skipped.
 	 * @event {@link DocumentBeforeCreateEvent}
 	 * @event {@link DocumentAfterCreateEvent}
 	 * @event {@link DocumentBeforeRepositorySaveEvent}
@@ -100,9 +106,10 @@ public class CopyDocumentOperation extends AbstractDocumentOperation {
 		try {
 			DataServicesDocument sourceDocument = documentService.load(documentReference)
 				.orElseThrow(() -> new NotFoundException(ExceptionKeys.DOCUMENT_NOT_FOUND_ERROR_KEY, "Document [%s] not found".formatted(docRef)));
-			DataServicesDocument result = documentService.create(sourceDocument.getKernelDocument().withId(null), locale);
+			List<DocumentReport> reports = new ArrayList<>();
+			DataServicesDocument result = documentService.create(sourceDocument.getKernelDocument().withId(null), locale, reports::add);
 			OperationContextHolder.put(result);
-			return new DocumentReferenceResult(result.getMetadata().getDocRef());
+			return new DocumentReferenceResult(result.getMetadata().getDocRef(), validationResultsOf(reports));
 		} catch (BaseException e) {
 			log.info(OPERATION_FAILED_WITH_EXCEPTION, e);
 			e.updateShortMessage(COPY_DOCUMENT_ERROR_KEY, COULD_NOT_COPY_DOCUMENT_MESSAGE, MessagePriority.LOW);

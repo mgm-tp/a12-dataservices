@@ -1,0 +1,13 @@
+= Local Cache
+
+Switch the Infinispan deployment configuration from the default `infinispan.xml`, which starts the JGroups cluster transport, to `infinispan-local.xml`, which starts no network transport at all.
+
+Caching stays fully enabled; only clustering is dropped.
+No cluster transport socket (7800/TCP), no failure detection socket (7900/TCP) and no JGroups diagnostics probe channel (224.0.75.75:7500/UDP) are opened.
+
+Activate this profile in every single-node setup: developer workstations, single-replica deployments and applications that embed Data Services.
+Without it, the JGroups sockets are bound to the machine's site-local address and are therefore reachable from whatever network the machine is connected to.
+
+Do not activate it in multi-node deployments -- cache eviction would stay node-local and other nodes could serve stale data until the entry TTL expires.
+
+See <<caching,cache properties>> for the sockets that are opened otherwise, how to override their bind address, and why the JGroups diagnostics probe channel is disabled.

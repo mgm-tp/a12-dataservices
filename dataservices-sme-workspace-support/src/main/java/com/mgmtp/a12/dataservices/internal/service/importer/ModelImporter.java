@@ -53,14 +53,34 @@ import lombok.extern.slf4j.Slf4j;
 @Component public class ModelImporter {
 
 	private final RuntimeModelImporter runtimeModelImporter;
-	private final ModelImportConfiguration configuration;
 	private final ApplicationEventPublisher eventPublisher;
+
+	/**
+	 * Builds the import configuration used for every SME workspace import.
+	 *
+	 * Models carried by an SME workspace archive are always overwritten: the modeler pushing the archive
+	 * is the authority on the model content, so the server must end up with exactly the pushed version.
+	 * The configuration is therefore created per call and deliberately *not* taken from the shared
+	 * `ModelImportConfiguration` bean, which is derived from the
+	 * `mgmtp.a12.dataservices.initialization.import.models.overwrite.++*++` properties and only governs the
+	 * bootstrap/classpath model import. This mirrors the bulk model import of the `/v2/models` endpoint.
+	 *
+	 * @return an import configuration that unconditionally overwrites existing models.
+	 */
+	private static ModelImportConfiguration overwriteConfiguration() {
+		return ModelImportConfiguration.builder()
+			.overwriteModelsDefault(true)
+			.overwriteDocumentModels(true)
+			.build();
+	}
 
 	/**
 	 * Imports models from in-memory workspace data by invoking
 	 * {@link RuntimeModelImporter#importRuntimeModel(String, ModelImportConfiguration)} for each model.
-	 * Per-model failures are logged and skipped. A {@link ModelsAfterImportEvent} is published
-	 * after all models have been processed.
+	 * Models are created if absent and fully overwritten if already present; models that are not part of
+	 * `models` are left untouched, so an archive carrying only a subset of the workspace models performs a
+	 * partial update. Per-model failures are logged and skipped. A {@link ModelsAfterImportEvent} is
+	 * published after all models have been processed.
 	 *
 	 * @param models map of model ID to `ModelTuple` containing header and JSON content
 	 */
@@ -68,6 +88,7 @@ import lombok.extern.slf4j.Slf4j;
 		if (models.isEmpty()) {
 			return;
 		}
+		ModelImportConfiguration configuration = overwriteConfiguration();
 		BulkModelOperationContext.disable();
 		try {
 			Set<Header> importedHeaders = new HashSet<>();

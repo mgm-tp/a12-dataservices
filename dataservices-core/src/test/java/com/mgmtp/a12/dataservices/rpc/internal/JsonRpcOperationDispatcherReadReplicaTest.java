@@ -174,6 +174,7 @@ public class JsonRpcOperationDispatcherReadReplicaTest {
 	private JsonRpcOperationDispatcher createDispatcher() {
 		return new JsonRpcOperationDispatcher(
 			Set.of(DataServicesCoreProperties.MATCH_ALL),
+			false,
 			linkValidator,
 			eventPublisher,
 			objectMapper,

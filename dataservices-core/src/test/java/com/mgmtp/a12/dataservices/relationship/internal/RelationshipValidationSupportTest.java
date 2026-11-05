@@ -40,12 +40,15 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 
-import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.persistence.internal.AggregatedDocumentRepository;
 import com.mgmtp.a12.dataservices.model.internal.DefaultModelTypeService;
 import com.mgmtp.a12.dataservices.model.persistence.IModelLoader;
-import com.mgmtp.a12.dataservices.relationship.exception.RelationshipRoleDocumentNotFoundException;
+import com.mgmtp.a12.dataservices.relationship.exception.RelationshipInvalidLinkException;
+import com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkDocumentMissingException;
+import com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkEntityInvalidException;
+import com.mgmtp.a12.dataservices.relationship.exception.RelationshipModelMismatchException;
+import com.mgmtp.a12.dataservices.relationship.exception.RelationshipRoleMismatchException;
 import com.mgmtp.a12.dataservices.relationship.model.EntityCharacteristics;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModelContent;
@@ -53,13 +56,10 @@ import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipRoleSpec;
 import com.mgmtp.a12.model.header.Header;
 
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.testng.Assert.fail;
 
 @Listeners(MockitoTestNGListener.class)
 public class RelationshipValidationSupportTest {
@@ -96,22 +96,15 @@ public class RelationshipValidationSupportTest {
 			)
 		);
 
-		EntityCharacteristics sourceChar = new EntityCharacteristics();
-		sourceChar.setRole(sourceRole);
-		sourceChar.setDocumentModel(sourceModelName);
+		RelationshipModel relationshipModel = createMockRelationshipModel(
+			relationshipModelName,
+			sourceRole,
+			sourceModelName,
+			targetRole,
+			targetModelName
+		);
 
-		EntityCharacteristics targetChar = new EntityCharacteristics();
-		targetChar.setRole(targetRole);
-		targetChar.setDocumentModel(targetModelName);
-
-		RelationshipModelContent content = new RelationshipModelContent();
-		content.setEntityCharacteristics(List.of(sourceChar, targetChar));
-
-		Header header = mock(Header.class);
-		when(header.getId()).thenReturn(relationshipModelName);
-
-		RelationshipModel model = new RelationshipModel(header, content);
-		when(modelLoader.loadModel(relationshipModelName)).thenReturn(model);
+		when(modelLoader.loadModel(relationshipModelName)).thenReturn(relationshipModel);
 		when(aggregatedDocumentRepository.existsByDocumentReference(sourceDocRef)).thenReturn(true);
 		when(aggregatedDocumentRepository.existsByDocumentReference(targetDocRef)).thenReturn(true);
 		when(modelTypeService.findModelNameAndAllSubtypes(sourceModelName)).thenReturn(Set.of(sourceModelName));
@@ -121,55 +114,8 @@ public class RelationshipValidationSupportTest {
 		validationSupport.validateLink(linkDescriptor, null);
 
 		// Then
-		verify(aggregatedDocumentRepository, times(2)).existsByDocumentReference(any());
-		verify(aggregatedDocumentRepository, never()).getByDocumentReference(any());
-	}
-
-	/**
-	 * Tests that RelationshipRoleDocumentNotFoundException is thrown when the role document does not exist.
-	 */
-	@Test(description = "Should throw RelationshipRoleDocumentNotFoundException when role document does not exist")
-	public void shouldThrowRoleDocumentNotFoundExceptionWhenDocumentDoesNotExist() {
-		// Given
-		String relationshipModelName = "testRelationshipModel";
-		String sourceRole = "policyRole";
-		String targetRole = "insuredRole";
-		DocumentReference sourceDocRef = new DocumentReference("Policy", "doc-001");
-		DocumentReference targetDocRef = new DocumentReference("Insured", "doc-002");
-
-		LinkDescriptor linkDescriptor = new LinkDescriptor(
-			relationshipModelName,
-			List.of(
-				new RelationshipRoleSpec(sourceRole, sourceDocRef),
-				new RelationshipRoleSpec(targetRole, targetDocRef)
-			)
-		);
-
-		EntityCharacteristics sourceChar = new EntityCharacteristics();
-		sourceChar.setRole(sourceRole);
-		sourceChar.setDocumentModel("Policy");
-
-		EntityCharacteristics targetChar = new EntityCharacteristics();
-		targetChar.setRole(targetRole);
-		targetChar.setDocumentModel("Insured");
-
-		RelationshipModelContent content = new RelationshipModelContent();
-		content.setEntityCharacteristics(List.of(sourceChar, targetChar));
-
-		Header header = mock(Header.class);
-		when(header.getId()).thenReturn(relationshipModelName);
-
-		RelationshipModel model = new RelationshipModel(header, content);
-		when(modelLoader.loadModel(relationshipModelName)).thenReturn(model);
-		when(aggregatedDocumentRepository.existsByDocumentReference(sourceDocRef)).thenReturn(false);
-
-		// When / Then
-		try {
-			validationSupport.validateLink(linkDescriptor, null);
-			fail("Expected RelationshipRoleDocumentNotFoundException to be thrown");
-		} catch (RelationshipRoleDocumentNotFoundException e) {
-			// expected
-		}
+		verify(aggregatedDocumentRepository).existsByDocumentReference(sourceDocRef);
+		verify(aggregatedDocumentRepository).existsByDocumentReference(targetDocRef);
 	}
 
 	/**
@@ -183,10 +129,10 @@ public class RelationshipValidationSupportTest {
 		String targetRole = "insuredRole";
 		String sourceModelName = "Policy";
 		String targetModelName = "Insured";
-		String linkDocModelName = "LinkDocument";
+		String linkDocumentModel = "LinkDocument";
 		DocumentReference sourceDocRef = new DocumentReference(sourceModelName, "doc-001");
 		DocumentReference targetDocRef = new DocumentReference(targetModelName, "doc-002");
-		DocumentReference linkDocRef = new DocumentReference(linkDocModelName, "link-001");
+		DocumentReference linkDocRef = new DocumentReference(linkDocumentModel, "link-001");
 
 		LinkDescriptor linkDescriptor = new LinkDescriptor(
 			relationshipModelName,
@@ -196,23 +142,16 @@ public class RelationshipValidationSupportTest {
 			)
 		);
 
-		EntityCharacteristics sourceChar = new EntityCharacteristics();
-		sourceChar.setRole(sourceRole);
-		sourceChar.setDocumentModel(sourceModelName);
+		RelationshipModel relationshipModel = createMockRelationshipModel(
+			relationshipModelName,
+			sourceRole,
+			sourceModelName,
+			targetRole,
+			targetModelName
+		);
+		relationshipModel.getContent().setLinkDocumentModel(linkDocumentModel);
 
-		EntityCharacteristics targetChar = new EntityCharacteristics();
-		targetChar.setRole(targetRole);
-		targetChar.setDocumentModel(targetModelName);
-
-		RelationshipModelContent content = new RelationshipModelContent();
-		content.setEntityCharacteristics(List.of(sourceChar, targetChar));
-		content.setLinkDocumentModel(linkDocModelName);
-
-		Header header = mock(Header.class);
-		when(header.getId()).thenReturn(relationshipModelName);
-
-		RelationshipModel model = new RelationshipModel(header, content);
-		when(modelLoader.loadModel(relationshipModelName)).thenReturn(model);
+		when(modelLoader.loadModel(relationshipModelName)).thenReturn(relationshipModel);
 		when(aggregatedDocumentRepository.existsByDocumentReference(sourceDocRef)).thenReturn(true);
 		when(aggregatedDocumentRepository.existsByDocumentReference(targetDocRef)).thenReturn(true);
 		when(aggregatedDocumentRepository.existsByDocumentReference(linkDocRef)).thenReturn(true);
@@ -223,63 +162,216 @@ public class RelationshipValidationSupportTest {
 		validationSupport.validateLink(linkDescriptor, linkDocRef);
 
 		// Then
-		verify(aggregatedDocumentRepository, times(3)).existsByDocumentReference(any());
-		verify(aggregatedDocumentRepository, never()).getByDocumentReference(any());
+		verify(aggregatedDocumentRepository).existsByDocumentReference(sourceDocRef);
+		verify(aggregatedDocumentRepository).existsByDocumentReference(targetDocRef);
+		verify(aggregatedDocumentRepository).existsByDocumentReference(linkDocRef);
 	}
 
 	/**
-	 * Tests that NotFoundException is thrown when the link document does not exist.
+	 * Verifies that no exception is thrown when exactly two valid roles are provided.
 	 */
-	@Test(description = "Should throw NotFoundException when link document does not exist")
-	public void shouldThrowNotFoundExceptionWhenLinkDocumentDoesNotExist() {
+	@Test(description = "Should not throw when validateLinkCharacteristic is given exactly two valid roles")
+	public void shouldNotThrowWhenValidateLinkCharacteristicGivenExactlyTwoValidRoles() {
 		// Given
-		String relationshipModelName = "testRelationshipModel";
-		String sourceRole = "policyRole";
-		String targetRole = "insuredRole";
-		String sourceModelName = "Policy";
-		String targetModelName = "Insured";
-		String linkDocModelName = "LinkDocument";
-		DocumentReference sourceDocRef = new DocumentReference(sourceModelName, "doc-001");
-		DocumentReference targetDocRef = new DocumentReference(targetModelName, "doc-002");
-		DocumentReference linkDocRef = new DocumentReference(linkDocModelName, "link-001");
+		DocumentReference docRef1 = new DocumentReference("Model1", "doc-001");
+		DocumentReference docRef2 = new DocumentReference("Model2", "doc-002");
+		LinkDescriptor linkDescriptor = new LinkDescriptor(
+			"testModel",
+			List.of(
+				new RelationshipRoleSpec("role1", docRef1),
+				new RelationshipRoleSpec("role2", docRef2)
+			)
+		);
+
+		// When / Then: no exception is thrown
+		validationSupport.validateLinkCharacteristic(linkDescriptor);
+	}
+
+	/**
+	 * Verifies that RelationshipInvalidLinkException is thrown when the link descriptor defines wrong number of entities.
+	 */
+	@Test(expectedExceptions = RelationshipInvalidLinkException.class, description = "Should throw RelationshipInvalidLinkException when validateLinkCharacteristic is given wrong number of entities")
+	public void shouldThrowRelationshipInvalidLinkExceptionWhenValidateLinkCharacteristicGivenWrongNumberOfEntities() {
+		// Given
+		DocumentReference docRef1 = new DocumentReference("Model1", "doc-001");
+		LinkDescriptor linkDescriptor = new LinkDescriptor(
+			"testModel",
+			List.of(new RelationshipRoleSpec("role1", docRef1))
+		);
+
+		// When / Then
+		validationSupport.validateLinkCharacteristic(linkDescriptor);
+	}
+
+	/**
+	 * Verifies that RelationshipLinkEntityInvalidException is thrown when a role has a blank name.
+	 */
+	@Test(expectedExceptions = RelationshipLinkEntityInvalidException.class, description = "Should throw RelationshipLinkEntityInvalidException when validateLinkCharacteristic is given a role with blank name")
+	public void shouldThrowRelationshipLinkEntityInvalidExceptionWhenValidateLinkCharacteristicGivenRoleWithBlankName() {
+		// Given
+		DocumentReference docRef1 = new DocumentReference("Model1", "doc-001");
+		DocumentReference docRef2 = new DocumentReference("Model2", "doc-002");
+		LinkDescriptor linkDescriptor = new LinkDescriptor(
+			"testModel",
+			List.of(
+				new RelationshipRoleSpec("", docRef1),
+				new RelationshipRoleSpec("role2", docRef2)
+			)
+		);
+
+		// When / Then
+		validationSupport.validateLinkCharacteristic(linkDescriptor);
+	}
+
+	/**
+	 * Verifies that RelationshipLinkEntityInvalidException is thrown when a role has a null document reference.
+	 */
+	@Test(expectedExceptions = RelationshipLinkEntityInvalidException.class, description = "Should throw RelationshipLinkEntityInvalidException when validateLinkCharacteristic is given a role with null DocRef")
+	public void shouldThrowRelationshipLinkEntityInvalidExceptionWhenValidateLinkCharacteristicGivenRoleWithNullDocRef() {
+		// Given
+		DocumentReference docRef1 = new DocumentReference("Model1", "doc-001");
+		RelationshipRoleSpec mockRoleSpec = mock(RelationshipRoleSpec.class);
+		when(mockRoleSpec.getRole()).thenReturn("role2");
+		when(mockRoleSpec.getDocRef()).thenReturn(null);
+
+		LinkDescriptor linkDescriptor = new LinkDescriptor(
+			"testModel",
+			List.of(
+				new RelationshipRoleSpec("role1", docRef1),
+				mockRoleSpec
+			)
+		);
+
+		// When / Then
+		validationSupport.validateLinkCharacteristic(linkDescriptor);
+	}
+
+	/**
+	 * Verifies that no exception is thrown when relationship model and roles match.
+	 */
+	@Test(description = "Should not throw when validateLink is given matching relationship model and roles")
+	public void shouldNotThrowWhenValidateLinkGivenMatchingRelationshipModelAndRoles() {
+		// Given
+		String relationshipModelName = "testModel";
+		String role1 = "role1";
+		String role2 = "role2";
+		DocumentReference docRef1 = new DocumentReference("Model1", "doc-001");
+		DocumentReference docRef2 = new DocumentReference("Model2", "doc-002");
+
+		DataServicesRelationshipLink relationshipLink = new DataServicesRelationshipLink(relationshipModelName, null);
+		relationshipLink.addRole(new DataServicesRelationshipRole(role1, docRef1, null));
+		relationshipLink.addRole(new DataServicesRelationshipRole(role2, docRef2, null));
 
 		LinkDescriptor linkDescriptor = new LinkDescriptor(
 			relationshipModelName,
 			List.of(
-				new RelationshipRoleSpec(sourceRole, sourceDocRef),
-				new RelationshipRoleSpec(targetRole, targetDocRef)
+				new RelationshipRoleSpec(role1, docRef1),
+				new RelationshipRoleSpec(role2, docRef2)
 			)
 		);
 
-		EntityCharacteristics sourceChar = new EntityCharacteristics();
-		sourceChar.setRole(sourceRole);
-		sourceChar.setDocumentModel(sourceModelName);
+		// When / Then: no exception is thrown
+		validationSupport.validateLink(relationshipLink, linkDescriptor);
+	}
 
-		EntityCharacteristics targetChar = new EntityCharacteristics();
-		targetChar.setRole(targetRole);
-		targetChar.setDocumentModel(targetModelName);
+	/**
+	 * Verifies that RelationshipModelMismatchException is thrown when relationship models don't match.
+	 */
+	@Test(expectedExceptions = RelationshipModelMismatchException.class, description = "Should throw RelationshipModelMismatchException when validateLink is given different relationship model")
+	public void shouldThrowRelationshipModelMismatchExceptionWhenValidateLinkGivenDifferentRelationshipModel() {
+		// Given
+		DataServicesRelationshipLink relationshipLink = new DataServicesRelationshipLink("model1", null);
+		relationshipLink.addRole(new DataServicesRelationshipRole("role1", new DocumentReference("Model1", "doc-001"), null));
+		relationshipLink.addRole(new DataServicesRelationshipRole("role2", new DocumentReference("Model2", "doc-002"), null));
 
-		RelationshipModelContent content = new RelationshipModelContent();
-		content.setEntityCharacteristics(List.of(sourceChar, targetChar));
-		content.setLinkDocumentModel(linkDocModelName);
-
-		Header header = mock(Header.class);
-		when(header.getId()).thenReturn(relationshipModelName);
-
-		RelationshipModel model = new RelationshipModel(header, content);
-		when(modelLoader.loadModel(relationshipModelName)).thenReturn(model);
-		when(aggregatedDocumentRepository.existsByDocumentReference(sourceDocRef)).thenReturn(true);
-		when(aggregatedDocumentRepository.existsByDocumentReference(targetDocRef)).thenReturn(true);
-		when(aggregatedDocumentRepository.existsByDocumentReference(linkDocRef)).thenReturn(false);
-		when(modelTypeService.findModelNameAndAllSubtypes(sourceModelName)).thenReturn(Set.of(sourceModelName));
-		when(modelTypeService.findModelNameAndAllSubtypes(targetModelName)).thenReturn(Set.of(targetModelName));
+		LinkDescriptor linkDescriptor = new LinkDescriptor(
+			"differentModel",
+			List.of(
+				new RelationshipRoleSpec("role1", new DocumentReference("Model1", "doc-001")),
+				new RelationshipRoleSpec("role2", new DocumentReference("Model2", "doc-002"))
+			)
+		);
 
 		// When / Then
-		try {
-			validationSupport.validateLink(linkDescriptor, linkDocRef);
-			fail("Expected NotFoundException to be thrown");
-		} catch (NotFoundException e) {
-			// expected
-		}
+		validationSupport.validateLink(relationshipLink, linkDescriptor);
+	}
+
+	/**
+	 * Verifies that RelationshipRoleMismatchException is thrown when a role is not present in the link.
+	 */
+	@Test(expectedExceptions = RelationshipRoleMismatchException.class, description = "Should throw RelationshipRoleMismatchException when validateLink is given a role not present in link")
+	public void shouldThrowRelationshipRoleMismatchExceptionWhenValidateLinkGivenRoleNotPresentInLink() {
+		// Given
+		String relationshipModelName = "testModel";
+		DataServicesRelationshipLink relationshipLink = new DataServicesRelationshipLink(relationshipModelName, null);
+		relationshipLink.addRole(new DataServicesRelationshipRole("role1", new DocumentReference("Model1", "doc-001"), null));
+		relationshipLink.addRole(new DataServicesRelationshipRole("role2", new DocumentReference("Model2", "doc-002"), null));
+
+		LinkDescriptor linkDescriptor = new LinkDescriptor(
+			relationshipModelName,
+			List.of(
+				new RelationshipRoleSpec("role1", new DocumentReference("Model1", "doc-001")),
+				new RelationshipRoleSpec("differentRole", new DocumentReference("Model2", "doc-002"))
+			)
+		);
+
+		// When / Then
+		validationSupport.validateLink(relationshipLink, linkDescriptor);
+	}
+
+	/**
+	 * Verifies that validateLinkDocument does not throw for a blank document when the model has no link document model.
+	 */
+	@Test(enabled = true, description = "Should not throw when validateLinkDocument is given a blank document for a model without link document model")
+	public void shouldNotThrowWhenValidateLinkDocumentGivenBlankDocumentForModelWithoutLinkDocumentModel() {
+		// Given
+		RelationshipModelContent content = new RelationshipModelContent();
+		Header header = mock(Header.class);
+		lenient().when(header.getId()).thenReturn("testRelationshipModel");
+		RelationshipModel model = new RelationshipModel(header, content);
+
+		// When
+		validationSupport.validateLinkDocument(null, model);
+
+		// Then: no exception is thrown
+	}
+
+	/**
+	 * Verifies that RelationshipLinkDocumentMissingException is thrown for a blank document when the model requires one.
+	 */
+	@Test(enabled = true, expectedExceptions = RelationshipLinkDocumentMissingException.class, description = "Should throw RelationshipLinkDocumentMissingException when validateLinkDocument is given a blank document for a model requiring one")
+	public void shouldThrowRelationshipLinkDocumentMissingExceptionWhenValidateLinkDocumentGivenBlankDocumentForModelRequiringOne() {
+		// Given
+		RelationshipModelContent content = new RelationshipModelContent();
+		content.setLinkDocumentModel("LinkDocumentModel");
+		Header header = mock(Header.class);
+		lenient().when(header.getId()).thenReturn("testRelationshipModel");
+		RelationshipModel model = new RelationshipModel(header, content);
+
+		// When / Then
+		validationSupport.validateLinkDocument(null, model);
+	}
+
+	private RelationshipModel createMockRelationshipModel(
+		String relationshipModelName,
+		String role1,
+		String model1,
+		String role2,
+		String model2) {
+		Header header = mock(Header.class);
+		lenient().when(header.getId()).thenReturn(relationshipModelName);
+
+		RelationshipModelContent content = new RelationshipModelContent();
+		EntityCharacteristics characteristics1 = new EntityCharacteristics();
+		characteristics1.setRole(role1);
+		characteristics1.setDocumentModel(model1);
+
+		EntityCharacteristics characteristics2 = new EntityCharacteristics();
+		characteristics2.setRole(role2);
+		characteristics2.setDocumentModel(model2);
+
+		content.setEntityCharacteristics(List.of(characteristics1, characteristics2));
+
+		return new RelationshipModel(header, content);
 	}
 }

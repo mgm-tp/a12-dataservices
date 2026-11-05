@@ -36,15 +36,14 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collector;
-import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 
-import tools.jackson.databind.ObjectMapper;
 import com.mgmtp.a12.dataservices.client.rpc.RequestBuilderFactory;
 import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.rpc.JsonRpc2Request;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Builder for list of {@link JsonRpc2Request}s. Obtain it from {@link RequestBuilderFactory} bean by calling {@link RequestBuilderFactory#newJsonRpc2RequestBuilder()} .
@@ -67,10 +66,6 @@ public class JsonRpc2RequestBuilder {
 		return builders.stream()
 			.map(RpcMethodCallBuilder::build)
 			.toList();
-	}
-
-	protected Collector<JsonRpc2Request, ?, List<JsonRpc2Request>> collector() {
-		return Collectors.toList();
 	}
 
 	/**

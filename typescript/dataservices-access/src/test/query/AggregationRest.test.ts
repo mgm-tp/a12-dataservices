@@ -53,6 +53,39 @@ suite("Aggregation Rest Tests", () => {
 		strictEqual(request.body, JSON.stringify(queryRoot));
 	});
 
+	test("Request builder - with locale", () => {
+		const queryRoot = JSON.parse(
+			readFileSync("./src/test/resources/query/aggregation_query.json", {
+				encoding: "utf8"
+			})
+		);
+		const request = Aggregation.Request.build({ queryRoot: queryRoot, locale: "de" });
+
+		strictEqual(request.relativeUrl, "/aggregation?locale=de");
+	});
+
+	test("Request builder - without locale", () => {
+		const queryRoot = JSON.parse(
+			readFileSync("./src/test/resources/query/aggregation_query.json", {
+				encoding: "utf8"
+			})
+		);
+		const request = Aggregation.Request.build({ queryRoot: queryRoot });
+
+		strictEqual(request.relativeUrl, "/aggregation");
+	});
+
+	test("Request builder - with blank locale", () => {
+		const queryRoot = JSON.parse(
+			readFileSync("./src/test/resources/query/aggregation_query.json", {
+				encoding: "utf8"
+			})
+		);
+		const request = Aggregation.Request.build({ queryRoot: queryRoot, locale: "   " });
+
+		strictEqual(request.relativeUrl, "/aggregation");
+	});
+
 	test("Response", () => {
 		const aggregationResponse = [
 			["Health", 2],

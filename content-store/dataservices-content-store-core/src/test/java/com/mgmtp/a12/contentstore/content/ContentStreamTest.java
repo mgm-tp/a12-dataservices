@@ -42,6 +42,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
@@ -141,5 +142,18 @@ public class ContentStreamTest {
 		}
 
 		executor.shutdownNow();
+	}
+
+	@Test(
+		description = "Should default custom headers to an empty string when not set on the builder"
+	)
+	public void shouldDefaultCustomHeadersToEmptyStringWhenNotSetOnBuilder() {
+		ContentStream contentStream = ContentStream.builder()
+			.contentSupplier(() -> new ByteArrayInputStream("data".getBytes()))
+			.contentType("text/plain")
+			.build();
+
+		assertNotNull(contentStream.getCustomHeaders());
+		assertTrue(contentStream.getCustomHeaders().isEmpty());
 	}
 }

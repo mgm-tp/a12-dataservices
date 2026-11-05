@@ -83,6 +83,7 @@ import com.mgmtp.a12.dataservices.common.exception.ErrorDetail;
 import com.mgmtp.a12.dataservices.common.exception.ErrorLevel;
 import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
+import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.internal.DataSourceContextHolder;
@@ -129,6 +130,7 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 
 	private final boolean spelAllowed;
 	private final Set<String> allowedOperations;
+	private final boolean restrictToCustomOperations;
 	private final DataServicesCoreProperties dataServicesCoreProperties;
 	private final RelationshipLinkValidationListener linkValidator;
 	private final JsonNodeSpelProcessor spelProcessor;
@@ -140,13 +142,19 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 	private Map<String, Object> operations = new HashMap<>();
 	private RequestInterceptor requestInterceptor;
 
-	public JsonRpcOperationDispatcher(Set<String> allowedOperations, RelationshipLinkValidationListener linkValidator,
+	/**
+	 * @param restrictToCustomOperations when `true`, built-in Data Services operations (see {@link CoreOperationConstants#BUILT_IN_OPERATION_GROUPS})
+	 * are never resolvable through this dispatcher, regardless of `allowedOperations`; used by the non-transactional endpoint,
+	 * where built-in operations are never eligible.
+	 */
+	public JsonRpcOperationDispatcher(Set<String> allowedOperations, boolean restrictToCustomOperations, RelationshipLinkValidationListener linkValidator,
 		ApplicationEventPublisher ignoredApplicationEventPublisher, ObjectMapper objectMapper, DataServicesCoreProperties dataServicesCoreProperties,
 		boolean spelAllowed, boolean debugRpcResponses, TransactionHandler transactionHandler, Environment environment) {
 
 		super(objectMapper.rebuild().disable(DeserializationFeature.WRAP_EXCEPTIONS).build(), (Object) null);
 		this.objectMapper = objectMapper;
 		this.allowedOperations = allowedOperations;
+		this.restrictToCustomOperations = restrictToCustomOperations;
 		this.linkValidator = linkValidator;
 		this.dataServicesCoreProperties = dataServicesCoreProperties;
 		this.spelAllowed = spelAllowed;
@@ -192,6 +200,7 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 		detail.setLogId(UUID.randomUUID().toString());
 		detail.setSource("");
 		detail.setDetails(error.getErrorDetail());
+		detail.setExtraDetails(error.getExtraDetails());
 
 		if (debugRpcResponses) {
 			log.error(t.getMessage(), t);
@@ -265,6 +274,46 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 	@FunctionalInterface
 	private interface IoSupplier {
 		int get() throws IOException;
+	}
+
+	/**
+	 * Handles a JSON-RPC request without opening an outer database transaction. Unlike {@link #handleRequest(InputStream, OutputStream)},
+	 * this method calls the parent {@link JsonRpcBasicServer#handleRequest(InputStream, OutputStream)} directly, without any involvement
+	 * of {@link TransactionHandler}, and does not call {@link RelationshipLinkValidationListener#validateLinks()}, since link validation
+	 * is only meaningful within the transactional path.
+	 * Request-scoped state (link validator caches, {@link OperationContextHolder} and {@link LoadedDocumentReferencesContextHolder})
+	 * is always cleared, regardless of the outcome.
+	 * Operations reachable through this method are expected to manage their own transactions internally.
+	 */
+	public int handleRequestWithoutTransaction(InputStream input, OutputStream output) throws IOException {
+		AtomicReference<Throwable> caughtException = new AtomicReference<>();
+		try {
+			int result = super.handleRequest(input, output);
+			if (result != 0) {
+				OperationContextHolder.error();
+			}
+			return result;
+		} catch (Exception e) {
+			OperationContextHolder.error();
+			caughtException.set(e);
+			throw e;
+		} finally {
+			if (OperationContextHolder.isFailed()) {
+				// TransactionAspectSupport#currentTransactionStatus() throws IllegalStateException when no transaction
+				// is active. Unlike handleRequest(), this method never opens an outer transaction (replica routing does
+				// not apply here), so this only marks rollback-only in the edge case where a custom operation's own
+				// self-managed transaction is still active at this point.
+				if (TransactionSynchronizationManager.isActualTransactionActive()) {
+					TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+				}
+				Throwable failure = caughtException.get();
+				log.warn("RPC operation [{}] failed; rollback triggered: {}",
+					OperationContextHolder.id(), failure != null ? failure.getMessage() : "no exception");
+			}
+			linkValidator.clearLinks();
+			OperationContextHolder.clear();
+			LoadedDocumentReferencesContextHolder.clear();
+		}
 	}
 
 	/**
@@ -361,6 +410,7 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 
 		operations = event.getApplicationContext().getBeansWithAnnotation(RemoteOperation.class).values()
 			.stream()
+			.filter(operation -> !(restrictToCustomOperations && isBuiltInOperation(operation)))
 			.filter(operation -> isAllowingAllRpcOperations || isOperationAllowed(operation))
 			.collect(Collectors.toMap(JsonRpcOperationDispatcher::operationName, Function.identity()));
 	}
@@ -392,6 +442,10 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 		String name = operationName(operation);
 		return allowedOperations.contains(name)
 			|| Objects.nonNull(group) && allowedOperations.contains(group);
+	}
+
+	private static boolean isBuiltInOperation(Object operation) {
+		return CoreOperationConstants.BUILT_IN_OPERATION_GROUPS.contains(operationGroup(operation));
 	}
 
 	private boolean allowAllRpcOperations() {
@@ -471,7 +525,8 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 			.genericMessage()
 			.errorDetail(getErrorDetail(e.getErrorDetail()))
 			.shortMessage(e.getShortMessage())
-			.longMessage(e.getLongMessage());
+			.longMessage(e.getLongMessage())
+			.extraDetails(e.getExtraDetails());
 	}
 
 	private ErrorDetail getErrorDetail(ErrorDetail errorDetail) {

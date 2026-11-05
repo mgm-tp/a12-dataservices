@@ -31,6 +31,10 @@
  */
 package com.mgmtp.a12.dataservices.rpc;
 
+import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.mgmtp.a12.dataservices.common.LocalizedEntry;
 import com.mgmtp.a12.dataservices.common.exception.BaseError;
 import com.mgmtp.a12.dataservices.common.exception.ErrorDetail;
@@ -40,6 +44,7 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 
@@ -48,6 +53,7 @@ import lombok.ToString;
  *
  */
 @NoArgsConstructor @Data @ToString @Builder @AllArgsConstructor(access = AccessLevel.PRIVATE)
+
 public class OperationError implements BaseError {
 
 	private int code;
@@ -56,6 +62,33 @@ public class OperationError implements BaseError {
 	private LocalizedEntry shortMessage;
 	private LocalizedEntry longMessage;
 	private ErrorDetail errorDetail;
+
+	/**
+	 * Additional exception-specific data, keyed by a stable namespace per exception type. Absent
+	 * from the serialized response when empty.
+	 *
+	 * S1948 is suppressed because this class is serialized via JSON (Jackson) only, not Java object
+	 * serialization, so the `Serializable` constraint on `Map` value types does not apply in practice.
+	 *
+	 * The field is left uninitialized (null) so that both `new OperationError()` (Jackson deserialization)
+	 * and `OperationError.builder().build()` behave the same way. `getExtraDetails()` normalizes null
+	 * to an empty map, so callers always receive a non-null value.
+	 */
+	@SuppressWarnings("java:S1948")
+	// TODO A12S-7140: remove @SuppressWarnings
+	@JsonProperty
+	@JsonInclude(JsonInclude.Include.NON_EMPTY)
+	@Getter(AccessLevel.NONE)
+	private Map<String, Object> extraDetails;
+
+	/**
+	 * Returns the extra details map, or an empty map if none was set.
+	 *
+	 * @return the extra details map; never `null`.
+	 */
+	public Map<String, Object> getExtraDetails() {
+		return extraDetails != null ? extraDetails : Map.of();
+	}
 
 	/**
 	 * Sets the operation id and returns this instance for fluent chaining.

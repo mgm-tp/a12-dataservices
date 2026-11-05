@@ -44,10 +44,12 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import com.mgmtp.a12.contentstore.AbstractSpringContextServerTests;
 import com.mgmtp.a12.contentstore.configuration.ContentStoreProperties;
+import com.mgmtp.a12.dataservices.common.content.CustomHeaders;
 
 import static com.mgmtp.a12.contentstore.server.rest.constants.Constants.CONTENT_ENDPOINT_PATH;
 import static com.mgmtp.a12.contentstore.server.rest.constants.Constants.DOWNLOAD_ENDPOINT_PATH;
@@ -59,6 +61,7 @@ import static com.mgmtp.a12.contentstore.utils.Constants.CONTENT_MIME_TYPE_MANDA
 import static com.mgmtp.a12.contentstore.utils.Constants.PERSISTENT_TYPE_PRIVATE;
 import static com.mgmtp.a12.contentstore.utils.Constants.PERSISTENT_TYPE_PUBLIC;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -188,6 +191,70 @@ public class ContentStorePrivateControllerTest extends AbstractSpringContextServ
 				.andExpect(jsonPath("$.shortMessage.key").value("error.content-store.content.invalidSize"))
 				.andExpect(jsonPath("$.shortMessage.default").value(Matchers.containsString("Content size cannot exceed")));
 		}
+	}
+
+	@Test(description = "Should emit the uploaded custom headers on the download response")
+	public void shouldEmitUploadedCustomHeadersOnDownload() throws Exception {
+		String contentId = UUID.randomUUID().toString();
+
+		mockMvc.perform(MockMvcRequestBuilders
+				.post(contentStoreProperties.getServer().getContextPath() + CONTENT_ENDPOINT_PATH)
+				.queryParam("contentId", contentId)
+				.queryParam("persistentType", PERSISTENT_TYPE_PUBLIC)
+				.queryParam("customHeaders", CustomHeaders.builder()
+					.header("X-Document-Origin", "scanner-42")
+					.header("X-Document-Model", "InsuranceContract")
+					.build())
+				.content("helloWorld".getBytes(StandardCharsets.UTF_8))
+				.contentType(MediaType.TEXT_PLAIN))
+			.andExpect(status().isOk());
+
+		mockMvc.perform(MockMvcRequestBuilders
+				.get(contentStoreProperties.getServer().getContextPath() + DOWNLOAD_ENDPOINT_PATH + "/" + contentId))
+			.andExpect(status().isOk())
+			.andExpect(header().string("X-Document-Origin", "scanner-42"))
+			.andExpect(header().string("X-Document-Model", "InsuranceContract"));
+	}
+
+	@Test(description = "Should store no custom headers when the parameter is absent")
+	public void shouldStoreNoCustomHeadersWhenParameterIsAbsent() throws Exception {
+		String contentId = UUID.randomUUID().toString();
+
+		uploadContent(contentId, PERSISTENT_TYPE_PUBLIC, "helloWorld".getBytes(StandardCharsets.UTF_8));
+
+		mockMvc.perform(MockMvcRequestBuilders
+				.get(contentStoreProperties.getServer().getContextPath() + DOWNLOAD_ENDPOINT_PATH + "/" + contentId))
+			.andExpect(status().isOk())
+			.andExpect(header().doesNotExist("X-Document-Origin"));
+	}
+
+	/**
+	 * Every rejection - an unparsable line as well as an unacceptable header - is raised by the content store
+	 * validator, so they all carry the same error key.
+	 */
+	@DataProvider
+	public static Object[][] invalidCustomHeaders() {
+		return new Object[][] {
+			new Object[] { "X-Document-Origin" },
+			new Object[] { ": scanner-42" },
+			new Object[] { "X-Document-Origin: scanner-42\nno separator here" },
+			new Object[] { "X-Document-Origin: value\r\nSet-Cookie: session=stolen" },
+			new Object[] { "Set-Cookie: session=stolen" },
+			new Object[] { "X-Invalid Name: scanner-42" }
+		};
+	}
+
+	@Test(dataProvider = "invalidCustomHeaders", description = "Should answer with 400 when the custom headers cannot be accepted")
+	public void shouldRejectInvalidCustomHeaders(String customHeaders) throws Exception {
+		mockMvc.perform(MockMvcRequestBuilders
+				.post(contentStoreProperties.getServer().getContextPath() + CONTENT_ENDPOINT_PATH)
+				.queryParam("contentId", UUID.randomUUID().toString())
+				.queryParam("persistentType", PERSISTENT_TYPE_PUBLIC)
+				.queryParam("customHeaders", customHeaders)
+				.content("helloWorld".getBytes(StandardCharsets.UTF_8))
+				.contentType(MediaType.TEXT_PLAIN))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.shortMessage.key").value(ERROR_CONTENT_STORE_INPUT_INVALID));
 	}
 
 	private void uploadContent(String contentId, String persistentType, byte[] contents) throws Exception {

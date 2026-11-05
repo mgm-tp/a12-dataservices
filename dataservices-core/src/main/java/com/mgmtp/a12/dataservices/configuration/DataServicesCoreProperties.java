@@ -78,6 +78,7 @@ public class DataServicesCoreProperties {
 	private Authorization authorization = new Authorization();
 	private Enumeration enumeration = new Enumeration();
 	private Relationships relationships = new Relationships();
+	private Resources resources = new Resources();
 
 	/**
 	 * @topic enumeration
@@ -632,15 +633,19 @@ public class DataServicesCoreProperties {
 		private Validation validation = new Validation();
 		private MultiDelete multiDelete = new MultiDelete();
 		private Delete delete = new Delete();
+		@Deprecated(since = "39.1.0", forRemoval = true)
 		private PersistTransientFields persistTransientFields = new PersistTransientFields();
 
+		@Deprecated(since = "39.1.0", forRemoval = true)
 		@Data
 		public static class PersistTransientFields {
 
 			/**
-			 * Switch for enabling/disabling persistence (consequently indexing) of transient fields
+			 * Switch for enabling/disabling persistence (consequently indexing) of transient fields.
 			 *
 			 * @default `false`
+			 * @deprecated Use `mgmtp.a12.kernel.document.serialization.skipTransientFields.enabled` instead.
+			 *             This property is bridged for one release cycle and will be removed in a future version.
 			 */
 			private boolean enabled = false;
 		}
@@ -1123,6 +1128,7 @@ public class DataServicesCoreProperties {
 		 */
 		private Set<String> allowedOperations = Set.of(CoreOperationConstants.A12_INTERNAL_OPERATIONS_GROUP);
 		private Spel spel = new Spel();
+		private NonTransactional nonTransactional = new NonTransactional();
 
 		@Data
 		public static class Spel {
@@ -1132,6 +1138,24 @@ public class DataServicesCoreProperties {
 			 * @default `false`
 			 */
 			private boolean enabled = false;
+		}
+
+		@Data
+		public static class NonTransactional {
+			/**
+			 * Enables/disables the non-transactional JSON-RPC endpoint.
+			 *
+			 * @default `false`
+			 */
+			private boolean enabled = false;
+
+			/**
+			 * Allows using specified custom RPC operations on the non-transactional endpoint. Built-in Data Services
+			 * operations are never eligible for this endpoint, regardless of this setting.
+			 *
+			 * @default empty set
+			 */
+			private Set<String> allowedOperations = Set.of();
 		}
 
 	}
@@ -1338,6 +1362,7 @@ public class DataServicesCoreProperties {
 
 		private Model model = new Model();
 		private Export export = new Export();
+		private FlatFieldConstraintRewriter flatFieldConstraintRewriter = new FlatFieldConstraintRewriter();
 
 		@Data
 		public static class Model {
@@ -1387,6 +1412,29 @@ public class DataServicesCoreProperties {
 			 * @default `UTF-8`
 			 */
 			private String charset = "UTF-8";
+		}
+
+		@Data
+		public static class FlatFieldConstraintRewriter {
+
+			/**
+			 * Enables automatic rewriting of flat CDM field paths crossing relationship groups into nested
+			 * relationship-aware constructs before a CDD projection query is executed.
+			 *
+			 * When enabled:
+			 *
+			 * - Field constraints (e.g. `exact_match`) whose path crosses a CDM relationship group are transparently
+			 * rewritten into the equivalent `has`-operator form at query time, allowing callers to use flat CDM paths
+			 * without constructing explicit `has` operators.
+			 * - Multi-field constraints (e.g. `simple_search`) are rewritten the same way; fields crossing different
+			 * relationship groups (or staying in the root model) are combined with `or`, since these operators match
+			 * if any of their fields matches.
+			 * - Sort entries whose path crosses a CDM relationship group are transparently rewritten into
+			 * the equivalent `RelationshipOrder` form.
+			 *
+			 * @default `false`
+			 */
+			private boolean enabled = false;
 		}
 	}
 
@@ -1473,6 +1521,56 @@ public class DataServicesCoreProperties {
 				 */
 				private String username = "superUser";
 			}
+		}
+	}
+
+	/**
+	 * Nested class representing the directories holding the static resource files of the server.
+	 *
+	 * @topic resources
+	 */
+	@Data
+	public static class Resources {
+
+		private Fonts fonts = new Fonts();
+		private StaticImages staticImages = new StaticImages();
+
+		/**
+		 * Nested class representing the font resource directory.
+		 */
+		@Data
+		public static class Fonts {
+
+			/**
+			 * Path to the directory holding font files.
+			 *
+			 * The files below this directory are read from the server filesystem, they are not managed as
+			 * documents or attachments. The directory may contain nested sub-directories, the relative sub-paths
+			 * are preserved.
+			 *
+			 * @default `${user.home}/a12/dataservices/resources/fonts`
+			 * @example `/var/lib/a12/dataservices/resources/fonts`
+			 */
+			private String path = System.getProperty(USER_HOME).concat("/a12/dataservices/resources/fonts");
+		}
+
+		/**
+		 * Nested class representing the static image resource directory.
+		 */
+		@Data
+		public static class StaticImages {
+
+			/**
+			 * Path to the directory holding static image files.
+			 *
+			 * The files below this directory are read from the server filesystem, they are not managed as
+			 * documents or attachments. The directory may contain nested sub-directories, the relative sub-paths
+			 * are preserved.
+			 *
+			 * @default `${user.home}/a12/dataservices/resources/static-images`
+			 * @example `/var/lib/a12/dataservices/resources/static-images`
+			 */
+			private String path = System.getProperty(USER_HOME).concat("/a12/dataservices/resources/static-images");
 		}
 	}
 }

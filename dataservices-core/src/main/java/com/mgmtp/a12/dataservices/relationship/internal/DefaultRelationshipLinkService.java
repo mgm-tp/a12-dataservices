@@ -65,6 +65,7 @@ import com.mgmtp.a12.dataservices.relationship.exception.RelationshipValidationE
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.persistence.RelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
+import com.mgmtp.a12.dataservices.relationship.validation.RelationshipValidationSupport;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
 import lombok.NonNull;
@@ -82,6 +83,7 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 	private final DataServicesCoreProperties properties;
 	private final ApplicationEventPublisher eventPublisher;
 	private final DocumentService documentService;
+	private final RelationshipValidationSupport relationshipValidationSupport;
 
 	@Transactional
 	@Override public RelationshipLink create(@NonNull LinkDescriptor linkDescriptor) {
@@ -117,9 +119,9 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 		RelationshipLink relationshipLink = load(id);
 		DocumentReference originalLinkDocumentDocRef = relationshipLink.getLinkDocumentDocRef();
 
-		DefaultRelationshipValidationSupport.validateLinkCharacteristic(linkDescriptor);
-		DefaultRelationshipValidationSupport.validateLink(relationshipLink, linkDescriptor);
-		DefaultRelationshipValidationSupport.validateLinkDocument(linkDocument, relationshipModel);
+		relationshipValidationSupport.validateLinkCharacteristic(linkDescriptor);
+		relationshipValidationSupport.validateLink(relationshipLink, linkDescriptor);
+		relationshipValidationSupport.validateLinkDocument(linkDocument, relationshipModel);
 
 		DocumentReference newLinkDocRef = (Objects.isNull(linkDocument) || linkDocument.isBlank()) ?
 			null :
@@ -159,7 +161,7 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 			);
 		}
 
-		DefaultRelationshipValidationSupport.validateLinkCharacteristic(linkDescriptor);
+		relationshipValidationSupport.validateLinkCharacteristic(linkDescriptor);
 		RelationshipLink relationshipLink = relationshipLinkFactory.createLink(linkDescriptor, originalLink.getLinkDocumentDocRef());
 		RelationshipLink newLink = createInRepository(relationshipLink);
 
@@ -225,19 +227,19 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 		);
 	}
 
-	public long countByLinkInDocumentDocRefs(Collection<DocumentReference> documentReferences) {
+	@Override public long countByLinkDocumentDocRefIn(Collection<DocumentReference> documentReferences) {
 		return repository.countByLinkInDocumentDocRefs(documentReferences);
 	}
 
-	public long countByRoles(String relationshipModelName, RelationshipRole sourceRole, RelationshipRole targetRole) {
+	@Override public long countLinksInDirection(String relationshipModelName, RelationshipRole sourceRole, RelationshipRole targetRole) {
 		return repository.countByRoles(relationshipModelName, sourceRole, targetRole);
 	}
 
-	public long countByRole(@NonNull String relationshipModelName, @NonNull String role, @NonNull DocumentReference docRef) {
+	@Override public long countLinksForDocumentInRole(@NonNull String relationshipModelName, @NonNull String role, @NonNull DocumentReference docRef) {
 		return repository.countByRole(relationshipModelName, role, docRef);
 	}
 
-	public long countByRelationshipModel(String relationshipModelName) {
+	@Override public long countByRelationshipModel(String relationshipModelName) {
 		return repository.countByRelationshipModel(relationshipModelName);
 	}
 

@@ -32,9 +32,12 @@
 package com.mgmtp.a12.dataservices.common.exception;
 
 import java.io.Serial;
+import java.util.Map;
 import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.annotation.JsonSerialize;
 import com.mgmtp.a12.dataservices.common.LocalizedEntry;
@@ -52,6 +55,20 @@ public abstract class BaseException extends RuntimeException implements BaseErro
 	@Serial private static final long serialVersionUID = 1L;
 
 	@Getter private int code;
+	/**
+	 * Exception-specific structured data propagated to the client. Absent from serialized output
+	 * when empty.
+	 *
+	 * S1948 is suppressed because `BaseException` is serialized via JSON (Jackson) only, not Java
+	 * object serialization, so the `Serializable` constraint on `Map` value types does not apply
+	 * in practice.
+	 */
+	@SuppressWarnings("java:S1948")
+	// TODO A12S-7140: remove @SuppressWarnings
+	@JsonProperty
+	@JsonInclude(JsonInclude.Include.NON_EMPTY)
+	@Getter @Setter
+	private Map<String, Object> extraDetails = Map.of();
 	@JsonSerialize(as = LocalizedEntry.class)
 	@JsonDeserialize(as = LocalizedEntry.class)
 	protected LocalizedMessageWithPriority longMessage;

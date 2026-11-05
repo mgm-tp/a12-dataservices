@@ -115,6 +115,7 @@ export namespace JsonRpc2Response {
 		readonly source?: string;
 		readonly timestamp?: string;
 		readonly logId?: string;
+		readonly extraDetails?: Record<string, unknown>;
 	}
 
 	export namespace Exception {
@@ -131,7 +132,8 @@ export namespace JsonRpc2Response {
 				ExceptionDetails.isInstance(error.details) &&
 				isOptionalFieldOfType(error, "source", isString) &&
 				isOptionalFieldOfType(error, "timestamp", isString) &&
-				isOptionalFieldOfType(error, "logId", isString)
+				isOptionalFieldOfType(error, "logId", isString) &&
+				isOptionalFieldOfType(error, "extraDetails", isObject)
 			);
 		}
 	}

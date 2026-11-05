@@ -31,64 +31,71 @@
  */
 package com.mgmtp.a12.dataservices.document.internal;
 
+import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 
 import com.mgmtp.a12.dataservices.document.DocumentValidationResult;
 import com.mgmtp.a12.kernel.md.document.apiV2.PartiallyKnownDocumentMultiPointer;
+import com.mgmtp.a12.kernel.md.rt.a12internal.service.LocalizationKeyFactory;
 import com.mgmtp.a12.kernel.md.rt.api.IDocumentValidationResult;
 import com.mgmtp.a12.kernel.md.rt.api.IMessage;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class DocumentValidationResultMapper {
 
-	public static List<DocumentValidationResult> toDocumentValidationResults(IDocumentValidationResult documentValidationResult) {
+	public static List<DocumentValidationResult> toDocumentValidationResults(IDocumentValidationResult documentValidationResult,
+		String documentModelId) {
 		return documentValidationResult.getMessages().stream()
-			.map(DocumentValidationResultMapper::toDocumentValidationResult)
+			.map(message -> toDocumentValidationResult(message, documentModelId))
 			.toList();
 	}
 
-	public static DocumentValidationResult toDocumentValidationResult(IMessage message) {
-
-		Optional<IMessage> messageOpt = Optional.of(message);
-		DocumentValidationResult.DocumentValidationResultBuilder bld = DocumentValidationResult.builder();
-		messageOpt
-			.map(IMessage::getErrorText)
-			.ifPresent(bld::errorText);
-		messageOpt
-			.map(IMessage::getErrorCode)
-			.ifPresent(bld::errorCode);
-		messageOpt
-			.map(IMessage::getMessageType)
-			.map(String::valueOf)
-			.ifPresent(bld::messageType);
-		messageOpt
-			.flatMap(IMessage::getRulePath)
-			.ifPresent(bld::rulePath);
-		messageOpt
-			.map(IMessage::getReferencedFieldsPointers)
-			.map(p -> p.stream()
-				.map(PartiallyKnownDocumentMultiPointer::fullName)
-				.toList())
-			.ifPresent(bld::referencedFieldsPointers);
-		messageOpt
-			.map(IMessage::getSeverity)
-			.map(Enum::name)
-			.ifPresent(bld::severityType);
-		messageOpt
-			.map(IMessage::getErrorFieldPointer)
-			.map(PartiallyKnownDocumentMultiPointer::fullName)
-			.ifPresent(bld::errorFieldPointer);
-		messageOpt
-			.map(IMessage::getRefOmissionErrorResponsiblePointers)
-			.map(x -> x.stream()
-				.map(PartiallyKnownDocumentMultiPointer::fullName)
-				.toList())
-			.ifPresent(bld::refOmissionErrorResponsiblePointers);
-		return bld.build();
+	public static DocumentValidationResult toDocumentValidationResult(IMessage message, String documentModelId) {
+		return DocumentValidationResult.builder()
+			.errorText(message.getErrorText())
+			.errorCode(message.getErrorCode())
+			.messageType(message.getMessageType().name())
+			.severityType(message.getSeverity().name())
+			.rulePath(message.getRulePath().orElse(null))
+			.errorFieldPointer(message.getErrorFieldPointer().toString())
+			.referencedFieldsPointers(toPointerStrings(message.getReferencedFieldsPointers()))
+			.refOmissionErrorResponsiblePointers(toPointerStrings(message.getRefOmissionErrorResponsiblePointers()))
+			.errorTextKey(approximateErrorTextKey(message, documentModelId))
+			.build();
 	}
 
+	private static List<String> toPointerStrings(Collection<PartiallyKnownDocumentMultiPointer> pointers) {
+		return pointers.stream()
+			.map(PartiallyKnownDocumentMultiPointer::toString)
+			.toList();
+	}
+
+	/**
+	 * Derives the localization key of the given message, the Java counterpart of the key of the first entry of a
+	 * TypeScript ++Message.errorText++.
+	 *
+	 * The key is an approximation: fallback keys are not emitted, and for some formal errors the key is ambiguous
+	 * because the concrete variant depends on the format definition of the validated field, which is not part of the
+	 * kernel message.
+	 *
+	 * @param message the kernel message to derive the key for; must not be null.
+	 * @param documentModelId the id of the document model that was validated; may be null.
+	 * @return The localization key, or null when it cannot be derived.
+	 */
+	private static String approximateErrorTextKey(IMessage message, String documentModelId) {
+		if (documentModelId != null) {
+			try {
+				return LocalizationKeyFactory.approximateLocalizationKeyFromMessage(message, documentModelId);
+			} catch (RuntimeException e) {
+				// the key is a best effort hint, it must never keep an otherwise valid document from being saved
+				log.warn("Could not derive the localization key for validation message with error code [{}]", message.getErrorCode(), e);
+			}
+		}
+		return null;
+	}
 }

@@ -42,7 +42,6 @@ import java.util.stream.Stream;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.test.util.TestSocketUtils;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -60,10 +59,6 @@ import lombok.extern.slf4j.Slf4j;
  * allowing tests to connect to an externally managed Postgres instance.
  */
 @Slf4j public class EmbeddedPostgresInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {
-	// Property keys to store allocated ports in the application context
-	public static final String DS_PORT_PROPERTY = "test.embedded-postgres.ds.port";
-	public static final String CS_PORT_PROPERTY = "test.embedded-postgres.cs.port";
-
 	private File dsTempDir;
 	private File csTempDir;
 
@@ -82,22 +77,20 @@ import lombok.extern.slf4j.Slf4j;
 				"spring.datasources.contentstore.embedded-postgres.enabled=true")
 			.applyTo(configurableApplicationContext.getEnvironment());
 
-		int dsEmbeddedPostgresPort = TestSocketUtils.findAvailableTcpPort();
-		int csEmbeddedPostgresPort = TestSocketUtils.findAvailableTcpPort();
 		// Create unique temp directories for each Spring context to avoid conflicts on Jenkins
 		String uniqueId = UUID.randomUUID().toString();
 		dsTempDir = createTempDir("ds-postgres-" + uniqueId);
 		csTempDir = createTempDir("cs-postgres-" + uniqueId);
 		String dynamicSharedMemoryType = getDynamicSharedMemoryType();
 		TestPropertyValues.of(
-				"spring.datasources.dataservices.embedded-postgres.port=" + dsEmbeddedPostgresPort,
-				"spring.datasources.contentstore.embedded-postgres.port=" + csEmbeddedPostgresPort,
+				// Port 0 tells the datasource configuration to let Zonky pick and bind a free port
+				// atomically at startup, instead of pre-allocating one here that a concurrent fork
+				// could grab before Zonky actually binds it.
+				"spring.datasources.dataservices.embedded-postgres.port=0",
+				"spring.datasources.contentstore.embedded-postgres.port=0",
 				// Set unique data directories to avoid conflicts between parallel test runs
 				"spring.datasources.dataservices.embedded-postgres.path=file:" + dsTempDir.getAbsolutePath(),
 				"spring.datasources.contentstore.embedded-postgres.path=file:" + csTempDir.getAbsolutePath(),
-				// Store ports as test properties so tests can access them
-				DS_PORT_PROPERTY + "=" + dsEmbeddedPostgresPort,
-				CS_PORT_PROPERTY + "=" + csEmbeddedPostgresPort,
 				// Enable data directory cleaning in tests for isolation
 				"spring.datasources.dataservices.embedded-postgres.clean-data-directory=true",
 				"spring.datasources.contentstore.embedded-postgres.clean-data-directory=true",
@@ -111,11 +104,11 @@ import lombok.extern.slf4j.Slf4j;
 				"spring.datasources.dataservices.embedded-postgres.postgres-config.dynamic_shared_memory_type=" + dynamicSharedMemoryType,
 				"spring.datasources.contentstore.embedded-postgres.postgres-config.dynamic_shared_memory_type=" + dynamicSharedMemoryType)
 			.applyTo(configurableApplicationContext.getEnvironment());
-		log.info("Using embedded Postgres in {} ({}): DS={}@{}, CS={}@{} (clean data directory enabled)",
+		log.info("Using embedded Postgres in {} ({}): DS data dir={}, CS data dir={} (port auto-assigned, clean data directory enabled)",
 			configurableApplicationContext.getApplicationName(),
 			configurableApplicationContext.getDisplayName(),
-			dsEmbeddedPostgresPort, dsTempDir.getAbsolutePath(),
-			csEmbeddedPostgresPort, csTempDir.getAbsolutePath());
+			dsTempDir.getAbsolutePath(),
+			csTempDir.getAbsolutePath());
 	}
 
 	private String getDynamicSharedMemoryType() {

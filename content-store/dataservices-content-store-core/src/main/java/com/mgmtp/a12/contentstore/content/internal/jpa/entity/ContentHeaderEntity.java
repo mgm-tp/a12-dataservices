@@ -55,10 +55,23 @@ public class ContentHeaderEntity {
 	@Column(name = "CONTENT_TYPE")
 	@NotBlank private String contentType;
 
+	/**
+	 * The custom HTTP response headers of the content, as the multi-line string they were passed in as - see
+	 * {@link com.mgmtp.a12.dataservices.common.content.CustomHeaders}. Stored verbatim, `null` or blank if the
+	 * content has none.
+	 */
+	@Column(name = "CUSTOM_HEADERS")
+	private String customHeaders;
+
+	public ContentHeaderEntity(String id, String persistentType, String contentType) {
+		this(id, persistentType, contentType, null);
+	}
+
 	public ContentHeaderEntity copy(ContentHeaderEntity entity) {
 		this.id = entity.getId();
 		this.persistentType = entity.getPersistentType();
 		this.contentType = entity.getContentType();
+		this.customHeaders = entity.getCustomHeaders();
 		return this;
 	}
 }

@@ -31,8 +31,15 @@
  */
 package com.mgmtp.a12.dataservices.rpc.internal;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import ch.qos.logback.classic.Level;
@@ -40,28 +47,39 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.mockito.Spy;
 import org.mockito.testng.MockitoTestNGListener;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.core.env.Environment;
 import org.testng.annotations.BeforeTest;
 import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 
+import tools.jackson.core.exc.JacksonIOException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.StringNode;
+import com.mgmtp.a12.dataservices.common.exception.ErrorLevel;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
+import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.internal.TransactionHandler;
 import com.mgmtp.a12.dataservices.relationship.internal.RelationshipLinkValidationListener;
+import com.mgmtp.a12.dataservices.rpc.ExceptionDetail;
+import com.mgmtp.a12.dataservices.rpc.OperationError;
+import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.rpc.RpcException;
 import com.mgmtp.a12.dataservices.utils.OperationContextHolder;
+import com.mgmtp.a12.dataservices.utils.internal.LoadedDocumentReferencesContextHolder;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertThrows;
 import static org.testng.Assert.assertTrue;
 
 @Listeners(MockitoTestNGListener.class)
@@ -192,9 +210,243 @@ public class JsonRpcOperationDispatcherTest {
 		}
 	}
 
+	/**
+	 * Tests that `createExceptionDetail` carries `extraDetails` from the `OperationError` into the returned
+	 * `ExceptionDetail`.
+	 */
+	@Test(description = "Should carry extraDetails from the OperationError into the returned ExceptionDetail")
+	public void shouldCarryExtraDetailsWhenPresent() {
+		Map<String, Object> extraDetails = Map.of("documentValidationResults", "sample");
+		OperationError error = OperationError.builder()
+			.code(-32002)
+			.level(ErrorLevel.ERROR)
+			.genericMessage()
+			.extraDetails(extraDetails)
+			.build();
+
+		ExceptionDetail detail = prepareJsonRpcOperationDispatcher().createExceptionDetail(error, new RuntimeException("cause"));
+
+		assertEquals(detail.getExtraDetails(), extraDetails);
+	}
+
+	/**
+	 * Tests that `createExceptionDetail` leaves `extraDetails` empty when the `OperationError` carries none.
+	 */
+	@Test(description = "Should leave extraDetails empty when the OperationError carries none")
+	public void shouldOmitExtraDetailsWhenAbsent() {
+		OperationError error = OperationError.builder()
+			.code(-32002)
+			.level(ErrorLevel.ERROR)
+			.genericMessage()
+			.build();
+
+		ExceptionDetail detail = prepareJsonRpcOperationDispatcher().createExceptionDetail(error, new RuntimeException("cause"));
+
+		assertTrue(detail.getExtraDetails().isEmpty());
+	}
+
+	/**
+	 * Verifies that `handleRequestWithoutTransaction` never delegates to `TransactionHandler`, since it is designed
+	 * to bypass transaction management entirely.
+	 */
+	@Test(description = "Should not invoke TransactionHandler when handleRequestWithoutTransaction is called")
+	public void shouldNotInvokeTransactionHandlerWhenHandleRequestWithoutTransactionIsCalled() throws IOException {
+		Mockito.when(dataServicesCoreProperties.getJsonRpc()).thenReturn(jsonRpcProperties);
+		Mockito.when(jsonRpcProperties.getMaxMethodCallsPerRequest()).thenReturn(10);
+		InputStream input = requestWithUnknownMethod("op-nt-1");
+		OutputStream output = new ByteArrayOutputStream();
+
+		prepareJsonRpcOperationDispatcher().handleRequestWithoutTransaction(input, output);
+
+		Mockito.verify(transactionHandler, Mockito.never()).runMethodInDefaultTransaction(Mockito.any());
+		Mockito.verify(transactionHandler, Mockito.never()).runMethodInReadOnlyTransaction(Mockito.any());
+	}
+
+	/**
+	 * Verifies that `handleRequestWithoutTransaction` never calls `RelationshipLinkValidationListener#validateLinks`,
+	 * since link validation is only meaningful within the transactional path.
+	 */
+	@Test(description = "Should not call RelationshipLinkValidationListener#validateLinks when handleRequestWithoutTransaction is called")
+	public void shouldNotCallValidateLinksWhenHandleRequestWithoutTransactionIsCalled() throws IOException {
+		Mockito.when(dataServicesCoreProperties.getJsonRpc()).thenReturn(jsonRpcProperties);
+		Mockito.when(jsonRpcProperties.getMaxMethodCallsPerRequest()).thenReturn(10);
+		InputStream input = requestWithUnknownMethod("op-nt-2");
+		OutputStream output = new ByteArrayOutputStream();
+
+		prepareJsonRpcOperationDispatcher().handleRequestWithoutTransaction(input, output);
+
+		Mockito.verify(linkValidator, Mockito.never()).validateLinks();
+	}
+
+	/**
+	 * Verifies that a successful call to `handleRequestWithoutTransaction` still clears request-scoped state:
+	 * the link validator caches, {@link OperationContextHolder} and {@link LoadedDocumentReferencesContextHolder}.
+	 */
+	@Test(description = "Should always run cleanup when handleRequestWithoutTransaction succeeds")
+	public void shouldAlwaysRunCleanupWhenHandleRequestWithoutTransactionSucceeds() throws IOException {
+		Mockito.when(dataServicesCoreProperties.getJsonRpc()).thenReturn(jsonRpcProperties);
+		Mockito.when(jsonRpcProperties.getMaxMethodCallsPerRequest()).thenReturn(10);
+		InputStream input = requestWithUnknownMethod("op-nt-3");
+		OutputStream output = new ByteArrayOutputStream();
+
+		try (MockedStatic<OperationContextHolder> operationContextHolder = Mockito.mockStatic(OperationContextHolder.class);
+			MockedStatic<LoadedDocumentReferencesContextHolder> documentReferencesHolder = Mockito.mockStatic(LoadedDocumentReferencesContextHolder.class)) {
+
+			prepareJsonRpcOperationDispatcher().handleRequestWithoutTransaction(input, output);
+
+			Mockito.verify(linkValidator, Mockito.times(1)).clearLinks();
+			operationContextHolder.verify(OperationContextHolder::clear, Mockito.times(1));
+			documentReferencesHolder.verify(LoadedDocumentReferencesContextHolder::clear, Mockito.times(1));
+		}
+	}
+
+	/**
+	 * Verifies that the same cleanup (link validator caches, {@link OperationContextHolder} and
+	 * {@link LoadedDocumentReferencesContextHolder}) runs even when the underlying call throws.
+	 */
+	@Test(description = "Should always run cleanup when handleRequestWithoutTransaction throws")
+	public void shouldAlwaysRunCleanupWhenHandleRequestWithoutTransactionThrows() {
+		OutputStream output = new ByteArrayOutputStream();
+		InputStream failingInput = failingInputStream();
+
+		try (MockedStatic<OperationContextHolder> operationContextHolder = Mockito.mockStatic(OperationContextHolder.class);
+			MockedStatic<LoadedDocumentReferencesContextHolder> documentReferencesHolder = Mockito.mockStatic(LoadedDocumentReferencesContextHolder.class)) {
+
+			assertThrows(JacksonIOException.class,
+				() -> prepareJsonRpcOperationDispatcher().handleRequestWithoutTransaction(failingInput, output));
+
+			Mockito.verify(linkValidator, Mockito.times(1)).clearLinks();
+			operationContextHolder.verify(OperationContextHolder::clear, Mockito.times(1));
+			documentReferencesHolder.verify(LoadedDocumentReferencesContextHolder::clear, Mockito.times(1));
+		}
+	}
+
+	/**
+	 * Regression guard: outside of an active Spring transaction, a failed call to `handleRequestWithoutTransaction`
+	 * must propagate the original failure, not replace it with a transaction-related exception from
+	 * `TransactionAspectSupport#currentTransactionStatus()`.
+	 */
+	@Test(description = "Should not throw a transaction-related exception when handleRequestWithoutTransaction fails outside a transaction")
+	public void shouldNotThrowNoTransactionExceptionWhenHandleRequestWithoutTransactionFailsOutsideTransaction() {
+		OutputStream output = new ByteArrayOutputStream();
+		InputStream failingInput = failingInputStream();
+
+		assertThrows(JacksonIOException.class,
+			() -> prepareJsonRpcOperationDispatcher().handleRequestWithoutTransaction(failingInput, output));
+	}
+
+	/**
+	 * Verifies that two {@link JsonRpcOperationDispatcher} instances constructed with distinct allow-lists resolve
+	 * only the operations from their own list, confirming that allow-list separation is fully independent per instance.
+	 */
+	@Test(description = "Should only expose operations from its own allow-list when the dispatcher is configured with a separate allow-list")
+	public void shouldOnlyExposeOperationsFromNonTransactionalAllowListWhenDispatcherIsConfiguredWithSeparateAllowList() {
+		ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
+		Mockito.when(applicationContext.getBeansWithAnnotation(RemoteOperation.class))
+			.thenReturn(Map.of("allowedOperation", new AllowedFakeOperation(), "disallowedOperation", new DisallowedFakeOperation()));
+		ContextRefreshedEvent event = new ContextRefreshedEvent(applicationContext);
+
+		JsonRpcOperationDispatcher nonTransactionalDispatcher = prepareJsonRpcOperationDispatcher(Set.of("NON_TX_ALLOWED_OP"));
+
+		nonTransactionalDispatcher.handleContextRefresh(event);
+
+		assertEquals(nonTransactionalDispatcher.getOperations().keySet(), Set.of("NON_TX_ALLOWED_OP"));
+	}
+
+	@RemoteOperation(name = "NON_TX_ALLOWED_OP")
+	private static class AllowedFakeOperation {
+	}
+
+	@RemoteOperation(name = "NON_TX_DISALLOWED_OP")
+	private static class DisallowedFakeOperation {
+	}
+
+	/**
+	 * Verifies that a built-in operation is excluded when the dispatcher is configured with `restrictToCustomOperations`,
+	 * even when its exact name is explicitly present in the allow-list.
+	 */
+	@Test(description = "Should exclude a built-in operation even when explicitly allow-listed, when restricted to custom operations")
+	public void shouldExcludeBuiltInOperationWhenExplicitlyAllowListedAndRestrictedToCustomOperations() {
+		ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
+		Mockito.when(applicationContext.getBeansWithAnnotation(RemoteOperation.class))
+			.thenReturn(Map.of("builtInOperation", new BuiltInLikeFakeOperation(), "customOperation", new AllowedFakeOperation()));
+		ContextRefreshedEvent event = new ContextRefreshedEvent(applicationContext);
+
+		JsonRpcOperationDispatcher dispatcher = prepareJsonRpcOperationDispatcher(
+			Set.of("NON_TX_ALLOWED_OP", "FAKE_BUILT_IN_OP"), true);
+
+		dispatcher.handleContextRefresh(event);
+
+		assertEquals(dispatcher.getOperations().keySet(), Set.of("NON_TX_ALLOWED_OP"));
+	}
+
+	/**
+	 * Verifies that a built-in operation is excluded when the dispatcher is configured with `restrictToCustomOperations`,
+	 * even when the allow-list is the wildcard (`*`), which would otherwise allow every operation.
+	 */
+	@Test(description = "Should exclude a built-in operation under a wildcard allow-list, when restricted to custom operations")
+	public void shouldExcludeBuiltInOperationUnderWildcardAllowListWhenRestrictedToCustomOperations() {
+		ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
+		Mockito.when(applicationContext.getBeansWithAnnotation(RemoteOperation.class))
+			.thenReturn(Map.of("builtInOperation", new BuiltInLikeFakeOperation(), "customOperation", new AllowedFakeOperation()));
+		ContextRefreshedEvent event = new ContextRefreshedEvent(applicationContext);
+
+		JsonRpcOperationDispatcher dispatcher = prepareJsonRpcOperationDispatcher(Set.of(DataServicesCoreProperties.MATCH_ALL), true);
+
+		dispatcher.handleContextRefresh(event);
+
+		assertEquals(dispatcher.getOperations().keySet(), Set.of("NON_TX_ALLOWED_OP"));
+	}
+
+	/**
+	 * Regression guard: when the dispatcher is not restricted to custom operations (the transactional endpoint's configuration),
+	 * a built-in operation continues to resolve normally under a wildcard allow-list.
+	 */
+	@Test(description = "Should allow a built-in operation under a wildcard allow-list, when not restricted to custom operations")
+	public void shouldAllowBuiltInOperationUnderWildcardAllowListWhenNotRestrictedToCustomOperations() {
+		ApplicationContext applicationContext = Mockito.mock(ApplicationContext.class);
+		Mockito.when(applicationContext.getBeansWithAnnotation(RemoteOperation.class))
+			.thenReturn(Map.of("builtInOperation", new BuiltInLikeFakeOperation(), "customOperation", new AllowedFakeOperation()));
+		ContextRefreshedEvent event = new ContextRefreshedEvent(applicationContext);
+
+		JsonRpcOperationDispatcher dispatcher = prepareJsonRpcOperationDispatcher(Set.of(DataServicesCoreProperties.MATCH_ALL), false);
+
+		dispatcher.handleContextRefresh(event);
+
+		assertEquals(dispatcher.getOperations().keySet(), Set.of("NON_TX_ALLOWED_OP", "FAKE_BUILT_IN_OP"));
+	}
+
+	@RemoteOperation(name = "FAKE_BUILT_IN_OP", group = CoreOperationConstants.DOCUMENT_OPERATIONS_GROUP)
+	private static class BuiltInLikeFakeOperation {
+	}
+
+	private InputStream requestWithUnknownMethod(String operationId) {
+		String jsonRpcRequest = """
+			{"id":"%s","method":"nonExistentOp","params":[]}
+			""".formatted(operationId);
+		return new ByteArrayInputStream(jsonRpcRequest.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private InputStream failingInputStream() {
+		return new InputStream() {
+			@Override public int read() throws IOException {
+				throw new IOException("Simulated stream failure");
+			}
+		};
+	}
+
 	private JsonRpcOperationDispatcher prepareJsonRpcOperationDispatcher() {
+		return prepareJsonRpcOperationDispatcher(Set.of(DataServicesCoreProperties.MATCH_ALL));
+	}
+
+	private JsonRpcOperationDispatcher prepareJsonRpcOperationDispatcher(Set<String> allowedOperations) {
+		return prepareJsonRpcOperationDispatcher(allowedOperations, false);
+	}
+
+	private JsonRpcOperationDispatcher prepareJsonRpcOperationDispatcher(Set<String> allowedOperations, boolean restrictToCustomOperations) {
 		return new JsonRpcOperationDispatcher(
-			Set.of(DataServicesCoreProperties.MATCH_ALL),
+			allowedOperations,
+			restrictToCustomOperations,
 			linkValidator,
 			applicationEventPublisher,
 			objectMapper,

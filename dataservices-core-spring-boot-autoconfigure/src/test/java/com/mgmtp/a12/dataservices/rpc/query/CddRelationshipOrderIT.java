@@ -155,7 +155,7 @@ public class CddRelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(relationshipOrder))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentSpec> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentSpec> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: CDD results should be ordered by partner Name (Engine*, First, Second, then NULL)
 		Assert.assertNotNull(result);
@@ -216,7 +216,7 @@ public class CddRelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(relationshipOrder))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentSpec> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentSpec> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: CDD results ordered: NULL, Second, First, Engine*
 		Assert.assertNotNull(result);
@@ -270,7 +270,7 @@ public class CddRelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(relationshipOrder))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentSpec> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentSpec> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: unlinked contract appears at position 0 (NULLS_FIRST)
 		Assert.assertNotNull(result);
@@ -327,7 +327,7 @@ public class CddRelationshipOrderIT extends AbstractSpringContextIT {
 			.sort(List.of(relationshipOrder))
 			.paging(Paging.builder().pageNumber(0).pageSize(100).build())
 			.build();
-		PagedResultSet<DocumentSpec> result = queryOperation.rpc(queryRoot);
+		PagedResultSet<DocumentSpec> result = queryOperation.rpc(queryRoot, null);
 
 		// Then: unlinked contract appears last (NULLS_LAST)
 		Assert.assertNotNull(result);

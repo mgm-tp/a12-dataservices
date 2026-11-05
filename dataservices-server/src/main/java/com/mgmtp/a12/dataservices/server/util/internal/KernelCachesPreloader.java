@@ -47,12 +47,11 @@ import com.mgmtp.a12.dataservices.initialization.events.DataServicesInitializati
 import com.mgmtp.a12.dataservices.model.document.IValidationCodeProvider;
 import com.mgmtp.a12.dataservices.model.internal.IndexedModelFieldCache;
 import com.mgmtp.a12.dataservices.model.document.persistence.DocumentModelReadRepository;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.internal.ModelIdsCache;
 import com.mgmtp.a12.dataservices.utils.internal.GenericUtils;
 import com.mgmtp.a12.kernel.md.facade.DocumentModelServiceFactory;
 import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
 import com.mgmtp.a12.kernel.md.rt.api.IDocumentRtService;
-import com.mgmtp.a12.model.header.Header;
 import com.mgmtp.a12.uaa.authentication.backend.BackendAuthenticationService;
 
 import lombok.RequiredArgsConstructor;
@@ -75,7 +74,7 @@ import static com.mgmtp.a12.dataservices.model.ModelConstants.DOCUMENT_MODEL_TYP
 
 	private final ApplicationEventPublisher eventPublisher;
 	private final IDocumentRtService rtService;
-	private final ModelHeaderJpaRepository modelHeaderRepository;
+	private final ModelIdsCache modelIdsCache;
 	private final DocumentModelReadRepository documentModelReadRepository;
 	private final DataServicesCoreProperties dataServicesCoreProperties;
 	private final IValidationCodeProvider validationCodeProvider;
@@ -97,8 +96,7 @@ import static com.mgmtp.a12.dataservices.model.ModelConstants.DOCUMENT_MODEL_TYP
 	@CommonDataServicesEventListener public void listenOnServicesInitializationFinished(
 		DataServicesInitializationFinishedEvent dataServicesInitializationFinishedEvent) {
 		try {
-			modelHeaderRepository.findByModelType(DOCUMENT_MODEL_TYPE).parallelStream()
-				.map(Header::getId)
+			modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE).parallelStream()
 				.map(documentModelReadRepository::readModel)
 				.filter(this::isPreCompilationEnabledForModel)
 				.forEach(documentModel ->

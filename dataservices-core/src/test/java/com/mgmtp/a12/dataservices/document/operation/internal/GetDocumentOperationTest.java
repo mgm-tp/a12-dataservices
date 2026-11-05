@@ -76,7 +76,7 @@ public class GetDocumentOperationTest {
 	@BeforeMethod
 	public void setUp() {
 		openMocks = MockitoAnnotations.openMocks(documentMetadata);
-		dataServicesDocument = new DefaultDataServicesDocument( null, documentMetadata);
+		dataServicesDocument = new DefaultDataServicesDocument(null, documentMetadata);
 	}
 
 	@AfterMethod

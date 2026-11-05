@@ -31,6 +31,8 @@
  */
 package com.mgmtp.a12.dataservices.server.internal.rest;
 
+import java.util.List;
+
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.testng.MockitoTestNGListener;
@@ -40,12 +42,22 @@ import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.authorization.DocumentPermissionEvaluator;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
+import com.mgmtp.a12.dataservices.exception.query.QueryInvalidInputException;
+import com.mgmtp.a12.dataservices.query.QueryPage;
 import com.mgmtp.a12.dataservices.query.QueryService;
+import com.mgmtp.a12.dataservices.query.fields.aggregation.AggregationProjector;
+import com.mgmtp.a12.dataservices.query.fields.aggregation.function.Count;
 import com.mgmtp.a12.dataservices.query.topology.QueryRoot;
 
+import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.ExecutionPhase.QUERY_ENRICHMENT;
+import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.QUERY_UNSUPPORTED_LOCALE_ERROR_KEY;
+import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertThrows;
 
 /**
@@ -60,6 +72,12 @@ public class AggregationControllerTest {
 
 	@Mock
 	private DataServicesCoreProperties dataServicesCoreProperties;
+
+	@Mock
+	private DataServicesCoreProperties.Query queryPropertiesMock;
+
+	@Mock
+	private DataServicesCoreProperties.Query.Aggregation aggregationPropertiesMock;
 
 	@Mock
 	private DocumentPermissionEvaluator documentPermissionEvaluator;
@@ -78,9 +96,79 @@ public class AggregationControllerTest {
 			.when(documentPermissionEvaluator).checkDocumentQueryPermission("Contract");
 
 		// When / Then
-		assertThrows(AccessDeniedException.class, () -> aggregationController.loadAggregations(queryRoot));
+		assertThrows(AccessDeniedException.class, () -> aggregationController.loadAggregations(queryRoot, null));
 
 		verify(documentPermissionEvaluator).checkDocumentQueryPermission("Contract");
 		verifyNoInteractions(queryService);
+	}
+
+	/**
+	 * Tests locale pass-through in {@link AggregationController#loadAggregations(QueryRoot, String)}.
+	 */
+	@Test(description = "Should pass the locale request parameter to the query service unchanged")
+	public void shouldPassLocaleRequestParameterToQueryServiceUnchanged() {
+		// Given
+		QueryRoot queryRoot = QueryRoot.builder()
+			.targetDocumentModel("Contract")
+			.aggregation(AggregationProjector.builder()
+				.aggregations(List.of(Count.builder().field("/countField").alias("count").build()))
+				.build())
+			.build();
+		when(dataServicesCoreProperties.getQuery()).thenReturn(queryPropertiesMock);
+		when(queryPropertiesMock.getAggregation()).thenReturn(aggregationPropertiesMock);
+		when(aggregationPropertiesMock.getListSize()).thenReturn(10);
+		when(queryService.query(any(), eq("de"))).thenReturn(QueryPage.empty());
+
+		// When
+		aggregationController.loadAggregations(queryRoot, "de");
+
+		// Then
+		verify(queryService).query(any(), eq("de"));
+	}
+
+	/**
+	 * Tests locale pass-through in {@link AggregationController#loadAggregations(QueryRoot, String)}.
+	 */
+	@Test(description = "Should pass a null locale to the query service when the request parameter is absent")
+	public void shouldPassNullLocaleToQueryServiceWhenRequestParameterIsAbsent() {
+		// Given
+		QueryRoot queryRoot = QueryRoot.builder()
+			.targetDocumentModel("Contract")
+			.aggregation(AggregationProjector.builder()
+				.aggregations(List.of(Count.builder().field("/countField").alias("count").build()))
+				.build())
+			.build();
+		when(dataServicesCoreProperties.getQuery()).thenReturn(queryPropertiesMock);
+		when(queryPropertiesMock.getAggregation()).thenReturn(aggregationPropertiesMock);
+		when(aggregationPropertiesMock.getListSize()).thenReturn(10);
+		when(queryService.query(any(), isNull())).thenReturn(QueryPage.empty());
+
+		// When
+		aggregationController.loadAggregations(queryRoot, null);
+
+		// Then
+		verify(queryService).query(any(), isNull());
+	}
+
+	/**
+	 * Tests locale pass-through in {@link AggregationController#loadAggregations(QueryRoot, String)}.
+	 */
+	@Test(description = "Should throw when the locale is not supported by the Document Model")
+	public void shouldThrowWhenLocaleIsNotSupportedByDocumentModel() {
+		// Given
+		QueryRoot queryRoot = QueryRoot.builder()
+			.targetDocumentModel("Contract")
+			.aggregation(AggregationProjector.builder()
+				.aggregations(List.of(Count.builder().field("/countField").alias("count").build()))
+				.build())
+			.build();
+		when(dataServicesCoreProperties.getQuery()).thenReturn(queryPropertiesMock);
+		when(queryPropertiesMock.getAggregation()).thenReturn(aggregationPropertiesMock);
+		when(aggregationPropertiesMock.getListSize()).thenReturn(10);
+		when(queryService.query(any(), eq("fr")))
+			.thenThrow(new QueryInvalidInputException(QUERY_ENRICHMENT, QUERY_UNSUPPORTED_LOCALE_ERROR_KEY, "unsupported"));
+
+		// When / Then
+		assertThrows(QueryInvalidInputException.class, () -> aggregationController.loadAggregations(queryRoot, "fr"));
 	}
 }

@@ -21,6 +21,7 @@ dependencies {
 	implementation libs.springBootStarterRestClient
 	api libs.bundles.tika
 	compileOnly libs.servletApi
+	compileOnly libs.jetbrainsAnnotations
 
 	testImplementation libs.testng
 	testImplementation libs.mockitoTestNG

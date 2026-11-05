@@ -38,6 +38,7 @@ import java.util.UUID;
 
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.tika.mime.MediaType;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mockito;
 import org.testng.Assert;
@@ -69,6 +70,9 @@ public class DefaultContentServiceTest extends AbstractContentStoreTest {
 
 	@BeforeMethod public void initTestData() {
 		contentId = UUID.randomUUID().toString();
+		// The mocks of the base class are created once per class, so their invocations have to be dropped
+		// between test methods, otherwise a verification counts the calls of the preceding methods as well.
+		Mockito.clearInvocations(contentRepository, contentHeaderJpaRepository);
 	}
 
 	@DataProvider
@@ -190,5 +194,52 @@ public class DefaultContentServiceTest extends AbstractContentStoreTest {
 		Assert.assertEquals(actualHeader.getId(), header.getId());
 		Assert.assertEquals(actualHeader.getPersistentType(), header.getPersistentType());
 		Assert.assertEquals(actualHeader.getContentType(), header.getContentType());
+	}
+
+	@Test(
+		description = "Should persist custom headers when saving new content"
+	)
+	public void testSave_shouldPersistCustomHeaders_whenSavingNewContent() {
+		String customHeaders = "X-Custom-Header: custom-value";
+		InputStream inputStream = new ByteArrayInputStream(RandomStringUtils.randomAlphabetic(10).getBytes());
+
+		contentService.save(contentId, PERSISTENT_TYPE_PUBLIC, MediaType.TEXT_PLAIN.toString(), inputStream, customHeaders);
+
+		ArgumentCaptor<ContentHeaderEntity> contentHeaderEntityCaptor = ArgumentCaptor.forClass(ContentHeaderEntity.class);
+		Mockito.verify(contentHeaderJpaRepository).save(contentHeaderEntityCaptor.capture());
+
+		Assert.assertEquals(contentHeaderEntityCaptor.getValue().getCustomHeaders(), customHeaders);
+	}
+
+	@Test(
+		description = "Should overwrite custom headers when saving existing content"
+	)
+	public void testSave_shouldOverwriteCustomHeaders_whenSavingExistingContent() {
+		String oldCustomHeaders = "X-Old-Header: old-value";
+		String newCustomHeaders = "X-New-Header: new-value";
+		ContentHeaderEntity existingEntity =
+			new ContentHeaderEntity(contentId, PERSISTENT_TYPE_PUBLIC, MediaType.TEXT_PLAIN.toString(), oldCustomHeaders);
+		Mockito.when(contentHeaderJpaRepository.findById(contentId)).thenReturn(Optional.of(existingEntity));
+		InputStream inputStream = new ByteArrayInputStream(RandomStringUtils.randomAlphabetic(10).getBytes());
+
+		contentService.save(contentId, PERSISTENT_TYPE_PUBLIC, MediaType.TEXT_PLAIN.toString(), inputStream, newCustomHeaders);
+
+		ArgumentCaptor<ContentHeaderEntity> contentHeaderEntityCaptor = ArgumentCaptor.forClass(ContentHeaderEntity.class);
+		Mockito.verify(contentHeaderJpaRepository).save(contentHeaderEntityCaptor.capture());
+
+		Assert.assertEquals(contentHeaderEntityCaptor.getValue().getCustomHeaders(), newCustomHeaders);
+	}
+
+	@Test(
+		description = "Should carry custom headers through ContentHeaderEntity#copy(...)"
+	)
+	public void testCopy_shouldCarryCustomHeaders() {
+		String customHeaders = "X-Custom-Header: custom-value";
+		ContentHeaderEntity source = new ContentHeaderEntity(contentId, PERSISTENT_TYPE_PUBLIC, MediaType.TEXT_PLAIN.toString(), customHeaders);
+		ContentHeaderEntity target = new ContentHeaderEntity();
+
+		target.copy(source);
+
+		Assert.assertEquals(target.getCustomHeaders(), customHeaders);
 	}
 }

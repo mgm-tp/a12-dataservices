@@ -56,12 +56,19 @@ public final class TarHelper {
 	/**
 	 * Extracts the entire tar archive to the specified directory.
 	 *
+	 * Every archive entry name is resolved against `tempDirectory` and normalized before extraction. An entry
+	 * whose normalized target does not stay within `tempDirectory` -- for example an entry using `../` parent
+	 * segments or an absolute path -- is rejected and no file is written for it, so a crafted "zip slip" archive
+	 * cannot write outside the extraction directory.
+	 *
 	 * @param tarInput the input stream containing the tar.gz archive
 	 * @param tempDirectory the directory where files will be extracted
-	 * @throws InvalidInputException if the tar cannot be read or extracted
+	 * @throws InvalidInputException if the tar cannot be read or extracted, or if an entry's resolved target
+	 *      escapes `tempDirectory`
 	 */
 	public static void extract(InputStream tarInput, Path tempDirectory) {
 		StopWatch sw = StopWatch.createStarted();
+		Path normalizedRoot = tempDirectory.normalize();
 		try (
 			BufferedInputStream bi = new BufferedInputStream(tarInput);
 			GzipCompressorInputStream gip = new GzipCompressorInputStream(bi);
@@ -72,7 +79,12 @@ public final class TarHelper {
 				if (entry.isDirectory()) {
 					continue;
 				}
-				Path entryPath = tempDirectory.resolve(entry.getName());
+				Path entryPath = normalizedRoot.resolve(entry.getName()).normalize();
+				if (!entryPath.startsWith(normalizedRoot)) {
+					log.warn("Rejected archive entry escaping the extraction directory: {}", entry.getName());
+					throw new InvalidInputException(ExceptionKeys.SME_WORKSPACE_IMPORT_ERROR_KEY,
+						"Archive entry escapes the extraction directory: " + entry.getName());
+				}
 				Files.createDirectories(entryPath.getParent());
 				Files.copy(ti, entryPath, StandardCopyOption.REPLACE_EXISTING);
 			}

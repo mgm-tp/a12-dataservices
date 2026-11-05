@@ -35,10 +35,12 @@ import type {
 } from "../Attachment/attachment.js";
 import type {
 	AddDocumentJsonRpc2Response,
+	CopyDocumentJsonRpc2Response,
 	CheckUniquenessJsonRpc2Response,
 	DocumentJsonRpc2Request,
 	GetDocumentJsonRpc2Response,
-	ModifyJsonRpc2Response
+	ModifyJsonRpc2Response,
+	ValidateDocumentJsonRpc2Response
 } from "../Document/index.js";
 import type {
 	JsonRpc2Response,
@@ -96,7 +98,7 @@ export type SupportedMethodMap = {
 	};
 	COPY_DOCUMENT: {
 		Req: DocumentJsonRpc2Request.CopyJsonRpc2Request;
-		Res: JsonRpc2ResponseOK;
+		Res: CopyDocumentJsonRpc2Response;
 	};
 	GET_DOCUMENT: {
 		Req: DocumentJsonRpc2Request.GetDocumentJsonRpc2Request;
@@ -104,7 +106,7 @@ export type SupportedMethodMap = {
 	};
 	VALIDATE_DOCUMENT: {
 		Req: DocumentJsonRpc2Request.ValidateJsonRpc2Request;
-		Res: JsonRpc2ResponseOK;
+		Res: ValidateDocumentJsonRpc2Response;
 	};
 	CHECK_UNIQUENESS: {
 		Req: DocumentJsonRpc2Request.CheckUniquenessJsonRpc2Request;

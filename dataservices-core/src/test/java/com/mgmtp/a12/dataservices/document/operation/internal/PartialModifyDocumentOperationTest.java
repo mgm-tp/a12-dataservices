@@ -32,6 +32,7 @@
 package com.mgmtp.a12.dataservices.document.operation.internal;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -42,11 +43,16 @@ import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
+import com.mgmtp.a12.dataservices.document.DataServicesDocument;
+import com.mgmtp.a12.dataservices.document.DocumentModificationResult;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentService;
+import com.mgmtp.a12.dataservices.document.DocumentReport;
+import com.mgmtp.a12.dataservices.document.DocumentValidationResult;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.rpc.RpcException;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.fail;
 
@@ -61,15 +67,18 @@ public class PartialModifyDocumentOperationTest {
 	private final DocumentReference documentReference = new DocumentReference("BusinessPartner", "1");
 
 	@Test public void testPartialModifyDocument_success() {
+		DataServicesDocument savedDocument = Mockito.mock(DataServicesDocument.class);
+		Mockito.when(documentService.update(Mockito.any(), Mockito.any(List.class), Mockito.any(), Mockito.any())).thenReturn(savedDocument);
+
 		partialModifyDocumentOperation.rpc(documentReference.toString(), List.of(), null);
 
-		Mockito.verify(documentService, Mockito.times(1)).update(Mockito.any(), Mockito.any(List.class), Mockito.any());
+		Mockito.verify(documentService, Mockito.times(1)).update(Mockito.any(), Mockito.any(List.class), Mockito.any(), Mockito.any());
 	}
 
 	@Test public void testPartialModifyDocument_documentNotFound() {
 		Mockito.doThrow(NotFoundException.class)
 			.when(documentService)
-			.update(Mockito.any(), Mockito.any(List.class), Mockito.any());
+			.update(Mockito.any(), Mockito.any(List.class), Mockito.any(), Mockito.any());
 
 		try {
 			partialModifyDocumentOperation.rpc(documentReference.toString(), List.of(), null);
@@ -79,5 +88,20 @@ public class PartialModifyDocumentOperationTest {
 		} catch (Exception e) {
 			fail("expected RpcException");
 		}
+	}
+
+	@Test(description = "Should return the validation results of the saved document when the partial modification succeeds")
+	public void shouldReturnValidationResultsWhenPartialModifySucceeds() {
+		List<DocumentValidationResult> validationResults = List.of(DocumentValidationResult.builder().errorText("Check this field").build());
+		DataServicesDocument savedDocument = Mockito.mock(DataServicesDocument.class);
+		Mockito.when(documentService.update(Mockito.any(), Mockito.any(List.class), Mockito.any(), Mockito.any())).thenAnswer(invocation -> {
+			Consumer<DocumentReport> reportConsumer = invocation.getArgument(3);
+			validationResults.forEach(reportConsumer);
+			return savedDocument;
+		});
+
+		DocumentModificationResult result = partialModifyDocumentOperation.rpc(documentReference.toString(), List.of(), null);
+
+		assertThat(result.validationResults()).isEqualTo(validationResults);
 	}
 }

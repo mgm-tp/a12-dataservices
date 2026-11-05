@@ -69,40 +69,25 @@ linkDocument($ld)
 !endif
 !endprocedure
 
+skinparam linetype ortho
 left to right direction
 
 title Document Models
 
 package "AnonymizedBusinessPartnerCDM<BusinessPartner>" as AnonymizedBusinessPartnerCDM <<Frame>> {
 	() "documentRoot" as AnonymizedBusinessPartnerCDMDocumentRoot
-	group('"BusinessPartnerRoot" as group_36405'){
+	group('"BusinessPartnerRoot" as AnonymizedBusinessPartnerCDM_group_36405'){
 		embeddedField(Industry, Field, StringType)
 		embeddedField(StartOfRelationship, Field, DateType)
 		embeddedField(CustomerDiscount, Field, EnumerationType)
 	}
 
-	AnonymizedBusinessPartnerCDMDocumentRoot ||--o| "0..1" group_36405
-
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1'){
-	}
-
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
-
-	AnonymizedBusinessPartnerCDMDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
+	AnonymizedBusinessPartnerCDMDocumentRoot ||--o| "0..1" AnonymizedBusinessPartnerCDM_group_36405
 
 }
 package "ContractCDM<Contract>" as ContractCDM <<Frame>> {
 	() "documentRoot" as ContractCDMDocumentRoot
-	group('"ContractRoot" as include_71fc7'){
+	group('"ContractRoot" as ContractCDM_include_71fc7'){
 		embeddedField(ContractName, Field, StringType)
 		embeddedField(ContractDescription, Field, StringType)
 		embeddedField(LengthOfContract, Field, NumberType)
@@ -115,7 +100,7 @@ package "ContractCDM<Contract>" as ContractCDM <<Frame>> {
 		embeddedField(Valid, Field, BooleanType)
 		embeddedField(Type, Field, EnumerationType)
 	}
-	group('"ContractDates" as include_71fc7_G2'){
+	group('"ContractDates" as ContractCDM_include_71fc7_G2'){
 		embeddedField(ContractStartDate, Field, DateTimeType)
 		embeddedField(ContractEndDate, Field, DateType)
 		embeddedField(ContractEndTime, Field, TimeType)
@@ -124,8 +109,8 @@ package "ContractCDM<Contract>" as ContractCDM <<Frame>> {
 		embeddedField(CoveragePeriod, Field, DateRangeType)
 	}
 
-	include_71fc7 ||--o| "0..1" include_71fc7_G2
-	group('"ChangeLog" as include_71fc7_group_7a5d0'){
+	ContractCDM_include_71fc7 ||--o| "0..1" ContractCDM_include_71fc7_G2
+	group('"ChangeLog" as ContractCDM_include_71fc7_group_7a5d0'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(Number, Field, NumberType)
 		embeddedField(ChangeTimestamp, Field, DateType)
@@ -134,7 +119,7 @@ package "ContractCDM<Contract>" as ContractCDM <<Frame>> {
 		embeddedField(Status, Field, TypeDefType)
 		embeddedField(Priority, Field, EnumerationType)
 	}
-	group('"Changes" as include_71fc7_group_61e6a'){
+	group('"Changes" as ContractCDM_include_71fc7_group_61e6a'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(Title, Field, StringType)
 		embeddedField(Details, Field, StringType)
@@ -142,7 +127,7 @@ package "ContractCDM<Contract>" as ContractCDM <<Frame>> {
 		embeddedField(Status, Field, TypeDefType)
 		embeddedField(LastModified, Field, DateType)
 	}
-	group('"SubChanges" as include_71fc7_group_c4a35'){
+	group('"SubChanges" as ContractCDM_include_71fc7_group_c4a35'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(TItle, Field, StringType)
 		embeddedField(Details, Field, StringType)
@@ -151,25 +136,25 @@ package "ContractCDM<Contract>" as ContractCDM <<Frame>> {
 		embeddedField(CreatedAt, Field, DateFragmentType)
 	}
 
-	include_71fc7_group_61e6a ||--o{ "0..99" include_71fc7_group_c4a35
+	ContractCDM_include_71fc7_group_61e6a ||--o{ "0..99" ContractCDM_include_71fc7_group_c4a35
 
-	include_71fc7_group_7a5d0 ||--o{ "0..99" include_71fc7_group_61e6a
+	ContractCDM_include_71fc7_group_7a5d0 ||--o{ "0..99" ContractCDM_include_71fc7_group_61e6a
 
-	include_71fc7 ||--o{ "0..10000" include_71fc7_group_7a5d0
+	ContractCDM_include_71fc7 ||--o{ "0..10000" ContractCDM_include_71fc7_group_7a5d0
 
-	ContractCDMDocumentRoot ||--o| "0..1" include_71fc7
+	ContractCDMDocumentRoot ||--o| "0..1" ContractCDM_include_71fc7
 
-	cdmGroup('"ContractBusinessPartner" as group_f3eb0'){
+	cdmGroup('"ContractBusinessPartner" as ContractCDM_group_f3eb0'){
 		embeddedField(t_docRef, Field, StringType)
 	}
-	group('"BusinessPartnerRoot" as include_c08c7'){
+	group('"BusinessPartnerRoot" as ContractCDM_include_c08c7'){
 		embeddedField(Name, Field, StringType)
 		embeddedField(Industry, Field, EnumerationType)
 		embeddedField(StartOfRelationship, Field, DateType)
 		embeddedField(CustomerDiscount, Field, EnumerationType)
 		embeddedField(PersonOrEntity, Field, StringType)
 	}
-	group('"Attachment" as include_c08c7_G77'){
+	group('"Attachment" as ContractCDM_include_c08c7_G77'){
 		embeddedField(original_filename, Field, StringType)
 		embeddedField(internal_filename, Field, StringType)
 		embeddedField(content, Field, StringType)
@@ -184,20 +169,20 @@ package "ContractCDM<Contract>" as ContractCDM <<Frame>> {
 		embeddedRule(SizeOfContentFilled, Rule)
 	}
 
-	include_c08c7 ||--o{ "0..99" include_c08c7_G77
-	group('"Employment" as include_c08c7_G2'){
+	ContractCDM_include_c08c7 ||--o{ "0..99" ContractCDM_include_c08c7_G77
+	group('"Employment" as ContractCDM_include_c08c7_G2'){
 		embeddedField(income, Field, NumberType)
 		embeddedField(tax, Field, NumberType)
 		embeddedComputation(TaxComputation, Computation)
 	}
 
-	include_c08c7 ||--o| "0..1" include_c08c7_G2
+	ContractCDM_include_c08c7 ||--o| "0..1" ContractCDM_include_c08c7_G2
 
-	group_f3eb0 ||--o| "0..1" include_c08c7
-	cdmGroup('"PartnerAddresses" as group_513ee'){
+	ContractCDM_group_f3eb0 ||--o| "0..1" ContractCDM_include_c08c7
+	cdmGroup('"PartnerAddresses" as ContractCDM_group_513ee'){
 		embeddedField(t_docRef, Field, StringType)
 	}
-	group('"AddressRoot" as include_4be24'){
+	group('"AddressRoot" as ContractCDM_include_4be24'){
 		embeddedField(AddressType, Field, EnumerationType)
 		embeddedField(Location, Field, StringType)
 		embeddedField(Street, Field, StringType)
@@ -209,31 +194,16 @@ package "ContractCDM<Contract>" as ContractCDM <<Frame>> {
 		embeddedRule(MustContainCountry, Rule)
 	}
 
-	group_513ee ||--o| "0..1" include_4be24
-	group('"__meta" as group_513ee_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_513ee_group_4c9a1'){
-	}
+	ContractCDM_group_513ee ||--o| "0..1" ContractCDM_include_4be24
 
-	group_513ee_group_8f4b1 ||--o| "0..1" group_513ee_group_4c9a1
-
-	group_513ee ||--o| "0..1" group_513ee_group_8f4b1
-
-	group_f3eb0 ||--o{ "0..100" group_513ee
-	cdmGroup('"PartnerPostalAddress" as group_368d1'){
+	ContractCDM_group_f3eb0 ||--o{ "0..100" ContractCDM_group_513ee
+	cdmGroup('"PartnerPostalAddress" as ContractCDM_group_368d1'){
 		embeddedField(HasPostalAddress, Field, BooleanType)
 		embeddedField(HasBusinessPartner, Field, BooleanType)
 		embeddedComputation(HasPostalAddressComp, Computation)
 		embeddedComputation(HasbusinessPartnerComp, Computation)
 	}
-	group('"AddressRoot" as include_19e70'){
+	group('"AddressRoot" as ContractCDM_include_19e70'){
 		embeddedField(AddressType, Field, EnumerationType)
 		embeddedField(Location, Field, StringType)
 		embeddedField(Street, Field, StringType)
@@ -245,52 +215,22 @@ package "ContractCDM<Contract>" as ContractCDM <<Frame>> {
 		embeddedRule(MustContainCountry, Rule)
 	}
 
-	group_368d1 ||--o| "0..1" include_19e70
-	group('"__meta" as group_368d1_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
+	ContractCDM_group_368d1 ||--o| "0..1" ContractCDM_include_19e70
+
+	ContractCDM_group_f3eb0 ||--o| "0..1" ContractCDM_group_368d1
+
+	ContractCDMDocumentRoot ||--o| "0..1" ContractCDM_group_f3eb0
+
+	cdmGroup('"ContractCoInsuredPartner" as ContractCDM_group_4bc78'){
 	}
-	group('"extensions" as group_368d1_group_4c9a1'){
-	}
-
-	group_368d1_group_8f4b1 ||--o| "0..1" group_368d1_group_4c9a1
-
-	group_368d1 ||--o| "0..1" group_368d1_group_8f4b1
-
-	group_f3eb0 ||--o| "0..1" group_368d1
-	group('"__meta" as group_f3eb0_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_f3eb0_group_4c9a1'){
-	}
-
-	group_f3eb0_group_8f4b1 ||--o| "0..1" group_f3eb0_group_4c9a1
-
-	group_f3eb0 ||--o| "0..1" group_f3eb0_group_8f4b1
-
-	ContractCDMDocumentRoot ||--o| "0..1" group_f3eb0
-
-	cdmGroup('"ContractCoInsuredPartner" as group_4bc78'){
-	}
-	group('"BusinessPartnerRoot" as include_46ee3'){
+	group('"BusinessPartnerRoot" as ContractCDM_include_46ee3'){
 		embeddedField(Name, Field, StringType)
 		embeddedField(Industry, Field, EnumerationType)
 		embeddedField(StartOfRelationship, Field, DateType)
 		embeddedField(CustomerDiscount, Field, EnumerationType)
 		embeddedField(PersonOrEntity, Field, StringType)
 	}
-	group('"Attachment" as include_46ee3_G77'){
+	group('"Attachment" as ContractCDM_include_46ee3_G77'){
 		embeddedField(original_filename, Field, StringType)
 		embeddedField(internal_filename, Field, StringType)
 		embeddedField(content, Field, StringType)
@@ -305,19 +245,19 @@ package "ContractCDM<Contract>" as ContractCDM <<Frame>> {
 		embeddedRule(SizeOfContentFilled, Rule)
 	}
 
-	include_46ee3 ||--o{ "0..99" include_46ee3_G77
-	group('"Employment" as include_46ee3_G2'){
+	ContractCDM_include_46ee3 ||--o{ "0..99" ContractCDM_include_46ee3_G77
+	group('"Employment" as ContractCDM_include_46ee3_G2'){
 		embeddedField(income, Field, NumberType)
 		embeddedField(tax, Field, NumberType)
 		embeddedComputation(TaxComputation, Computation)
 	}
 
-	include_46ee3 ||--o| "0..1" include_46ee3_G2
+	ContractCDM_include_46ee3 ||--o| "0..1" ContractCDM_include_46ee3_G2
 
-	group_4bc78 ||--o| "0..1" include_46ee3
-	group('"relationship" as group_4da5e'){
+	ContractCDM_group_4bc78 ||--o| "0..1" ContractCDM_include_46ee3
+	group('"relationship" as ContractCDM_group_4da5e'){
 	}
-	group('"CoInsuredRoot" as include_50c1e'){
+	group('"CoInsuredRoot" as ContractCDM_include_50c1e'){
 		embeddedField(Name, Field, StringType)
 		embeddedField(ID, Field, StringType)
 		embeddedField(Role, Field, EnumerationType)
@@ -326,75 +266,29 @@ package "ContractCDM<Contract>" as ContractCDM <<Frame>> {
 		embeddedComputation(AddID, Computation)
 	}
 
-	group_4da5e ||--o| "0..1" include_50c1e
-	group('"__meta" as group_4da5e_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_4da5e_group_4c9a1'){
-	}
+	ContractCDM_group_4da5e ||--o| "0..1" ContractCDM_include_50c1e
 
-	group_4da5e_group_8f4b1 ||--o| "0..1" group_4da5e_group_4c9a1
+	ContractCDM_group_4bc78 ||--o| "0..1" ContractCDM_group_4da5e
 
-	group_4da5e ||--o| "0..1" group_4da5e_group_8f4b1
+	ContractCDMDocumentRoot ||--o{ "0..100" ContractCDM_group_4bc78
 
-	group_4bc78 ||--o| "0..1" group_4da5e
-	group('"__meta" as group_4bc78_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_4bc78_group_4c9a1'){
-	}
-
-	group_4bc78_group_8f4b1 ||--o| "0..1" group_4bc78_group_4c9a1
-
-	group_4bc78 ||--o| "0..1" group_4bc78_group_8f4b1
-
-	ContractCDMDocumentRoot ||--o{ "0..100" group_4bc78
-
-	group('"CalculatedFields" as group_f66bc'){
+	group('"CalculatedFields" as ContractCDM_group_f66bc'){
 		embeddedField(CostToCustomerCDM, Field, NumberType)
 	}
 
-	ContractCDMDocumentRoot ||--o| "0..1" group_f66bc
+	ContractCDMDocumentRoot ||--o| "0..1" ContractCDM_group_f66bc
 
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1'){
-	}
-
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
-
-	ContractCDMDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
-
-linkGroup(group_4da5e)
+linkGroup(ContractCDM_group_4da5e)
 }
 package "ContractCompactCDM<Contract>" as ContractCompactCDM <<Frame>> {
 	() "documentRoot" as ContractCompactCDMDocumentRoot
-	group('"ContractRoot" as include_71fc7'){
+	group('"ContractRoot" as ContractCompactCDM_include_71fc7'){
 		embeddedField(ContractName, Field, StringType)
 		embeddedField(ContractValue, Field, NumberType)
 		embeddedField(Valid, Field, BooleanType)
 		embeddedField(Type, Field, StringType)
 	}
-	group('"ContractDates" as G2'){
+	group('"ContractDates" as ContractCompactCDM_G2'){
 		embeddedField(ContractStartDate, Field, DateTimeType)
 		embeddedField(ContractEndDate, Field, DateType)
 		embeddedField(ContractEndTime, Field, TimeType)
@@ -403,8 +297,8 @@ package "ContractCompactCDM<Contract>" as ContractCompactCDM <<Frame>> {
 		embeddedField(CoveragePeriod, Field, DateRangeType)
 	}
 
-	include_71fc7 ||--o| "0..1" G2
-	group('"ChangeLog" as group_7a5d0'){
+	ContractCompactCDM_include_71fc7 ||--o| "0..1" ContractCompactCDM_G2
+	group('"ChangeLog" as ContractCompactCDM_group_7a5d0'){
 		embeddedField(Number, Field, NumberType)
 		embeddedField(ChangeTimestamp, Field, DateType)
 		embeddedField(Description, Field, StringType)
@@ -412,169 +306,78 @@ package "ContractCompactCDM<Contract>" as ContractCompactCDM <<Frame>> {
 		embeddedField(Status, Field, StringType)
 		embeddedField(Priority, Field, StringType)
 	}
-	group('"Changes" as group_61e6a'){
+	group('"Changes" as ContractCompactCDM_group_61e6a'){
 		embeddedField(Title, Field, StringType)
 		embeddedField(Details, Field, StringType)
 		embeddedField(Priority, Field, StringType)
 		embeddedField(Status, Field, StringType)
 	}
 
-	group_7a5d0 ||--o{ "0..99" group_61e6a
+	ContractCompactCDM_group_7a5d0 ||--o{ "0..99" ContractCompactCDM_group_61e6a
 
-	include_71fc7 ||--o{ "0..10000" group_7a5d0
+	ContractCompactCDM_include_71fc7 ||--o{ "0..10000" ContractCompactCDM_group_7a5d0
 
-	ContractCompactCDMDocumentRoot ||--o| "0..1" include_71fc7
+	ContractCompactCDMDocumentRoot ||--o| "0..1" ContractCompactCDM_include_71fc7
 
-	cdmGroup('"ContractBusinessPartner" as group_f3eb0'){
+	cdmGroup('"ContractBusinessPartner" as ContractCompactCDM_group_f3eb0'){
 	}
-	group('"BusinessPartnerRoot" as group_36785'){
+	group('"BusinessPartnerRoot" as ContractCompactCDM_group_36785'){
 		embeddedField(Name, Field, StringType)
 		embeddedField(Industry, Field, StringType)
 	}
 
-	group_f3eb0 ||--o| "0..1" group_36785
-	cdmGroup('"PartnerAddresses" as group_513ee'){
+	ContractCompactCDM_group_f3eb0 ||--o| "0..1" ContractCompactCDM_group_36785
+	cdmGroup('"PartnerAddresses" as ContractCompactCDM_group_513ee'){
 	}
-	group('"AddressRoot" as include_4be24'){
+	group('"AddressRoot" as ContractCompactCDM_include_4be24'){
 		embeddedField(Country, Field, StringType)
 		embeddedField(AddressType, Field, StringType)
 	}
 
-	group_513ee ||--o| "0..1" include_4be24
-	group('"__meta" as group_513ee_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_513ee_group_4c9a1'){
-	}
+	ContractCompactCDM_group_513ee ||--o| "0..1" ContractCompactCDM_include_4be24
 
-	group_513ee_group_8f4b1 ||--o| "0..1" group_513ee_group_4c9a1
-
-	group_513ee ||--o| "0..1" group_513ee_group_8f4b1
-
-	group_f3eb0 ||--o{ "0..100" group_513ee
-	cdmGroup('"PartnerPostalAddress" as group_368d1'){
+	ContractCompactCDM_group_f3eb0 ||--o{ "0..100" ContractCompactCDM_group_513ee
+	cdmGroup('"PartnerPostalAddress" as ContractCompactCDM_group_368d1'){
 	}
-	group('"AddressRoot" as include_19e70'){
+	group('"AddressRoot" as ContractCompactCDM_include_19e70'){
 		embeddedField(Country, Field, StringType)
 		embeddedField(AddressType, Field, StringType)
 	}
 
-	group_368d1 ||--o| "0..1" include_19e70
-	group('"__meta" as group_368d1_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
+	ContractCompactCDM_group_368d1 ||--o| "0..1" ContractCompactCDM_include_19e70
+
+	ContractCompactCDM_group_f3eb0 ||--o| "0..1" ContractCompactCDM_group_368d1
+
+	ContractCompactCDMDocumentRoot ||--o| "0..1" ContractCompactCDM_group_f3eb0
+
+	cdmGroup('"ContractCoInsuredPartner" as ContractCompactCDM_group_4bc78'){
 	}
-	group('"extensions" as group_368d1_group_4c9a1'){
-	}
-
-	group_368d1_group_8f4b1 ||--o| "0..1" group_368d1_group_4c9a1
-
-	group_368d1 ||--o| "0..1" group_368d1_group_8f4b1
-
-	group_f3eb0 ||--o| "0..1" group_368d1
-	group('"__meta" as group_f3eb0_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_f3eb0_group_4c9a1'){
-	}
-
-	group_f3eb0_group_8f4b1 ||--o| "0..1" group_f3eb0_group_4c9a1
-
-	group_f3eb0 ||--o| "0..1" group_f3eb0_group_8f4b1
-
-	ContractCompactCDMDocumentRoot ||--o| "0..1" group_f3eb0
-
-	cdmGroup('"ContractCoInsuredPartner" as group_4bc78'){
-	}
-	group('"BusinessPartnerRoot" as group_36405'){
+	group('"BusinessPartnerRoot" as ContractCompactCDM_group_36405'){
 		embeddedField(Name, Field, StringType)
 		embeddedField(Industry, Field, StringType)
 	}
 
-	group_4bc78 ||--o| "0..1" group_36405
-	group('"relationship" as group_4da5e'){
+	ContractCompactCDM_group_4bc78 ||--o| "0..1" ContractCompactCDM_group_36405
+	group('"relationship" as ContractCompactCDM_group_4da5e'){
 	}
-	group('"CoInsuredRoot" as include_50c1e'){
+	group('"CoInsuredRoot" as ContractCompactCDM_include_50c1e'){
 		embeddedField(Name, Field, StringType)
 	}
 
-	group_4da5e ||--o| "0..1" include_50c1e
-	group('"__meta" as group_4da5e_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_4da5e_group_4c9a1'){
-	}
+	ContractCompactCDM_group_4da5e ||--o| "0..1" ContractCompactCDM_include_50c1e
 
-	group_4da5e_group_8f4b1 ||--o| "0..1" group_4da5e_group_4c9a1
+	ContractCompactCDM_group_4bc78 ||--o| "0..1" ContractCompactCDM_group_4da5e
 
-	group_4da5e ||--o| "0..1" group_4da5e_group_8f4b1
+	ContractCompactCDMDocumentRoot ||--o{ "0..100" ContractCompactCDM_group_4bc78
 
-	group_4bc78 ||--o| "0..1" group_4da5e
-	group('"__meta" as group_4bc78_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_4bc78_group_4c9a1'){
-	}
-
-	group_4bc78_group_8f4b1 ||--o| "0..1" group_4bc78_group_4c9a1
-
-	group_4bc78 ||--o| "0..1" group_4bc78_group_8f4b1
-
-	ContractCompactCDMDocumentRoot ||--o{ "0..100" group_4bc78
-
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1'){
-	}
-
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
-
-	ContractCompactCDMDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
-
-linkGroup(group_4da5e)
+linkGroup(ContractCompactCDM_group_4da5e)
 }
 package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> {
 	() "documentRoot" as InsuranceClaimCDMDocumentRoot
-	group('"InsuranceClaimRoot" as include_ics01'){
+	group('"InsuranceClaimRoot" as InsuranceClaimCDM_include_ics01'){
 		embeddedField(ClaimType, Field, StringType)
 	}
-	group('"Attachment" as include_ics01_G_icat1'){
+	group('"Attachment" as InsuranceClaimCDM_include_ics01_G_icat1'){
 		embeddedField(original_filename, Field, StringType)
 		embeddedField(internal_filename, Field, StringType)
 		embeddedField(content, Field, StringType)
@@ -589,8 +392,8 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedRule(SizeOfContentFilled, Rule)
 	}
 
-	include_ics01 ||--o{ "0..99" include_ics01_G_icat1
-	group('"ClaimDetails" as include_ics01_group_ic007'){
+	InsuranceClaimCDM_include_ics01 ||--o{ "0..99" InsuranceClaimCDM_include_ics01_G_icat1
+	group('"ClaimDetails" as InsuranceClaimCDM_include_ics01_group_ic007'){
 		embeddedField(ClaimNumber, Field, StringType)
 		embeddedField(ClaimReference, Field, NumberType)
 		embeddedField(ClaimDate, Field, DateType)
@@ -601,23 +404,23 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(Severity, Field, EnumerationType)
 	}
 
-	include_ics01 ||--o| "0..1" include_ics01_group_ic007
-	group('"IncidentInfo" as include_ics01_group_ic008'){
+	InsuranceClaimCDM_include_ics01 ||--o| "0..1" InsuranceClaimCDM_include_ics01_group_ic007
+	group('"IncidentInfo" as InsuranceClaimCDM_include_ics01_group_ic008'){
 		embeddedField(IncidentDate, Field, DateType)
 		embeddedField(IncidentLocation, Field, StringType)
 		embeddedField(HasWitness, Field, BooleanType)
 		embeddedField(Description, Field, StringType)
 	}
-	group('"ReportingDates" as include_ics01_group_ic002'){
+	group('"ReportingDates" as InsuranceClaimCDM_include_ics01_group_ic002'){
 		embeddedField(ReportedYear, Field, DateType)
 		embeddedField(DocumentedDate, Field, DateType)
 		embeddedField(OfficialFilingDate, Field, DateType)
 	}
 
-	include_ics01_group_ic008 ||--o| "0..1" include_ics01_group_ic002
+	InsuranceClaimCDM_include_ics01_group_ic008 ||--o| "0..1" InsuranceClaimCDM_include_ics01_group_ic002
 
-	include_ics01 ||--o| "0..1" include_ics01_group_ic008
-	group('"PolicyInfo" as include_ics01_group_ic003'){
+	InsuranceClaimCDM_include_ics01 ||--o| "0..1" InsuranceClaimCDM_include_ics01_group_ic008
+	group('"PolicyInfo" as InsuranceClaimCDM_include_ics01_group_ic003'){
 		embeddedField(PolicyHolderId, Field, StringType)
 		embeddedField(PolicyNumber, Field, StringType)
 		embeddedField(PolicyStartYear, Field, DateFragmentType)
@@ -626,43 +429,43 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(AnnualRenewalDate, Field, DateFragmentType)
 	}
 
-	include_ics01 ||--o| "0..1" include_ics01_group_ic003
-	group('"CoveragePeriods" as include_ics01_group_ic004'){
+	InsuranceClaimCDM_include_ics01 ||--o| "0..1" InsuranceClaimCDM_include_ics01_group_ic003
+	group('"CoveragePeriods" as InsuranceClaimCDM_include_ics01_group_ic004'){
 		embeddedField(CoveragePeriod, Field, DateRangeType)
 		embeddedField(PolicyTerm, Field, DateRangeType)
 		embeddedField(ClaimSubmissionWindow, Field, DateRangeType)
 		embeddedField(SeasonalCoverage, Field, DateRangeType)
 		embeddedField(BillingCycle, Field, DateRangeType)
 	}
-	group('"PriorClaims" as include_ics01_group_ic005'){
+	group('"PriorClaims" as InsuranceClaimCDM_include_ics01_group_ic005'){
 		embeddedField(PriorClaimPeriod, Field, DateRangeType)
 		embeddedField(PriorClaimAmount, Field, NumberType)
 	}
 
-	include_ics01_group_ic004 ||--o{ "0..5" include_ics01_group_ic005
+	InsuranceClaimCDM_include_ics01_group_ic004 ||--o{ "0..5" InsuranceClaimCDM_include_ics01_group_ic005
 
-	include_ics01 ||--o| "0..1" include_ics01_group_ic004
-	group('"FinancialInfo" as include_ics01_group_ic009'){
+	InsuranceClaimCDM_include_ics01 ||--o| "0..1" InsuranceClaimCDM_include_ics01_group_ic004
+	group('"FinancialInfo" as InsuranceClaimCDM_include_ics01_group_ic009'){
 		embeddedField(ClaimAmount, Field, NumberType)
 		embeddedField(SettlementMethod, Field, EnumerationType)
 	}
-	group('"PaymentHistory" as include_ics01_group_ic006'){
+	group('"PaymentHistory" as InsuranceClaimCDM_include_ics01_group_ic006'){
 		embeddedField(PaymentDate, Field, DateType)
 		embeddedField(PaymentAmount, Field, NumberType)
 		embeddedField(PaymentReference, Field, StringType)
 		embeddedField(PaymentMethod, Field, EnumerationType)
 	}
 
-	include_ics01_group_ic009 ||--o{ "0..10" include_ics01_group_ic006
+	InsuranceClaimCDM_include_ics01_group_ic009 ||--o{ "0..10" InsuranceClaimCDM_include_ics01_group_ic006
 
-	include_ics01 ||--o| "0..1" include_ics01_group_ic009
+	InsuranceClaimCDM_include_ics01 ||--o| "0..1" InsuranceClaimCDM_include_ics01_group_ic009
 
-	InsuranceClaimCDMDocumentRoot ||--o| "0..1" include_ics01
+	InsuranceClaimCDMDocumentRoot ||--o| "0..1" InsuranceClaimCDM_include_ics01
 
-	cdmGroup('"ClaimBusinessPartner" as group_cbp01'){
+	cdmGroup('"ClaimBusinessPartner" as InsuranceClaimCDM_group_cbp01'){
 		embeddedField(t_docRef, Field, StringType)
 	}
-	group('"BusinessPartnerRoot" as include_bps01'){
+	group('"BusinessPartnerRoot" as InsuranceClaimCDM_include_bps01'){
 		embeddedField(Name, Field, StringType)
 		embeddedField(Industry, Field, EnumerationType)
 		embeddedField(StartOfRelationship, Field, DateType)
@@ -671,7 +474,7 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(accountNumber, Field, NumberType)
 		embeddedField(PersonOrEntity, Field, StringType)
 	}
-	group('"Attachment" as include_bps01_G77'){
+	group('"Attachment" as InsuranceClaimCDM_include_bps01_G77'){
 		embeddedField(original_filename, Field, StringType)
 		embeddedField(internal_filename, Field, StringType)
 		embeddedField(content, Field, StringType)
@@ -686,20 +489,20 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedRule(SizeOfContentFilled, Rule)
 	}
 
-	include_bps01 ||--o{ "0..99" include_bps01_G77
-	group('"Employment" as include_bps01_G2'){
+	InsuranceClaimCDM_include_bps01 ||--o{ "0..99" InsuranceClaimCDM_include_bps01_G77
+	group('"Employment" as InsuranceClaimCDM_include_bps01_G2'){
 		embeddedField(income, Field, NumberType)
 		embeddedField(tax, Field, NumberType)
 		embeddedComputation(TaxComputation, Computation)
 	}
 
-	include_bps01 ||--o| "0..1" include_bps01_G2
+	InsuranceClaimCDM_include_bps01 ||--o| "0..1" InsuranceClaimCDM_include_bps01_G2
 
-	group_cbp01 ||--o| "0..1" include_bps01
-	cdmGroup('"ClaimantAddresses" as group_cpa01'){
+	InsuranceClaimCDM_group_cbp01 ||--o| "0..1" InsuranceClaimCDM_include_bps01
+	cdmGroup('"ClaimantAddresses" as InsuranceClaimCDM_group_cpa01'){
 		embeddedField(t_docRef, Field, StringType)
 	}
-	group('"AddressRoot" as include_adr01'){
+	group('"AddressRoot" as InsuranceClaimCDM_include_adr01'){
 		embeddedField(AddressType, Field, EnumerationType)
 		embeddedField(Location, Field, StringType)
 		embeddedField(Street, Field, StringType)
@@ -711,45 +514,15 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedRule(MustContainCountry, Rule)
 	}
 
-	group_cpa01 ||--o| "0..1" include_adr01
-	group('"__meta" as group_cpa01_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
+	InsuranceClaimCDM_group_cpa01 ||--o| "0..1" InsuranceClaimCDM_include_adr01
+
+	InsuranceClaimCDM_group_cbp01 ||--o{ "0..100" InsuranceClaimCDM_group_cpa01
+
+	InsuranceClaimCDMDocumentRoot ||--o| "0..1" InsuranceClaimCDM_group_cbp01
+
+	cdmGroup('"ClaimInvolvedPartner" as InsuranceClaimCDM_group_cip01'){
 	}
-	group('"extensions" as group_cpa01_group_4c9a1'){
-	}
-
-	group_cpa01_group_8f4b1 ||--o| "0..1" group_cpa01_group_4c9a1
-
-	group_cpa01 ||--o| "0..1" group_cpa01_group_8f4b1
-
-	group_cbp01 ||--o{ "0..100" group_cpa01
-	group('"__meta" as group_cbp01_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_cbp01_group_4c9a1'){
-	}
-
-	group_cbp01_group_8f4b1 ||--o| "0..1" group_cbp01_group_4c9a1
-
-	group_cbp01 ||--o| "0..1" group_cbp01_group_8f4b1
-
-	InsuranceClaimCDMDocumentRoot ||--o| "0..1" group_cbp01
-
-	cdmGroup('"ClaimInvolvedPartner" as group_cip01'){
-	}
-	group('"BusinessPartnerRoot" as include_bps02'){
+	group('"BusinessPartnerRoot" as InsuranceClaimCDM_include_bps02'){
 		embeddedField(Name, Field, StringType)
 		embeddedField(Industry, Field, EnumerationType)
 		embeddedField(StartOfRelationship, Field, DateType)
@@ -758,7 +531,7 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(accountNumber, Field, NumberType)
 		embeddedField(PersonOrEntity, Field, StringType)
 	}
-	group('"Attachment" as include_bps02_G77'){
+	group('"Attachment" as InsuranceClaimCDM_include_bps02_G77'){
 		embeddedField(original_filename, Field, StringType)
 		embeddedField(internal_filename, Field, StringType)
 		embeddedField(content, Field, StringType)
@@ -773,19 +546,19 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedRule(SizeOfContentFilled, Rule)
 	}
 
-	include_bps02 ||--o{ "0..99" include_bps02_G77
-	group('"Employment" as include_bps02_G2'){
+	InsuranceClaimCDM_include_bps02 ||--o{ "0..99" InsuranceClaimCDM_include_bps02_G77
+	group('"Employment" as InsuranceClaimCDM_include_bps02_G2'){
 		embeddedField(income, Field, NumberType)
 		embeddedField(tax, Field, NumberType)
 		embeddedComputation(TaxComputation, Computation)
 	}
 
-	include_bps02 ||--o| "0..1" include_bps02_G2
+	InsuranceClaimCDM_include_bps02 ||--o| "0..1" InsuranceClaimCDM_include_bps02_G2
 
-	group_cip01 ||--o| "0..1" include_bps02
-	group('"relationship" as group_cip_rel'){
+	InsuranceClaimCDM_group_cip01 ||--o| "0..1" InsuranceClaimCDM_include_bps02
+	group('"relationship" as InsuranceClaimCDM_group_cip_rel'){
 	}
-	group('"ClaimPartnerRoot" as include_cpaf01'){
+	group('"ClaimPartnerRoot" as InsuranceClaimCDM_include_cpaf01'){
 		embeddedField(PartnerRole, Field, EnumerationType)
 		embeddedField(InvolvementDate, Field, DateType)
 		embeddedField(Notes, Field, StringType)
@@ -795,27 +568,27 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(CompensationAmount, Field, NumberType)
 		embeddedField(CompensationCurrency, Field, EnumerationType)
 	}
-	group('"ContactInformation" as include_cpaf01_group_cpaf02'){
+	group('"ContactInformation" as InsuranceClaimCDM_include_cpaf01_group_cpaf02'){
 		embeddedField(PhoneNumber, Field, StringType)
 		embeddedField(AlternativePhone, Field, StringType)
 		embeddedField(EmailAddress, Field, StringType)
 		embeddedField(PreferredContactMethod, Field, EnumerationType)
 	}
-	group('"PostalAddress" as include_cpaf01_group_cpaf03'){
+	group('"PostalAddress" as InsuranceClaimCDM_include_cpaf01_group_cpaf03'){
 		embeddedField(Street, Field, StringType)
 		embeddedField(City, Field, StringType)
 		embeddedField(PostalCode, Field, StringType)
 		embeddedField(Country, Field, EnumerationType)
 	}
 
-	include_cpaf01_group_cpaf02 ||--o| "0..1" include_cpaf01_group_cpaf03
+	InsuranceClaimCDM_include_cpaf01_group_cpaf02 ||--o| "0..1" InsuranceClaimCDM_include_cpaf01_group_cpaf03
 
-	include_cpaf01 ||--o| "0..1" include_cpaf01_group_cpaf02
-	group('"CommunicationLog" as include_cpaf01_group_cpaf04'){
+	InsuranceClaimCDM_include_cpaf01 ||--o| "0..1" InsuranceClaimCDM_include_cpaf01_group_cpaf02
+	group('"CommunicationLog" as InsuranceClaimCDM_include_cpaf01_group_cpaf04'){
 		embeddedField(PreferredLanguage, Field, EnumerationType)
 		embeddedField(RequiresTranslator, Field, BooleanType)
 	}
-	group('"Interactions" as include_cpaf01_group_cpaf05'){
+	group('"Interactions" as InsuranceClaimCDM_include_cpaf01_group_cpaf05'){
 		embeddedField(InteractionDate, Field, DateType)
 		embeddedField(Channel, Field, EnumerationType)
 		embeddedField(Summary, Field, StringType)
@@ -825,64 +598,34 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(Outcome, Field, EnumerationType)
 	}
 
-	include_cpaf01_group_cpaf04 ||--o{ "0..15" include_cpaf01_group_cpaf05
+	InsuranceClaimCDM_include_cpaf01_group_cpaf04 ||--o{ "0..15" InsuranceClaimCDM_include_cpaf01_group_cpaf05
 
-	include_cpaf01 ||--o| "0..1" include_cpaf01_group_cpaf04
-	group('"ClaimImpact" as include_cpaf01_group_cpaf06'){
+	InsuranceClaimCDM_include_cpaf01 ||--o| "0..1" InsuranceClaimCDM_include_cpaf01_group_cpaf04
+	group('"ClaimImpact" as InsuranceClaimCDM_include_cpaf01_group_cpaf06'){
 		embeddedField(InjurySeverity, Field, EnumerationType)
 		embeddedField(MedicalTreatmentRequired, Field, BooleanType)
 		embeddedField(TreatmentPeriod, Field, DateRangeType)
 	}
-	group('"InjuredBodyParts" as include_cpaf01_group_cpaf07'){
+	group('"InjuredBodyParts" as InsuranceClaimCDM_include_cpaf01_group_cpaf07'){
 		embeddedField(BodyPart, Field, EnumerationType)
 		embeddedField(Description, Field, StringType)
 		embeddedField(TreatmentCost, Field, NumberType)
 	}
 
-	include_cpaf01_group_cpaf06 ||--o{ "0..10" include_cpaf01_group_cpaf07
+	InsuranceClaimCDM_include_cpaf01_group_cpaf06 ||--o{ "0..10" InsuranceClaimCDM_include_cpaf01_group_cpaf07
 
-	include_cpaf01 ||--o| "0..1" include_cpaf01_group_cpaf06
+	InsuranceClaimCDM_include_cpaf01 ||--o| "0..1" InsuranceClaimCDM_include_cpaf01_group_cpaf06
 
-	group_cip_rel ||--o| "0..1" include_cpaf01
-	group('"__meta" as group_cip_rel_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_cip_rel_group_4c9a1'){
-	}
+	InsuranceClaimCDM_group_cip_rel ||--o| "0..1" InsuranceClaimCDM_include_cpaf01
 
-	group_cip_rel_group_8f4b1 ||--o| "0..1" group_cip_rel_group_4c9a1
+	InsuranceClaimCDM_group_cip01 ||--o| "0..1" InsuranceClaimCDM_group_cip_rel
 
-	group_cip_rel ||--o| "0..1" group_cip_rel_group_8f4b1
+	InsuranceClaimCDMDocumentRoot ||--o{ "0..10" InsuranceClaimCDM_group_cip01
 
-	group_cip01 ||--o| "0..1" group_cip_rel
-	group('"__meta" as group_cip01_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_cip01_group_4c9a1'){
-	}
-
-	group_cip01_group_8f4b1 ||--o| "0..1" group_cip01_group_4c9a1
-
-	group_cip01 ||--o| "0..1" group_cip01_group_8f4b1
-
-	InsuranceClaimCDMDocumentRoot ||--o{ "0..10" group_cip01
-
-	cdmGroup('"ClaimMainContract" as group_cmc01'){
+	cdmGroup('"ClaimMainContract" as InsuranceClaimCDM_group_cmc01'){
 		embeddedField(t_docRef, Field, StringType)
 	}
-	group('"ContractRoot" as include_con01'){
+	group('"ContractRoot" as InsuranceClaimCDM_include_con01'){
 		embeddedField(ContractName, Field, StringType)
 		embeddedField(ContractDescription, Field, StringType)
 		embeddedField(LengthOfContract, Field, NumberType)
@@ -895,7 +638,7 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(Valid, Field, BooleanType)
 		embeddedField(Type, Field, EnumerationType)
 	}
-	group('"ContractDates" as include_con01_G2'){
+	group('"ContractDates" as InsuranceClaimCDM_include_con01_G2'){
 		embeddedField(ContractStartDate, Field, DateTimeType)
 		embeddedField(ContractEndDate, Field, DateType)
 		embeddedField(ContractEndTime, Field, TimeType)
@@ -904,8 +647,8 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(CoveragePeriod, Field, DateRangeType)
 	}
 
-	include_con01 ||--o| "0..1" include_con01_G2
-	group('"ChangeLog" as include_con01_group_7a5d0'){
+	InsuranceClaimCDM_include_con01 ||--o| "0..1" InsuranceClaimCDM_include_con01_G2
+	group('"ChangeLog" as InsuranceClaimCDM_include_con01_group_7a5d0'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(Number, Field, NumberType)
 		embeddedField(ChangeTimestamp, Field, DateType)
@@ -914,7 +657,7 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(Status, Field, TypeDefType)
 		embeddedField(Priority, Field, EnumerationType)
 	}
-	group('"Changes" as include_con01_group_61e6a'){
+	group('"Changes" as InsuranceClaimCDM_include_con01_group_61e6a'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(Title, Field, StringType)
 		embeddedField(Details, Field, StringType)
@@ -922,7 +665,7 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(Status, Field, TypeDefType)
 		embeddedField(LastModified, Field, DateType)
 	}
-	group('"SubChanges" as include_con01_group_c4a35'){
+	group('"SubChanges" as InsuranceClaimCDM_include_con01_group_c4a35'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(TItle, Field, StringType)
 		embeddedField(Details, Field, StringType)
@@ -931,35 +674,20 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(CreatedAt, Field, DateFragmentType)
 	}
 
-	include_con01_group_61e6a ||--o{ "0..99" include_con01_group_c4a35
+	InsuranceClaimCDM_include_con01_group_61e6a ||--o{ "0..99" InsuranceClaimCDM_include_con01_group_c4a35
 
-	include_con01_group_7a5d0 ||--o{ "0..99" include_con01_group_61e6a
+	InsuranceClaimCDM_include_con01_group_7a5d0 ||--o{ "0..99" InsuranceClaimCDM_include_con01_group_61e6a
 
-	include_con01 ||--o{ "0..10000" include_con01_group_7a5d0
+	InsuranceClaimCDM_include_con01 ||--o{ "0..10000" InsuranceClaimCDM_include_con01_group_7a5d0
 
-	group_cmc01 ||--o| "0..1" include_con01
-	group('"__meta" as group_cmc01_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_cmc01_group_4c9a1'){
-	}
+	InsuranceClaimCDM_group_cmc01 ||--o| "0..1" InsuranceClaimCDM_include_con01
 
-	group_cmc01_group_8f4b1 ||--o| "0..1" group_cmc01_group_4c9a1
+	InsuranceClaimCDMDocumentRoot ||--o| "0..1" InsuranceClaimCDM_group_cmc01
 
-	group_cmc01 ||--o| "0..1" group_cmc01_group_8f4b1
-
-	InsuranceClaimCDMDocumentRoot ||--o| "0..1" group_cmc01
-
-	cdmGroup('"ClaimAmendmentContracts" as group_cac01'){
+	cdmGroup('"ClaimAmendmentContracts" as InsuranceClaimCDM_group_cac01'){
 		embeddedField(t_docRef, Field, StringType)
 	}
-	group('"ContractRoot" as include_con02'){
+	group('"ContractRoot" as InsuranceClaimCDM_include_con02'){
 		embeddedField(ContractName, Field, StringType)
 		embeddedField(ContractDescription, Field, StringType)
 		embeddedField(LengthOfContract, Field, NumberType)
@@ -972,7 +700,7 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(Valid, Field, BooleanType)
 		embeddedField(Type, Field, EnumerationType)
 	}
-	group('"ContractDates" as include_con02_G2'){
+	group('"ContractDates" as InsuranceClaimCDM_include_con02_G2'){
 		embeddedField(ContractStartDate, Field, DateTimeType)
 		embeddedField(ContractEndDate, Field, DateType)
 		embeddedField(ContractEndTime, Field, TimeType)
@@ -981,8 +709,8 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(CoveragePeriod, Field, DateRangeType)
 	}
 
-	include_con02 ||--o| "0..1" include_con02_G2
-	group('"ChangeLog" as include_con02_group_7a5d0'){
+	InsuranceClaimCDM_include_con02 ||--o| "0..1" InsuranceClaimCDM_include_con02_G2
+	group('"ChangeLog" as InsuranceClaimCDM_include_con02_group_7a5d0'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(Number, Field, NumberType)
 		embeddedField(ChangeTimestamp, Field, DateType)
@@ -991,7 +719,7 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(Status, Field, TypeDefType)
 		embeddedField(Priority, Field, EnumerationType)
 	}
-	group('"Changes" as include_con02_group_61e6a'){
+	group('"Changes" as InsuranceClaimCDM_include_con02_group_61e6a'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(Title, Field, StringType)
 		embeddedField(Details, Field, StringType)
@@ -999,7 +727,7 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(Status, Field, TypeDefType)
 		embeddedField(LastModified, Field, DateType)
 	}
-	group('"SubChanges" as include_con02_group_c4a35'){
+	group('"SubChanges" as InsuranceClaimCDM_include_con02_group_c4a35'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(TItle, Field, StringType)
 		embeddedField(Details, Field, StringType)
@@ -1008,59 +736,28 @@ package "InsuranceClaimCDM<InsuranceClaimSuper>" as InsuranceClaimCDM <<Frame>> 
 		embeddedField(CreatedAt, Field, DateFragmentType)
 	}
 
-	include_con02_group_61e6a ||--o{ "0..99" include_con02_group_c4a35
+	InsuranceClaimCDM_include_con02_group_61e6a ||--o{ "0..99" InsuranceClaimCDM_include_con02_group_c4a35
 
-	include_con02_group_7a5d0 ||--o{ "0..99" include_con02_group_61e6a
+	InsuranceClaimCDM_include_con02_group_7a5d0 ||--o{ "0..99" InsuranceClaimCDM_include_con02_group_61e6a
 
-	include_con02 ||--o{ "0..10000" include_con02_group_7a5d0
+	InsuranceClaimCDM_include_con02 ||--o{ "0..10000" InsuranceClaimCDM_include_con02_group_7a5d0
 
-	group_cac01 ||--o| "0..1" include_con02
-	group('"__meta" as group_cac01_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_cac01_group_4c9a1'){
-	}
+	InsuranceClaimCDM_group_cac01 ||--o| "0..1" InsuranceClaimCDM_include_con02
 
-	group_cac01_group_8f4b1 ||--o| "0..1" group_cac01_group_4c9a1
+	InsuranceClaimCDMDocumentRoot ||--o{ "0..10" InsuranceClaimCDM_group_cac01
 
-	group_cac01 ||--o| "0..1" group_cac01_group_8f4b1
-
-	InsuranceClaimCDMDocumentRoot ||--o{ "0..10" group_cac01
-
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1'){
-	}
-
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
-
-	InsuranceClaimCDMDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
-
-linkGroup(group_cip_rel)
+linkGroup(InsuranceClaimCDM_group_cip_rel)
 }
 package "RecursiveBusinessPartnerCDM<BusinessPartnerSuper>" as RecursiveBusinessPartnerCDM <<Frame>> {
 	() "documentRoot" as RecursiveBusinessPartnerCDMDocumentRoot
-	group('"BusinessPartnerRoot" as include_1f446'){
+	group('"BusinessPartnerRoot" as RecursiveBusinessPartnerCDM_include_1f446'){
 		embeddedField(Name, Field, StringType)
 		embeddedField(Industry, Field, EnumerationType)
 		embeddedField(StartOfRelationship, Field, DateType)
 		embeddedField(CustomerDiscount, Field, EnumerationType)
 		embeddedField(PersonOrEntity, Field, StringType)
 	}
-	group('"Attachment" as include_1f446_G77'){
+	group('"Attachment" as RecursiveBusinessPartnerCDM_include_1f446_G77'){
 		embeddedField(original_filename, Field, StringType)
 		embeddedField(internal_filename, Field, StringType)
 		embeddedField(content, Field, StringType)
@@ -1075,20 +772,20 @@ package "RecursiveBusinessPartnerCDM<BusinessPartnerSuper>" as RecursiveBusiness
 		embeddedRule(SizeOfContentFilled, Rule)
 	}
 
-	include_1f446 ||--o{ "0..99" include_1f446_G77
-	group('"Employment" as include_1f446_G2'){
+	RecursiveBusinessPartnerCDM_include_1f446 ||--o{ "0..99" RecursiveBusinessPartnerCDM_include_1f446_G77
+	group('"Employment" as RecursiveBusinessPartnerCDM_include_1f446_G2'){
 		embeddedField(income, Field, NumberType)
 		embeddedField(tax, Field, NumberType)
 		embeddedComputation(TaxComputation, Computation)
 	}
 
-	include_1f446 ||--o| "0..1" include_1f446_G2
+	RecursiveBusinessPartnerCDM_include_1f446 ||--o| "0..1" RecursiveBusinessPartnerCDM_include_1f446_G2
 
-	RecursiveBusinessPartnerCDMDocumentRoot ||--o| "0..1" include_1f446
+	RecursiveBusinessPartnerCDMDocumentRoot ||--o| "0..1" RecursiveBusinessPartnerCDM_include_1f446
 
-	cdmGroup('"ContractBusinessPartner" as include_4af42'){
+	cdmGroup('"ContractBusinessPartner" as RecursiveBusinessPartnerCDM_include_4af42'){
 	}
-	group('"ContractRoot" as include_c08c7'){
+	group('"ContractRoot" as RecursiveBusinessPartnerCDM_include_c08c7'){
 		embeddedField(ContractName, Field, StringType)
 		embeddedField(ContractDescription, Field, StringType)
 		embeddedField(LengthOfContract, Field, NumberType)
@@ -1101,7 +798,7 @@ package "RecursiveBusinessPartnerCDM<BusinessPartnerSuper>" as RecursiveBusiness
 		embeddedField(Valid, Field, BooleanType)
 		embeddedField(Type, Field, EnumerationType)
 	}
-	group('"ContractDates" as include_c08c7_G2'){
+	group('"ContractDates" as RecursiveBusinessPartnerCDM_include_c08c7_G2'){
 		embeddedField(ContractStartDate, Field, DateTimeType)
 		embeddedField(ContractEndDate, Field, DateType)
 		embeddedField(ContractEndTime, Field, TimeType)
@@ -1110,8 +807,8 @@ package "RecursiveBusinessPartnerCDM<BusinessPartnerSuper>" as RecursiveBusiness
 		embeddedField(CoveragePeriod, Field, DateRangeType)
 	}
 
-	include_c08c7 ||--o| "0..1" include_c08c7_G2
-	group('"ChangeLog" as include_c08c7_group_7a5d0'){
+	RecursiveBusinessPartnerCDM_include_c08c7 ||--o| "0..1" RecursiveBusinessPartnerCDM_include_c08c7_G2
+	group('"ChangeLog" as RecursiveBusinessPartnerCDM_include_c08c7_group_7a5d0'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(Number, Field, NumberType)
 		embeddedField(ChangeTimestamp, Field, DateType)
@@ -1120,7 +817,7 @@ package "RecursiveBusinessPartnerCDM<BusinessPartnerSuper>" as RecursiveBusiness
 		embeddedField(Status, Field, TypeDefType)
 		embeddedField(Priority, Field, EnumerationType)
 	}
-	group('"Changes" as include_c08c7_group_61e6a'){
+	group('"Changes" as RecursiveBusinessPartnerCDM_include_c08c7_group_61e6a'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(Title, Field, StringType)
 		embeddedField(Details, Field, StringType)
@@ -1128,7 +825,7 @@ package "RecursiveBusinessPartnerCDM<BusinessPartnerSuper>" as RecursiveBusiness
 		embeddedField(Status, Field, TypeDefType)
 		embeddedField(LastModified, Field, DateType)
 	}
-	group('"SubChanges" as include_c08c7_group_c4a35'){
+	group('"SubChanges" as RecursiveBusinessPartnerCDM_include_c08c7_group_c4a35'){
 		embeddedField(ID, Field, StringType)
 		embeddedField(TItle, Field, StringType)
 		embeddedField(Details, Field, StringType)
@@ -1137,105 +834,74 @@ package "RecursiveBusinessPartnerCDM<BusinessPartnerSuper>" as RecursiveBusiness
 		embeddedField(CreatedAt, Field, DateFragmentType)
 	}
 
-	include_c08c7_group_61e6a ||--o{ "0..99" include_c08c7_group_c4a35
+	RecursiveBusinessPartnerCDM_include_c08c7_group_61e6a ||--o{ "0..99" RecursiveBusinessPartnerCDM_include_c08c7_group_c4a35
 
-	include_c08c7_group_7a5d0 ||--o{ "0..99" include_c08c7_group_61e6a
+	RecursiveBusinessPartnerCDM_include_c08c7_group_7a5d0 ||--o{ "0..99" RecursiveBusinessPartnerCDM_include_c08c7_group_61e6a
 
-	include_c08c7 ||--o{ "0..10000" include_c08c7_group_7a5d0
+	RecursiveBusinessPartnerCDM_include_c08c7 ||--o{ "0..10000" RecursiveBusinessPartnerCDM_include_c08c7_group_7a5d0
 
-	include_4af42 ||--o| "0..1" include_c08c7
-	cdmGroup('"ContractAmendment" as group_4bc79'){
-	}
-	group('"__meta" as group_4bc79_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as group_4bc79_group_4c9a1'){
+	RecursiveBusinessPartnerCDM_include_4af42 ||--o| "0..1" RecursiveBusinessPartnerCDM_include_c08c7
+	cdmGroup('"ContractAmendment" as RecursiveBusinessPartnerCDM_group_4bc79'){
 	}
 
-	group_4bc79_group_8f4b1 ||--o| "0..1" group_4bc79_group_4c9a1
+	RecursiveBusinessPartnerCDM_include_4af42 ||--o{ "0..100" RecursiveBusinessPartnerCDM_group_4bc79
 
-	group_4bc79 ||--o| "0..1" group_4bc79_group_8f4b1
-
-	include_4af42 ||--o{ "0..100" group_4bc79
-	group('"__meta" as include_4af42_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as include_4af42_group_4c9a1'){
-	}
-
-	include_4af42_group_8f4b1 ||--o| "0..1" include_4af42_group_4c9a1
-
-	include_4af42 ||--o| "0..1" include_4af42_group_8f4b1
-
-	RecursiveBusinessPartnerCDMDocumentRoot ||--o{ "0..100" include_4af42
-
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1'){
-		embeddedField(docRef, Field, StringType)
-		embeddedField(modelReference, Field, StringType)
-		embeddedField(modelVersion, Field, StringType)
-		embeddedField(creator, Field, StringType)
-		embeddedField(createdAt, Field, DateTimeType)
-		embeddedField(modifier, Field, StringType)
-		embeddedField(modifiedAt, Field, DateTimeType)
-	}
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1'){
-	}
-
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
-
-	RecursiveBusinessPartnerCDMDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
+	RecursiveBusinessPartnerCDMDocumentRoot ||--o{ "0..100" RecursiveBusinessPartnerCDM_include_4af42
 
 }
 
 linkDocument('"CoInsuredAdditionalFields" as CoInsuredAdditionalFields')
-group_4da5e .> CoInsuredAdditionalFields: <<target>>
+ContractCDM_group_4da5e .> CoInsuredAdditionalFields: <<target>>
+
+linkDocument('"CoInsuredAdditionalFields" as CoInsuredAdditionalFields')
+ContractCompactCDM_group_4da5e .> CoInsuredAdditionalFields: <<target>>
 
 linkDocument('"ClaimPartnerAdditionalFields" as ClaimPartnerAdditionalFields')
-group_cip_rel .> ClaimPartnerAdditionalFields: <<target>>
+InsuranceClaimCDM_group_cip_rel .> ClaimPartnerAdditionalFields: <<target>>
 
-group_f3eb0 .> BusinessPartnerSuper: <<target>>
+ContractCDM_group_f3eb0 .> BusinessPartnerSuper: <<target>>
 document('"BusinessPartnerSuper" as BusinessPartnerSuper')
 
-group_513ee .> Address: <<target>>
+ContractCDM_group_513ee .> Address: <<target>>
 document('"Address" as Address')
 
-group_368d1 .> Address: <<target>>
+ContractCDM_group_368d1 .> Address: <<target>>
 document('"Address" as Address')
 
-group_4bc78 .> BusinessPartnerSuper: <<target>>
+ContractCDM_group_4bc78 .> BusinessPartnerSuper: <<target>>
 document('"BusinessPartnerSuper" as BusinessPartnerSuper')
 
-group_cbp01 .> BusinessPartnerSuper: <<target>>
+ContractCompactCDM_group_f3eb0 .> BusinessPartnerSuper: <<target>>
 document('"BusinessPartnerSuper" as BusinessPartnerSuper')
 
-group_cpa01 .> Address: <<target>>
+ContractCompactCDM_group_513ee .> Address: <<target>>
 document('"Address" as Address')
 
-group_cip01 .> BusinessPartnerSuper: <<target>>
+ContractCompactCDM_group_368d1 .> Address: <<target>>
+document('"Address" as Address')
+
+ContractCompactCDM_group_4bc78 .> BusinessPartnerSuper: <<target>>
 document('"BusinessPartnerSuper" as BusinessPartnerSuper')
 
-group_cmc01 .> Contract: <<target>>
+InsuranceClaimCDM_group_cbp01 .> BusinessPartnerSuper: <<target>>
+document('"BusinessPartnerSuper" as BusinessPartnerSuper')
+
+InsuranceClaimCDM_group_cpa01 .> Address: <<target>>
+document('"Address" as Address')
+
+InsuranceClaimCDM_group_cip01 .> BusinessPartnerSuper: <<target>>
+document('"BusinessPartnerSuper" as BusinessPartnerSuper')
+
+InsuranceClaimCDM_group_cmc01 .> Contract: <<target>>
 document('"Contract" as Contract')
 
-group_cac01 .> Contract: <<target>>
+InsuranceClaimCDM_group_cac01 .> Contract: <<target>>
 document('"Contract" as Contract')
 
-include_4af42 .> Contract: <<target>>
+RecursiveBusinessPartnerCDM_include_4af42 .> Contract: <<target>>
 document('"Contract" as Contract')
 
-group_4bc79 .> Contract: <<target>>
+RecursiveBusinessPartnerCDM_group_4bc79 .> Contract: <<target>>
 document('"Contract" as Contract')
 
 AnonymizedBusinessPartnerCDMDocumentRoot .> BusinessPartner: <<target>>

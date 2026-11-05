@@ -78,57 +78,57 @@ title Document Model ContractAutomotive
 
 package "ContractAutomotive" as ContractAutomotive <<Frame>> {
 	() "documentRoot" as ContractAutomotiveDocumentRoot
-	group('"ContractRoot" as group_a9838')
-	field('"ContractName" as field_770f2 <<StringType>>')
-	group_a9838 -- field_770f2
-	field('"ContractDescription" as field_770f3 <<StringType>>')
-	group_a9838 -- field_770f3
-	field('"LengthOfContract" as field_828da <<NumberType>>')
-	group_a9838 -- field_828da
-	field('"ContractValue" as field_29708 <<NumberType>>')
-	group_a9838 -- field_29708
-	field('"Liability" as field_edb7e <<NumberType>>')
-	group_a9838 -- field_edb7e
-	field('"CostToCustomer" as field_502f7 <<NumberType>>')
-	group_a9838 -- field_502f7
-	field('"NoOfCoInsuredCustomers" as field_f8187 <<NumberType>>')
-	group_a9838 -- field_f8187
-	field('"MaxDiscount" as field_c472d <<StringType>>')
-	group_a9838 -- field_c472d
-	field('"CostPerCoInsured" as field_24959 <<NumberType>>')
-	group_a9838 -- field_24959
-	field('"Valid" as field_a09a6 <<BooleanType>>')
-	group_a9838 -- field_a09a6
-	group('"Car" as group_a6546')
-	field('"Make" as field_ad236 <<StringType>>')
-	group_a6546 -- field_ad236
-	field('"Model" as field_236ad <<StringType>>')
-	group_a6546 -- field_236ad
+	group('"ContractRoot" as ContractAutomotive_group_a9838')
+	field('"ContractName" as ContractAutomotive_field_770f2 <<StringType>>')
+	ContractAutomotive_group_a9838 -- ContractAutomotive_field_770f2
+	field('"ContractDescription" as ContractAutomotive_field_770f3 <<StringType>>')
+	ContractAutomotive_group_a9838 -- ContractAutomotive_field_770f3
+	field('"LengthOfContract" as ContractAutomotive_field_828da <<NumberType>>')
+	ContractAutomotive_group_a9838 -- ContractAutomotive_field_828da
+	field('"ContractValue" as ContractAutomotive_field_29708 <<NumberType>>')
+	ContractAutomotive_group_a9838 -- ContractAutomotive_field_29708
+	field('"Liability" as ContractAutomotive_field_edb7e <<NumberType>>')
+	ContractAutomotive_group_a9838 -- ContractAutomotive_field_edb7e
+	field('"CostToCustomer" as ContractAutomotive_field_502f7 <<NumberType>>')
+	ContractAutomotive_group_a9838 -- ContractAutomotive_field_502f7
+	field('"NoOfCoInsuredCustomers" as ContractAutomotive_field_f8187 <<NumberType>>')
+	ContractAutomotive_group_a9838 -- ContractAutomotive_field_f8187
+	field('"MaxDiscount" as ContractAutomotive_field_c472d <<StringType>>')
+	ContractAutomotive_group_a9838 -- ContractAutomotive_field_c472d
+	field('"CostPerCoInsured" as ContractAutomotive_field_24959 <<NumberType>>')
+	ContractAutomotive_group_a9838 -- ContractAutomotive_field_24959
+	field('"Valid" as ContractAutomotive_field_a09a6 <<BooleanType>>')
+	ContractAutomotive_group_a9838 -- ContractAutomotive_field_a09a6
+	group('"Car" as ContractAutomotive_group_a6546')
+	field('"Make" as ContractAutomotive_field_ad236 <<StringType>>')
+	ContractAutomotive_group_a6546 -- ContractAutomotive_field_ad236
+	field('"Model" as ContractAutomotive_field_236ad <<StringType>>')
+	ContractAutomotive_group_a6546 -- ContractAutomotive_field_236ad
 
-	group_a9838 ||--o| "0..1" group_a6546
+	ContractAutomotive_group_a9838 ||--o| "0..1" ContractAutomotive_group_a6546
 
-	ContractAutomotiveDocumentRoot ||--o| "0..1" group_a9838
+	ContractAutomotiveDocumentRoot ||--o| "0..1" ContractAutomotive_group_a9838
 
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1')
-	field('"docRef" as abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1169c
-	field('"modelReference" as abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cfb40
-	field('"modelVersion" as abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_17e3b
-	field('"creator" as abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cdaf9
-	field('"createdAt" as abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_65672
-	field('"modifier" as abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1fa32
-	field('"modifiedAt" as abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_5cd66
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1')
+	group('"__meta" as ContractAutomotive_abc6a6767a60488754aace2accb73824_group_8f4b1')
+	field('"docRef" as ContractAutomotive_abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
+	ContractAutomotive_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractAutomotive_abc6a6767a60488754aace2accb73824_field_1169c
+	field('"modelReference" as ContractAutomotive_abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
+	ContractAutomotive_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractAutomotive_abc6a6767a60488754aace2accb73824_field_cfb40
+	field('"modelVersion" as ContractAutomotive_abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
+	ContractAutomotive_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractAutomotive_abc6a6767a60488754aace2accb73824_field_17e3b
+	field('"creator" as ContractAutomotive_abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
+	ContractAutomotive_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractAutomotive_abc6a6767a60488754aace2accb73824_field_cdaf9
+	field('"createdAt" as ContractAutomotive_abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
+	ContractAutomotive_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractAutomotive_abc6a6767a60488754aace2accb73824_field_65672
+	field('"modifier" as ContractAutomotive_abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
+	ContractAutomotive_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractAutomotive_abc6a6767a60488754aace2accb73824_field_1fa32
+	field('"modifiedAt" as ContractAutomotive_abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
+	ContractAutomotive_abc6a6767a60488754aace2accb73824_group_8f4b1 -- ContractAutomotive_abc6a6767a60488754aace2accb73824_field_5cd66
+	group('"extensions" as ContractAutomotive_abc6a6767a60488754aace2accb73824_group_4c9a1')
 
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
+	ContractAutomotive_abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" ContractAutomotive_abc6a6767a60488754aace2accb73824_group_4c9a1
 
-	ContractAutomotiveDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
+	ContractAutomotiveDocumentRoot ||--o| "0..1" ContractAutomotive_abc6a6767a60488754aace2accb73824_group_8f4b1
 
 }
 @enduml

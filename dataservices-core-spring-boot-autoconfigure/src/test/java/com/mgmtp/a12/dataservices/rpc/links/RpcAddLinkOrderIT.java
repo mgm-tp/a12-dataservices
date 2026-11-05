@@ -61,7 +61,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 		sendRpcRequest(request);
 
 		QueryRoot queryLink = constructQueryLink(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, partner1DocRef, RoleConstants.CONTRACT_ROLE);
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(result.getFullSize(), 1);
 		String firstLink = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)
@@ -74,7 +74,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 
 		// order: first, second
 		queryLink = constructQueryLink(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, partner1DocRef, RoleConstants.CONTRACT_ROLE);
-		result = queryOperation.rpc(queryLink);
+		result = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(result.getFullSize(), 2);
 		List<DocumentTreeResult> links = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)
@@ -87,7 +87,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 
 		// order: first, second, third
 		queryLink = constructQueryLink(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, partner1DocRef, RoleConstants.CONTRACT_ROLE);
-		result = queryOperation.rpc(queryLink);
+		result = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(result.getFullSize(), 3);
 		links = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)
@@ -101,7 +101,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 
 		// order: first, fourth, second, third
 		queryLink = constructQueryLink(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, partner1DocRef, RoleConstants.CONTRACT_ROLE);
-		result = queryOperation.rpc(queryLink);
+		result = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(result.getFullSize(), 4);
 		links = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)
@@ -116,7 +116,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 
 		// order: fifth, first, fourth, second, third
 		queryLink = constructQueryLink(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, partner1DocRef, RoleConstants.CONTRACT_ROLE);
-		result = queryOperation.rpc(queryLink);
+		result = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(result.getFullSize(), 5);
 		links = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)
@@ -137,7 +137,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 		sendRpcRequest(request);
 
 		QueryRoot queryLink = constructQueryLink(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, contract1DocRef, RoleConstants.PARTNER_ROLE);
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(result.getFullSize(), 1);
 		String firstLink = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)
@@ -150,7 +150,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 
 		// order: first, second
 		queryLink = constructQueryLink(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, contract1DocRef, RoleConstants.PARTNER_ROLE);
-		result = queryOperation.rpc(queryLink);
+		result = queryOperation.rpc(queryLink, null);
 		List<DocumentTreeResult> links = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)
 			.toList();
@@ -163,7 +163,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 
 		// order: first, second, third
 		queryLink = constructQueryLink(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, contract1DocRef, RoleConstants.PARTNER_ROLE);
-		result = queryOperation.rpc(queryLink);
+		result = queryOperation.rpc(queryLink, null);
 		links = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)
 			.toList();
@@ -177,7 +177,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 
 		// order: first, fourth, second, third
 		queryLink = constructQueryLink(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, contract1DocRef, RoleConstants.PARTNER_ROLE);
-		result = queryOperation.rpc(queryLink);
+		result = queryOperation.rpc(queryLink, null);
 		links = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)
 			.toList();
@@ -192,7 +192,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 
 		// order: fifth, first, fourth, second, third
 		queryLink = constructQueryLink(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, contract1DocRef, RoleConstants.PARTNER_ROLE);
-		result = queryOperation.rpc(queryLink);
+		result = queryOperation.rpc(queryLink, null);
 		links = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)
 			.toList();
@@ -214,7 +214,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 		sendRpcRequest(template.formatted(RoleConstants.PARTNER_ROLE, partner1DocRef, RoleConstants.CONTRACT_ROLE, contract1DocRef, ""));
 
 		QueryRoot queryLink = constructQueryLink(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, partner1DocRef, RoleConstants.CONTRACT_ROLE);
-		PagedResultSet<DocumentTreeResult> sourceRoleOrderResult = queryOperation.rpc(queryLink);
+		PagedResultSet<DocumentTreeResult> sourceRoleOrderResult = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(sourceRoleOrderResult.getFullSize(), 3);
 		// Relationship model have ordered:true in both source and target role, so they have order as expectation.
 		Assert.assertEquals(sourceRoleOrderResult.getLinks().getFirst().getTargetDocRef(), contract1DocRef);
@@ -229,7 +229,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 		modelsFunctions.updateModelContent(node.toString());
 		modelCacheManager.invalidateModelReadCaches(RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL);
 
-		PagedResultSet<DocumentTreeResult> orderedByLinkIdResult = queryOperation.rpc(queryLink);
+		PagedResultSet<DocumentTreeResult> orderedByLinkIdResult = queryOperation.rpc(queryLink, null);
 		List<DocumentTreeResult> childItemsByLinkId = orderedByLinkIdResult.getLinks().stream()
 			.filter(d -> d.getType() == DocumentTreeNodeType.CHILD)
 			.toList();
@@ -247,7 +247,7 @@ public class RpcAddLinkOrderIT extends RpcOrderedLinkIT {
 		modelsFunctions.updateModelContent(node.toString());
 		modelCacheManager.invalidateModelReadCaches(RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL);
 
-		PagedResultSet<DocumentTreeResult> orderedResult = queryOperation.rpc(queryLink);
+		PagedResultSet<DocumentTreeResult> orderedResult = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(orderedResult.getFullSize(), 3);
 		Assert.assertEquals(orderedResult.getLinks().getFirst().getTargetDocRef(), contract1DocRef);
 		Assert.assertEquals(orderedResult.getLinks().get(1).getTargetDocRef(), contract2DocRef);

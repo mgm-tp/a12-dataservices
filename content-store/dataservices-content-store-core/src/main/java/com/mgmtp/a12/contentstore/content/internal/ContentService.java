@@ -40,7 +40,9 @@ import com.mgmtp.a12.contentstore.content.internal.jpa.entity.ContentHeaderEntit
 public interface ContentService {
 
 	/**
-	 * Implementation to persist unique content into storage system
+	 * Implementation to persist unique content into storage system, without custom headers.
+	 *
+	 * Equivalent to calling {@link #save(String, String, String, InputStream, String)} without custom headers.
 	 *
 	 * @param id Unique id of content for persisting
 	 * @param persistentType type of persistence, currently support `public` and `private`,
@@ -50,7 +52,27 @@ public interface ContentService {
 	 * @param inputStream the binary stream to be persisted
 	 * @return Result of persistence process: size of persisted content and downloadable url for public content.
 	 */
-	ContentPersistenceResult save(String id, String persistentType, String contentType, InputStream inputStream);
+	default ContentPersistenceResult save(String id, String persistentType, String contentType, InputStream inputStream) {
+		return save(id, persistentType, contentType, inputStream, null);
+	}
+
+	/**
+	 * Implementation to persist unique content into storage system, together with a set of custom headers.
+	 *
+	 * The custom headers are persisted verbatim - this method neither parses, validates nor escapes them. Callers are expected
+	 * to have run them through {@link CustomHeadersValidator} beforehand, as the Content Store service does.
+	 *
+	 * @param id Unique id of content for persisting
+	 * @param persistentType type of persistence, currently support `public` and `private`,
+	 * `public` content can be downloaded directly from this service
+	 * while `private` content only can be downloaded via temporary downloadable url by requesting download ticket.
+	 * @param contentType string media type of input stream
+	 * @param inputStream the binary stream to be persisted
+	 * @param customHeaders multi-line string of the custom headers to persist alongside the content,
+	 * see {@link com.mgmtp.a12.dataservices.common.content.CustomHeaders}; `null` or blank for none
+	 * @return Result of persistence process: size of persisted content and downloadable url for public content.
+	 */
+	ContentPersistenceResult save(String id, String persistentType, String contentType, InputStream inputStream, String customHeaders);
 
 	/**
 	 * Implementation to get a specific content binary by content id

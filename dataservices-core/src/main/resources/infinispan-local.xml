@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+
+  Copyright (c) 2012-2026 mgm technology partners GmbH
+
+  Dual License
+  ————————————
+  This source file is part of the mgm A12 Platform and available under
+  a choice of two different licenses:
+
+  1. Open-Source License – EUPL v1.2
+     You may redistribute and/or modify this file under the terms of the
+     European Union Public License, version 1.2 - see https://eupl.eu/.
+
+  2. Commercial License
+     Alternatively, you may obtain a commercial license from
+     mgm technology partners GmbH, that permits use of this software
+     under different terms (including support and maintenance services).
+
+     Please contact a12-license@mgm-tp.com for more information.
+
+  You must select and comply with exactly one of the above license options.
+
+  Warranty Disclaimer (applies to either option)
+  ——————————————————————————————————————————————
+  THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
+  WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+  OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
+  LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
+-->
+<!--
+  Infinispan deployment configuration for Data Services — local / single-node.
+
+  Contains no <transport> element, which selects Infinispan LOCAL mode: the cache
+  manager runs in-process only and opens no network socket at all. No JGroups
+  transport (7800/TCP), no FD_SOCK2 failure detection socket (7900/TCP) and no
+  JGroups diagnostics probe channel (224.0.75.75:7500/UDP) are started.
+
+  NOT the default — the default is the clustered infinispan.xml. Opt in by activating
+  the dataservices-local_cache profile or by setting
+  infinispan.embedded.configXml=infinispan-local.xml explicitly.
+
+  This is the correct configuration for every single-node setup: developer
+  workstations, single-replica deployments and applications that embed Data Services,
+  such as the Preview App. Caching stays fully enabled; only clustering is dropped.
+
+  Cache definitions (names, TTL, maxCount) are maintained separately in
+  infinispan-caches.xml and applied programmatically by InfinispanCacheConfiguration
+  at application startup, with cache mode LOCAL.
+-->
+<infinispan xmlns="urn:infinispan:config:15.0">
+
+	<cache-container/>
+
+</infinispan>

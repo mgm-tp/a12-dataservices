@@ -31,6 +31,7 @@
  */
 package com.mgmtp.a12.dataservices.document.operation.internal;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -40,8 +41,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.googlecode.jsonrpc4j.JsonRpcParam;
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
+import com.mgmtp.a12.dataservices.document.DocumentModificationResult;
 import com.mgmtp.a12.dataservices.document.DocumentPart;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
+import com.mgmtp.a12.dataservices.document.DocumentReport;
 import com.mgmtp.a12.dataservices.document.DocumentService;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterRepositoryLoadEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeRepositorySaveEvent;
@@ -67,8 +70,8 @@ import lombok.extern.slf4j.Slf4j;
  * * Appending an entry at the end of a repeatable group.
  * * Deleting a group or field.
  *
- * The operation fires the following events during modification of the document: <<events,`DocumentBeforeUpdateEvent, DocumentAfterUpdateEvent,
- * DocumentAfterRepositoryLoadEvent`>>.
+ * The operation fires the following events during modification of the document:
+ * xref:events[`DocumentBeforeUpdateEvent`, `DocumentAfterUpdateEvent`, `DocumentAfterRepositoryLoadEvent`].
  */
 @Slf4j
 @RemoteOperation(name = CoreOperationConstants.PARTIAL_MODIFY_DOCUMENT_OPERATION, group = CoreOperationConstants.DOCUMENT_OPERATIONS_GROUP)
@@ -121,9 +124,10 @@ public class PartialModifyDocumentOperation extends AbstractDocumentOperation {
 	 * @event {@link DocumentBeforeRepositorySaveEvent}
 	 * @event {@link DocumentAfterRepositoryUpdateEvent}
 	 * @event {@link DocumentAfterRepositoryLoadEvent}
+	 * @return The non-error validation results produced while saving the document; never null.
 	 */
 	@Transactional
-	public void rpc(@JsonRpcParam("docRef") String docRef,
+	public DocumentModificationResult rpc(@JsonRpcParam("docRef") String docRef,
 		@NonNull @JsonRpcParam("documentPart") List<DocumentPart> documentPart, @JsonRpcParam("locale") Locale locale) {
 		DocumentReference documentReference = RpcDocRefParser.parseDocRef(docRef);
 		log.debug("{} called with parameters [docRef={}, documentPart={}, locale={}]",
@@ -133,7 +137,9 @@ public class PartialModifyDocumentOperation extends AbstractDocumentOperation {
 			anonymizer.apply(locale != null ? locale.toString() : "")
 		);
 		try {
-			documentService.update(documentReference, documentPart, locale);
+			List<DocumentReport> reports = new ArrayList<>();
+			documentService.update(documentReference, documentPart, locale, reports::add);
+			return new DocumentModificationResult(validationResultsOf(reports));
 		} catch (NotFoundException notFoundEx) {
 			throw RpcExceptionSupport.createException(notFoundEx.getCode(), ExceptionKeys.MODIFY_DOCUMENT_NOT_FOUND_ERROR_KEY,
 				"Document [%s] was not found".formatted(documentReference),

@@ -35,7 +35,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
@@ -47,10 +50,7 @@ import com.mgmtp.a12.dataservices.utils.internal.DateRangeFieldFormatter;
 import com.mgmtp.a12.dataservices.utils.internal.DefaultFieldFormatter;
 import com.mgmtp.a12.dataservices.utils.internal.DocumentModelUtils;
 import com.mgmtp.a12.dataservices.utils.internal.FieldFormatter;
-import com.mgmtp.a12.kernel.md.document.apiV2.DocumentPointer;
-import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.FieldInstanceV2;
-import com.mgmtp.a12.kernel.md.document.apiV2.immutable.utils.IDocumentV2Visitor;
 import com.mgmtp.a12.kernel.md.model.api.IGroup;
 import com.mgmtp.a12.kernel.md.model.api.fieldtypes.IDateFragmentType;
 import com.mgmtp.a12.kernel.md.model.api.fieldtypes.IDateRangeType;
@@ -77,6 +77,8 @@ public class DocumentSearchIndexHelper {
 	 * @param fieldType The IFieldType for which the formatter is requested.
 	 * @return The proper FieldFormatter for the passed IFieldType.
 	 */
+	// TODO A12S-7159: `ignored` bindings are required by switch syntax but intentionally never read. Let's replace it by `_` as soon as we upgrade to Java22 or higher.
+	@SuppressWarnings("unusedlocalvariable")
 	public static FieldFormatter getFieldFormatter(IFieldType fieldType) {
 		return switch (fieldType) {
 			case IDateType dateType -> new DateFieldFormatter(dateType);
@@ -144,19 +146,6 @@ public class DocumentSearchIndexHelper {
 		return null;
 	}
 
-	public static String prepareSearchableJsonOfEnums(IDocumentModelSearchService documentModelSearchService, DocumentV2 indexableDocument) {
-		ObjectNode rootNode = DocumentSearchIndexBehaviour.OBJECT_MAPPER.createObjectNode();
-		indexableDocument.traverse(new IDocumentV2Visitor() {
-			@Override public void visitField(DocumentPointer pointerRelativeToBase, FieldInstanceV2 field) {
-				IDocumentV2Visitor.super.visitField(pointerRelativeToBase, field);
-				findEnumValue(field, documentModelSearchService, pointerRelativeToBase)
-					.ifPresent(enumValue -> addEnumField(DocumentSearchIndexRecursionHelper.prepareParentNode(
-						documentModelSearchService, rootNode, pointerRelativeToBase), enumValue));
-			}
-		});
-		return DocumentSearchIndexBehaviour.OBJECT_MAPPER.writeValueAsString(rootNode);
-	}
-
 	private static boolean isRangeAwareFieldType(IFieldType fieldType) {
 		return fieldType instanceof IDateType
 			|| fieldType instanceof INumberType
@@ -164,19 +153,39 @@ public class DocumentSearchIndexHelper {
 			|| fieldType instanceof IDateFragmentType;
 	}
 
-	@NotNull private static Optional<IEnumerationType.IEnumValue> findEnumValue(FieldInstanceV2 fieldInstance,
-		IDocumentModelSearchService documentModelSearchService, DocumentPointer pointerRelativeToBase) {
-		Object value = fieldInstance.value();
-		return DocumentModelUtils.findField(documentModelSearchService, pointerRelativeToBase.fullName())
-			.map(field -> getEffectiveFieldType(field, QUERY_INDEXING))
-			.flatMap(ft -> ft instanceof IEnumerationType et
-				? et.getValues().stream()
-				.filter(ev -> ev.getValue().equals(String.valueOf(value)))
-				.findAny()
-				: Optional.empty());
+	/**
+	 * Finds the `IEnumValue` matching the given field instance's raw value, if the field's effective type is an enumeration.
+	 *
+	 * @param fieldInstance the field instance whose value should be resolved to an enum value
+	 * @param documentModelSearchService the document model search service, used to resolve the field's effective type on cache miss
+	 * @param path the field path (`DocumentPointer#fullName()`), pre-computed by the caller to avoid recomputing it
+	 * @param enumValuesByPath a per-traversal cache of value-to-`IEnumValue` maps, keyed by field path
+	 */
+	@NotNull static Optional<IEnumerationType.IEnumValue> findEnumValue(FieldInstanceV2 fieldInstance,
+		IDocumentModelSearchService documentModelSearchService, String path,
+		Map<String, Map<String, IEnumerationType.IEnumValue>> enumValuesByPath) {
+		Map<String, IEnumerationType.IEnumValue> valuesByValue = enumValuesByPath.computeIfAbsent(path,
+			p -> DocumentModelUtils.findField(documentModelSearchService, p)
+				.map(field -> getEffectiveFieldType(field, QUERY_INDEXING))
+				.filter(IEnumerationType.class::isInstance)
+				.map(IEnumerationType.class::cast)
+				.map(DocumentSearchIndexHelper::indexEnumValuesByValue)
+				.orElseGet(Map::of));
+		return Optional.ofNullable(valuesByValue.get(String.valueOf(fieldInstance.value())));
 	}
 
-	private static void addEnumField(ObjectNode parent, IEnumerationType.IEnumValue enumValue) {
+	/**
+	 * Indexes the enum values of the given type by their string value, to avoid repeated linear scans for every field instance.
+	 *
+	 * @param enumType the enum type to index
+	 * @return a map from `IEnumValue#getValue()` to `IEnumValue`
+	 */
+	static Map<String, IEnumerationType.IEnumValue> indexEnumValuesByValue(IEnumerationType enumType) {
+		return enumType.getValues().stream()
+			.collect(Collectors.toMap(IEnumerationType.IEnumValue::getValue, Function.identity(), (first, second) -> first));
+	}
+
+	static void addEnumField(ObjectNode parent, IEnumerationType.IEnumValue enumValue) {
 		enumValue.getLabel().forEach((key, value) -> parent.put(key.toString(), value));
 		parent.put(QueryGeneratorConstants.ColumnNames.ENUMERATION_ORIGINAL_VALUE_KEY, enumValue.getValue());
 	}

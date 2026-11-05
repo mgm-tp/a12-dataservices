@@ -63,6 +63,7 @@ import lombok.RequiredArgsConstructor;
 	@CommonDataServicesEventListener public void listenOnBulkImportEvent(ModelsAfterImportEvent event) {
 		modelCacheManager.invalidateModelGraphCaches();
 		modelCacheManager.invalidateDocumentModelSearchServiceCache();
+		modelCacheManager.invalidateModelIdsCache();
 		event.getImportedModels().stream()
 			.filter(Objects::nonNull)
 			.forEach(header -> {
@@ -82,6 +83,15 @@ import lombok.RequiredArgsConstructor;
 			return;
 		}
 		modelCacheManager.invalidateModelGraphCaches();
+	}
+
+	@Order(Ordered.HIGHEST_PRECEDENCE)
+	@CommonDataServicesEventListener({ ModelAfterCreateEvent.class, ModelAfterDeleteEvent.class })
+	public void listenOnModelIdSetChanged(AbstractModelEvent<GenericModel> event) {
+		if (!BulkModelOperationContext.isCacheInvalidationEnabled()) {
+			return;
+		}
+		modelCacheManager.invalidateModelIdsCache();
 	}
 
 	@Order(Ordered.HIGHEST_PRECEDENCE)

@@ -116,9 +116,9 @@ public class RpcValidateDocumentOperationIT extends AbstractSpringContextIT {
 
 			Assert.assertListContainsObject(
 				List.of(
-					"/BusinessPartnerRoot/Name",
-					"/BusinessPartnerRoot/Industry",
-					"/BusinessPartnerRoot/CustomerDiscount"),
+					"/BusinessPartnerRoot[1]/Name[1]",
+					"/BusinessPartnerRoot[1]/Industry[1]",
+					"/BusinessPartnerRoot[1]/CustomerDiscount[1]"),
 				validationError.getReferencedFieldsPointers().getFirst(),
 				"Field is not containing any of expected value");
 		});

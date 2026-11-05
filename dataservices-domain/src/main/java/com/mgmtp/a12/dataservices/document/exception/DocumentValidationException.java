@@ -32,6 +32,7 @@
 package com.mgmtp.a12.dataservices.document.exception;
 
 import java.util.List;
+import java.util.Map;
 
 import com.mgmtp.a12.dataservices.common.exception.BaseException;
 import com.mgmtp.a12.dataservices.document.DocumentValidationResult;
@@ -47,6 +48,8 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_VALIDA
 @Getter
 public class DocumentValidationException extends BaseException {
 
+	private static final String DOCUMENT_VALIDATION_RESULTS_KEY = "documentValidationResults";
+
 	private final List<DocumentValidationResult> documentValidationResults;
 
 	/**
@@ -59,6 +62,9 @@ public class DocumentValidationException extends BaseException {
 		// TODO A12S-4049: Add document validation exception code when having breaking release
 		super(INVALID_INPUT_EXCEPTION_CODE, DOCUMENT_VALIDATION_ERROR_KEY, message);
 		this.documentValidationResults = documentValidationResults;
+		if (documentValidationResults != null) {
+			super.setExtraDetails(Map.of(DOCUMENT_VALIDATION_RESULTS_KEY, documentValidationResults));
+		}
 	}
 
 	/**
@@ -73,5 +79,8 @@ public class DocumentValidationException extends BaseException {
 	protected DocumentValidationException(int code, String key, String message, Throwable e, List<DocumentValidationResult> documentValidationResults) {
 		super(code, key, message, e);
 		this.documentValidationResults = documentValidationResults;
+		if (documentValidationResults != null) {
+			setExtraDetails(Map.of(DOCUMENT_VALIDATION_RESULTS_KEY, documentValidationResults));
+		}
 	}
 }

@@ -61,7 +61,7 @@ import com.mgmtp.a12.dataservices.query.DocumentTreeNodeType;
 import com.mgmtp.a12.dataservices.query.DocumentTreeResult;
 import com.mgmtp.a12.dataservices.query.topology.QueryRoot;
 import com.mgmtp.a12.dataservices.relationship.internal.ranks.DefragmentRanksJob;
-import com.mgmtp.a12.dataservices.relationship.internal.ranks.RelationshipRankService;
+import com.mgmtp.a12.dataservices.relationship.rank.RelationshipRankService;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
 import com.mgmtp.a12.dataservices.rpc.JsonRpc2Response;
 import com.mgmtp.a12.dataservices.rpc.links.RpcOrderedLinkIT;
@@ -172,7 +172,7 @@ public class RelationshipRankServiceIT extends RpcOrderedLinkIT {
 
 	private void assertSourcesOrderedForContract(DocumentReference contractDocRef, DocumentReference... expectedSources) {
 		QueryRoot queryLink = constructQueryLink(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, contractDocRef, RoleConstants.PARTNER_ROLE);
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(result.getFullSize(), expectedSources.length);
 		List<DocumentTreeResult> children = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.CHILD)

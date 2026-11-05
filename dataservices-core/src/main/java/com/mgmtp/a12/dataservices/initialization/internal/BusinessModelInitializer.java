@@ -43,8 +43,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.mgmtp.a12.dataservices.model.ModelService;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository.ModelIdAndType;
 import com.mgmtp.a12.dataservices.utils.internal.GenericUtils;
-import com.mgmtp.a12.model.header.Header;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -90,16 +90,29 @@ import lombok.extern.slf4j.Slf4j;
 		log.info("Business models imported in {} ms.", timer.getTime());
 	}
 
+	/**
+	 * Deletes every persisted model of the configured model types, or every persisted model when the
+	 * configuration holds a single asterisk.
+	 *
+	 * Only the model ids are read, through the flat `id, model_type` projection
+	 * {@link ModelHeaderJpaRepository#findAllIdsAndTypes()}, because `ModelService#delete(String)` needs
+	 * nothing but the id. Reading `Header` instances instead would materialize every model header entity
+	 * together with its four eagerly fetched element collections.
+	 *
+	 * The ids are collected before the deletion loop starts, since each deletion evicts the model ids
+	 * cache and mutates `model_headers`.
+	 */
 	private void cleanupPersistedModels() {
-		if (CollectionUtils.isEmpty(configuration.getModelTypes())) {
+		List<String> modelTypes = configuration.getModelTypes();
+		if (CollectionUtils.isEmpty(modelTypes)) {
 			return;
 		}
 
-		List<? extends Header> entities = GenericUtils.isSingleAsterisk(configuration.getModelTypes())
-			? modelHeaderRepository.findAll()
-			: modelHeaderRepository.findAllByModelTypeIn(configuration.getModelTypes());
-		entities.stream()
-			.map(Header::getId)
+		boolean allModelTypes = GenericUtils.isSingleAsterisk(modelTypes);
+		modelHeaderRepository.findAllIdsAndTypes().stream()
+			.filter(idAndType -> allModelTypes || modelTypes.contains(idAndType.modelType()))
+			.map(ModelIdAndType::id)
+			.toList()
 			.forEach(modelService::delete);
 	}
 }

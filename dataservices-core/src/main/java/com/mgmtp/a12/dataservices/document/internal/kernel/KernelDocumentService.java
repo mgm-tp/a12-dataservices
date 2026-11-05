@@ -40,7 +40,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.time.StopWatch;
 import org.springframework.util.Assert;
@@ -72,10 +71,12 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Service provides an integration layer for kernel API. Configuration is also applied.
  *
- * This service supports custom condition factories and custom field type factories which are
+ * This service supports a custom condition factory and a custom field type factory which are
  * applied during document computation and validation operations via {@link DocumentProcessingConfig}.
  * These factories allow extending the kernel's validation and computation capabilities with
- * custom logic.
+ * custom logic. Only a single factory of each kind can be configured, matching Kernel's own
+ * `DocumentProcessingConfigBuilder` contract. Combining multiple sources is the caller's
+ * responsibility (e.g. via `ICustomConditionFactory#fromMap` or a custom delegating implementation).
  */
 @DocumentationDiagram
 @Slf4j
@@ -83,8 +84,8 @@ public class KernelDocumentService {
 
 	private final IDocumentRtService rtService;
 	private final IDocumentModelResolver documentModelResolver;
-	private final List<ICustomConditionFactory> customConditionFactories;
-	private final List<ICustomFieldTypeFactory> customFieldTypeFactories;
+	private final ICustomConditionFactory customConditionFactory;
+	private final ICustomFieldTypeFactory customFieldTypeFactory;
 	private final List<String> partialValidationForModels;
 	private final List<String> skipValidationForModels;
 	private final List<String> computationEnabledForModels;
@@ -92,7 +93,7 @@ public class KernelDocumentService {
 	private final boolean enabledCleanupErrorAndNotComputedValue;
 
 	public KernelDocumentService(boolean validationEnabledByDefault, List<String> partialValidationForModels,
-		List<ICustomConditionFactory> customConditionFactories, List<ICustomFieldTypeFactory> customFieldTypeFactories,
+		ICustomConditionFactory customConditionFactory, ICustomFieldTypeFactory customFieldTypeFactory,
 		List<String> skipValidationForModels,
 		List<String> computationEnabledForModels, IDocumentRtService rtService, IDocumentModelResolver documentModelResolver,
 		boolean enabledCleanupErrorAndNotComputedValue) {
@@ -107,8 +108,8 @@ public class KernelDocumentService {
 				});
 		}
 
-		this.customConditionFactories = customConditionFactories;
-		this.customFieldTypeFactories = customFieldTypeFactories;
+		this.customConditionFactory = customConditionFactory;
+		this.customFieldTypeFactory = customFieldTypeFactory;
 		this.validationEnabledByDefault = validationEnabledByDefault;
 		this.partialValidationForModels = partialValidationForModels;
 		this.skipValidationForModels = skipValidationForModels;
@@ -253,11 +254,11 @@ public class KernelDocumentService {
 	private DocumentProcessingConfig createDocumentProcessingConfig(DocumentV2 document, Locale locale, boolean skipNonExisting) {
 		Locale resolvedLocale = resolveLocale(document, locale, skipNonExisting);
 		DocumentProcessingConfigBuilder builder = DocumentProcessingConfig.builder(resolvedLocale);
-		if (CollectionUtils.isNotEmpty(customFieldTypeFactories)) {
-			customFieldTypeFactories.forEach(builder::customFieldTypeFactory);
+		if (customFieldTypeFactory != null) {
+			builder.customFieldTypeFactory(customFieldTypeFactory);
 		}
-		if (CollectionUtils.isNotEmpty(customConditionFactories)) {
-			customConditionFactories.forEach(builder::customConditionFactory);
+		if (customConditionFactory != null) {
+			builder.customConditionFactory(customConditionFactory);
 		}
 		return builder.build();
 	}

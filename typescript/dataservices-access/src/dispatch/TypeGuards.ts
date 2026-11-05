@@ -32,9 +32,11 @@
 import { LoadAttachmentUrlJsonRpc2, LoadThumbnailUrlsJsonRpc2 } from "../Attachment/attachment.js";
 import {
 	AddDocumentJsonRpc2Response,
+	CopyDocumentJsonRpc2Response,
 	CheckUniquenessJsonRpc2Response,
 	GetDocumentJsonRpc2Response,
-	ModifyJsonRpc2Response
+	ModifyJsonRpc2Response,
+	ValidateDocumentJsonRpc2Response
 } from "../Document/index.js";
 import { JsonRpc2Response } from "../json-rpc/index.js";
 import { ListModelsJsonRpc2Response, ListValidationsJsonRpc2Response } from "../model/index.js";
@@ -64,9 +66,9 @@ export const TypeGuards = {
 	PARTIAL_MODIFY_DOCUMENT: ModifyJsonRpc2Response.isInstance,
 	DELETE_DOCUMENT: JsonRpc2Response.isInstance,
 	MULTI_DELETE_DOCUMENTS: JsonRpc2Response.isInstance,
-	COPY_DOCUMENT: JsonRpc2Response.ok.isInstance,
+	COPY_DOCUMENT: CopyDocumentJsonRpc2Response.isInstance,
 	GET_DOCUMENT: GetDocumentJsonRpc2Response.isInstance,
-	VALIDATE_DOCUMENT: JsonRpc2Response.ok.isInstance,
+	VALIDATE_DOCUMENT: ValidateDocumentJsonRpc2Response.isInstance,
 	CHECK_UNIQUENESS: CheckUniquenessJsonRpc2Response.isInstance,
 	ADD_LINK: RelationshipJsonRpc2response.AddLinkJsonRpc2Response.isInstance,
 	MODIFY_LINK: JsonRpc2Response.ok.isInstance,

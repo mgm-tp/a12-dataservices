@@ -79,3 +79,18 @@ export function isOptionalFieldOfType<T>(
 ): boolean {
 	return !(field in value) || typeCheck(value[field]);
 }
+
+/**
+ * Checks if field is absent, null, or satisfies the given type check.
+ *
+ * Unlike {@link isOptionalFieldOfType} this also accepts an explicit `null`, which is what the
+ * server sends for an unset value: the validation result DTO carries no `@JsonInclude`, so absent
+ * values are serialized as `null` rather than omitted.
+ */
+export function isNullableFieldOfType<T>(
+	value: Record<string, unknown>,
+	field: string,
+	typeCheck: (value: unknown) => value is T
+): boolean {
+	return !(field in value) || value[field] === null || typeCheck(value[field]);
+}

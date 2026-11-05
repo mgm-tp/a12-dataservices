@@ -34,6 +34,8 @@ package com.mgmtp.a12.dataservices.model.internal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import org.apache.commons.collections4.CollectionUtils;
@@ -51,7 +53,6 @@ import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.internal.DocumentationDiagram;
-import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.DocumentModelFieldsIndexer;
 import com.mgmtp.a12.dataservices.model.GenericModel;
 import com.mgmtp.a12.dataservices.model.ModelService;
 import com.mgmtp.a12.dataservices.model.events.ModelAfterCreateEvent;
@@ -65,8 +66,10 @@ import com.mgmtp.a12.dataservices.model.events.ModelsAfterLoadEvent;
 import com.mgmtp.a12.dataservices.model.exception.SerializationException;
 import com.mgmtp.a12.dataservices.model.persistence.GenericModelReadRepository;
 import com.mgmtp.a12.dataservices.model.persistence.IModelRepository;
+import com.mgmtp.a12.dataservices.model.persistence.internal.ModelExistenceVerifier;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.entity.ModelHeaderEntity;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.DocumentModelFieldsIndexer;
 import com.mgmtp.a12.dataservices.utils.internal.ModelUtils;
 import com.mgmtp.a12.model.header.Annotation;
 import com.mgmtp.a12.model.header.Header;
@@ -90,6 +93,8 @@ import static java.util.stream.Collectors.toList;
 	private final List<IModelRepository> modelRepositories;
 	private final ModelHeaderJpaRepository modelHeaderJpaRepository;
 	private final GenericModelReadRepository genericModelReadRepository;
+	private final ModelIdsCache modelIdsCache;
+	private final ModelExistenceVerifier modelExistenceVerifier;
 	private final ModelPermissionEvaluator<GenericModel> modelPermissionEvaluator;
 	private final DataServicesCoreProperties dataServicesCoreProperties;
 	private final DocumentModelFieldsIndexer documentModelFieldsIndexer;
@@ -120,7 +125,7 @@ import static java.util.stream.Collectors.toList;
 		StopWatch stopWatch = StopWatch.createStarted();
 		Header newHeader = parseHeader(modelContent);
 		ModelUtils.validateHeader(newHeader, dataServicesCoreProperties.getAuthorization().getRoleBased().isEnabled());
-		ModelHeaderEntity oldHeader = modelHeaderJpaRepository.findById(newHeader.getId())
+		Header oldHeader = readHeaderStrict(newHeader.getId())
 			.orElseThrow(() -> new NotFoundException(ExceptionKeys.MODEL_NOT_FOUND_ERROR_KEY,
 			"Model header [%s] not found in the persistent store".formatted(newHeader.getId())));
 		modelPermissionEvaluator.checkModelUpdatePermission(oldHeader);
@@ -128,7 +133,7 @@ import static java.util.stream.Collectors.toList;
 		GenericModel oldModel = getSupportingRepository(newHeader)
 			.load(newHeader)
 			.orElseThrow(() -> {
-				log.warn("Model [%s] cannot be updated because it does not exist".formatted(((Header) oldHeader).getId()));
+				log.warn("Model [%s] cannot be updated because it does not exist".formatted(oldHeader.getId()));
 				return new NotFoundException(ExceptionKeys.MODEL_NOT_FOUND_ERROR_KEY,
 					"Model [%s] could not be loaded".formatted(oldHeader.getId()));
 			});
@@ -147,7 +152,7 @@ import static java.util.stream.Collectors.toList;
 	@Transactional
 	@Override public boolean delete(@NonNull String modelId) {
 		StopWatch stopWatch = StopWatch.createStarted();
-		boolean result = modelHeaderJpaRepository.findById(modelId)
+		boolean result = readHeaderStrict(modelId)
 			.flatMap(header -> getSupportingRepository(header).load(header))
 			.map(model -> {
 				modelPermissionEvaluator.checkModelDeletePermission(model.getHeader());
@@ -185,7 +190,7 @@ import static java.util.stream.Collectors.toList;
 	@Transactional(readOnly = true)
 	@Override public Collection<GenericModel> load(@NonNull Collection<String> modelIds) {
 		Collection<GenericModel> models = modelIds.stream()
-			.filter(modelHeaderJpaRepository::existsById)
+			.filter(modelExistenceVerifier::existsVerified)
 			.map(genericModelReadRepository::readModel)
 			.filter(modelPermissionEvaluator::hasModelReadPermission)
 			.toList();
@@ -197,9 +202,7 @@ import static java.util.stream.Collectors.toList;
 	@Transactional(readOnly = true)
 	@Override public List<Header> findAllHeadersByType(String type) {
 		StopWatch stopWatch = StopWatch.createStarted();
-		List<Header> headers = modelHeaderJpaRepository.findByModelType(type).stream()
-			.filter(modelPermissionEvaluator::hasModelReadPermission)
-			.toList();
+		List<Header> headers = resolveReadableHeaders(modelIdsCache.idsByType(type));
 		log.debug("All headers for model type [{}] has been loaded in [{}] ms", type, stopWatch.getTime());
 		return headers;
 	}
@@ -207,10 +210,7 @@ import static java.util.stream.Collectors.toList;
 	@Transactional(readOnly = true)
 	@Override public List<Header> findAllHeaders() {
 		StopWatch stopWatch = StopWatch.createStarted();
-		List<Header> headers = modelHeaderJpaRepository.findAll().stream()
-			.map(Header.class::cast)
-			.filter(modelPermissionEvaluator::hasModelReadPermission)
-			.toList();
+		List<Header> headers = resolveReadableHeaders(modelIdsCache.allIds());
 		log.debug("All headers has been loaded in [{}] ms", stopWatch.getTime());
 		return headers;
 	}
@@ -229,6 +229,60 @@ import static java.util.stream.Collectors.toList;
 			.filter(r -> r.supports(header))
 			.findFirst()
 			.orElseThrow(() -> new UnexpectedException(ExceptionKeys.NO_MODEL_REPOSITORY_FOUND, "There should be at least one IModelRepository available!"));
+	}
+
+	/**
+	 * Reads a model's header, treating both a genuine not-found and any other read failure -- for
+	 * example a corrupted or partially deleted stored model -- as an absent entry, so that a single
+	 * broken model cannot fail a whole listing or heterogeneity check.
+	 *
+	 * Only used by `resolveReadableHeaders()` and `validateHeterogeneity()`. `update()` and
+	 * `delete()` use {@link #readHeaderStrict(String)} instead, because for a write a read failure
+	 * other than not-found must not be silently treated as absence.
+	 *
+	 * @param modelId the model id to read; never `null`.
+	 * @return the header if the model was read successfully; empty otherwise.
+	 */
+	private Optional<Header> readHeaderQuietly(String modelId) {
+		try {
+			return readHeaderStrict(modelId);
+		} catch (RuntimeException ex) {
+			log.warn("Model [{}] could not be read and was skipped", modelId, ex);
+			return Optional.empty();
+		}
+	}
+
+	/**
+	 * Reads a model's header for a write operation (`update()`/`delete()`), treating only a genuine
+	 * not-found as an absent entry. Any other read failure -- for example a corrupted or partially
+	 * deleted stored model -- propagates instead of being reported as a no-op success.
+	 *
+	 * @param modelId the model id to read; never `null`.
+	 * @return the header if the model exists; empty if it does not.
+	 */
+	private Optional<Header> readHeaderStrict(String modelId) {
+		try {
+			return Optional.of(genericModelReadRepository.readModel(modelId).getHeader());
+		} catch (NotFoundException ex) {
+			return Optional.empty();
+		}
+	}
+
+	/**
+	 * Resolves the headers of the given model ids, applying the model read permission filter.
+	 *
+	 * An id that no longer resolves to a model -- for example because it was deleted concurrently
+	 * with the fan-out -- is silently skipped rather than failing the whole listing.
+	 *
+	 * @param ids the model ids to resolve; never `null`.
+	 * @return the readable headers for those ids that still exist; never `null`.
+	 */
+	private List<Header> resolveReadableHeaders(Set<String> ids) {
+		return ids.stream()
+			.map(this::readHeaderQuietly)
+			.flatMap(Optional::stream)
+			.filter(modelPermissionEvaluator::hasModelReadPermission)
+			.toList();
 	}
 
 	private void checkAndSaveHeader(Header headerFromEvent, Predicate<Header> headerFilter) {
@@ -303,7 +357,11 @@ import static java.util.stream.Collectors.toList;
 	}
 
 	private void validateHeterogeneity(Header headerFromEvent, Predicate<Header> headerFilter) {
-		List<Header> documentModelHeaders = modelHeaderJpaRepository.findByModelType(DOCUMENT_MODEL_TYPE).stream()
+		Set<String> documentModelIds = BulkModelOperationContext.isCacheInvalidationEnabled()
+			? modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE)
+			: modelIdsCache.idsByTypeUncached(DOCUMENT_MODEL_TYPE);
+		List<Header> documentModelHeaders = documentModelIds.stream()
+			.flatMap(id -> readHeaderQuietly(id).stream())
 			.filter(headerFilter)
 			.collect(toList());
 		documentModelHeaders.add(headerFromEvent);

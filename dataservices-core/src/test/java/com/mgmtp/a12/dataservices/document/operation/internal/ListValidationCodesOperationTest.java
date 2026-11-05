@@ -32,18 +32,20 @@
 package com.mgmtp.a12.dataservices.document.operation.internal;
 
 import java.util.List;
+import java.util.Map;
 
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.testng.MockitoTestNGListener;
+import org.testng.Assert;
 import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.model.document.SecuredValidationCodeGenerator;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.persistence.internal.ModelExistenceVerifier;
 
 @Listeners(MockitoTestNGListener.class)
 public class ListValidationCodesOperationTest {
@@ -55,7 +57,7 @@ public class ListValidationCodesOperationTest {
 	@Mock private DataServicesCoreProperties.Document documentProperties;
 	@Mock private DataServicesCoreProperties.Document.Validation validationProperties;
 	@Mock private DataServicesCoreProperties.Document.Validation.ValidationCodeList validationCodeListProperties;
-	@Mock private ModelHeaderJpaRepository modelHeaderJpaRepository;
+	@Mock private ModelExistenceVerifier modelExistenceVerifier;
 
 	@Test public void testListValidationCode_success() {
 		Mockito.when(dataServicesCoreProperties.getDocuments()).thenReturn(documentProperties);
@@ -63,7 +65,7 @@ public class ListValidationCodesOperationTest {
 		Mockito.when(documentProperties.getValidation()).thenReturn(validationProperties);
 		Mockito.when(validationProperties.getList()).thenReturn(validationCodeListProperties);
 		Mockito.when(validationCodeListProperties.getHardLimit()).thenReturn(10);
-		Mockito.when(modelHeaderJpaRepository.existsById(Mockito.any())).thenReturn(true);
+		Mockito.when(modelExistenceVerifier.existsVerified(Mockito.any())).thenReturn(true);
 
 		listValidationCodesOperation.rpc(List.of("name1", "name2"));
 
@@ -123,5 +125,19 @@ public class ListValidationCodesOperationTest {
 			String message = e.getLongMessage().getDefaultMessage();
 			org.testng.Assert.assertTrue(message.contains("2"), "Message should contain configured limit '2': " + message);
 		}
+	}
+
+	@Test(description = "An unknown model name is silently omitted from the validation codes response")
+	public void shouldOmitUnknownModelNameWhenListingValidationCodes() {
+		Mockito.when(dataServicesCoreProperties.getDocuments()).thenReturn(documentProperties);
+		Mockito.when(documentProperties.getValidation()).thenReturn(validationProperties);
+		Mockito.when(validationProperties.getList()).thenReturn(validationCodeListProperties);
+		Mockito.when(validationCodeListProperties.getHardLimit()).thenReturn(10);
+		Mockito.when(modelExistenceVerifier.existsVerified("unknown")).thenReturn(false);
+
+		Map<String, String> validationCodes = listValidationCodesOperation.rpc(List.of("unknown")).getDocumentValidationCodes();
+
+		Assert.assertTrue(validationCodes.isEmpty());
+		Mockito.verify(securedValidationCodeGenerator, Mockito.never()).generateValidationCode(Mockito.any(), Mockito.any());
 	}
 }

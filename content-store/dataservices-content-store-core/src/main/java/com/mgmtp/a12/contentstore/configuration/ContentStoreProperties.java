@@ -82,6 +82,7 @@ public class ContentStoreProperties {
 	private Cache cache = new Cache();
 	private Server server = new Server();
 	private Extensions extensions = new Extensions();
+	private CustomHeaders customHeaders = new CustomHeaders();
 
 	/**
 	 * This is the base URL of Content Store which is used for public access.
@@ -141,6 +142,33 @@ public class ContentStoreProperties {
 		 * @topic contentstore
 		 **/
 		private boolean enabled = false;
+	}
+
+	/**
+	 * Properties limiting the custom HTTP response headers that can be stored alongside a content.
+	 *
+	 * @topic contentstore_custom_headers
+	 */
+	@Data
+	public static class CustomHeaders {
+
+		/**
+		 * Limit of the size of the custom headers of a single content (value is case-insensitive).
+		 * The limit is applied to the UTF-8 bytes of the multi-line string of the custom headers, which is the same
+		 * quantity Data Services checks before uploading content to a standalone Content Store.
+		 * Acceptable configuration unit is: Kb(Kilobytes), Mb(Megabytes), Gb(Gigabytes).
+		 *
+		 * @default `4 KiB`
+		 * @example `4 KiB` limits the custom headers of a content to 4 Kilobytes.
+		 */
+		private String limitSize = "4 KiB";
+
+		/**
+		 * Maximum number of custom headers of a single content.
+		 *
+		 * @default `50`
+		 */
+		private int maxCount = 50;
 	}
 
 	/**

@@ -29,13 +29,14 @@
  * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
  * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
  */
-import { expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 
 import { testRecipe } from "@com.mgmtp.a12.devtools/codemod";
 
 import { preferTopLevelImportsRecipe } from "../recipes/prefer-top-level-imports.js";
 
-it("should prefer top-level imports", async () => {
+test("should prefer top-level imports", async () => {
 	const result = await testRecipe(
 		preferTopLevelImportsRecipe,
 		`
@@ -51,14 +52,16 @@ import { type SupportedRequest
 	// The codemod consolidates deep imports to top-level imports
 	// Note: The 'type' keyword behavior may vary depending on ts-morph version
 	// Both with and without 'type' are acceptable since ESLint will normalize it
-	expect(result).toMatch(
+	assert.match(
+		result,
 		/import \{.*Relationship.*SupportedRequest.*Attachment.*\} from "@com\.mgmtp\.a12\.dataservices\/dataservices-access"/
 	);
-	expect(result).toMatch(
+	assert.match(
+		result,
 		/import \{.*type JsonRpc2Response.*\} from "@com\.mgmtp\.a12\.dataservices\/dataservices-access"/
 	);
 
 	// Should not contain deep path imports anymore
-	expect(result).not.toContain("/lib/dispatch/ResponseTypings.js");
-	expect(result).not.toContain("/lib/Attachment/attachment.js");
+	assert.doesNotMatch(result, /\/lib\/dispatch\/ResponseTypings\.js/);
+	assert.doesNotMatch(result, /\/lib\/Attachment\/attachment\.js/);
 });

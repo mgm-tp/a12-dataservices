@@ -38,6 +38,7 @@ import java.util.Random;
 import java.util.UUID;
 
 import org.apache.commons.lang3.RandomStringUtils;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -54,6 +55,7 @@ import org.testng.annotations.Test;
 
 import com.mgmtp.a12.contentstore.ContentPersistenceResult;
 import com.mgmtp.a12.contentstore.DownloadUrlResponse;
+import com.mgmtp.a12.contentstore.client.configuration.ContentStoreClientProperties;
 import com.mgmtp.a12.contentstore.client.content.ContentStorePrivateClient;
 import com.mgmtp.a12.contentstore.client.content.ContentStoreTicketClient;
 import com.mgmtp.a12.contentstore.client.exception.BadRequestException;
@@ -67,6 +69,8 @@ import com.mgmtp.a12.dataservices.attachment.persitence.AttachmentPersistenceRes
 import com.mgmtp.a12.dataservices.attachment.persitence.internal.ThumbnailUtil;
 import com.mgmtp.a12.dataservices.attachment.persitence.internal.contentstore.ContentStoreMapper;
 import com.mgmtp.a12.dataservices.attachment.persitence.internal.contentstore.StandaloneContentStoreAttachmentRepository;
+import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
+import com.mgmtp.a12.dataservices.common.quantity.internal.QuantityParsers;
 import com.mgmtp.a12.dataservices.constants.PathConstants;
 import com.mgmtp.a12.dataservices.exception.ContentStoreClientException;
 import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
@@ -76,7 +80,10 @@ import lombok.SneakyThrows;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
@@ -95,6 +102,7 @@ public class StandaloneContentStoreAttachmentRepositoryIT extends AbstractSpring
 	private StandaloneContentStoreAttachmentRepository standaloneContentStoreAttachmentRepository;
 	@Autowired private ResourceFunctions resourceFunctions;
 	@Autowired private ContentStoreMapper contentStoreMapper;
+	@Autowired private ContentStoreClientProperties contentStoreClientProperties;
 
 	@Mock private ContentStoreTicketClient ticketClient;
 	@Mock private ContentStorePrivateClient privateClient;
@@ -115,7 +123,7 @@ public class StandaloneContentStoreAttachmentRepositoryIT extends AbstractSpring
 		thumbnailSmallId = UUID.randomUUID().toString();
 		reset(privateClient);
 		standaloneContentStoreAttachmentRepository = new StandaloneContentStoreAttachmentRepository(
-			ticketClient, privateClient, contentStoreMapper
+			ticketClient, privateClient, contentStoreMapper, contentStoreClientProperties
 		);
 	}
 
@@ -131,7 +139,7 @@ public class StandaloneContentStoreAttachmentRepositoryIT extends AbstractSpring
 		response.setSize(new Random().nextInt());
 		response.setUrl(Optional.of(CS_DOWNLOAD_URL + contentId));
 		when(privateClient.uploadContent(ArgumentMatchers.any(), eq(contentId), eq(AttachmentConstants.PUBLIC_TYPE), eq(IMAGE_FILE_NAME),
-			ArgumentMatchers.any()))
+			ArgumentMatchers.any(), ArgumentMatchers.any()))
 			.thenReturn(response);
 		AttachmentPersistenceResult attachmentPersistenceResult = standaloneContentStoreAttachmentRepository.create(contentId,
 			resourceFunctions.loadResourceAsStream(FULL_IMAGE_PATH), IMAGE_FILE_NAME, TypeOfTheContent.ATTACHMENT_PUBLIC, null);
@@ -148,7 +156,7 @@ public class StandaloneContentStoreAttachmentRepositoryIT extends AbstractSpring
 		response.setContentType(MediaType.IMAGE_PNG_VALUE);
 		response.setSize(new Random().nextInt());
 		when(privateClient.uploadContent(ArgumentMatchers.any(), eq(contentId), eq(AttachmentConstants.PRIVATE_TYPE), eq(IMAGE_FILE_NAME),
-			ArgumentMatchers.any()))
+			ArgumentMatchers.any(), ArgumentMatchers.any()))
 			.thenReturn(response);
 		AttachmentPersistenceResult attachmentPersistenceResult = standaloneContentStoreAttachmentRepository.create(contentId,
 			resourceFunctions.loadResourceAsStream(FULL_IMAGE_PATH), IMAGE_FILE_NAME, TypeOfTheContent.ATTACHMENT_SECURED, null);
@@ -166,7 +174,7 @@ public class StandaloneContentStoreAttachmentRepositoryIT extends AbstractSpring
 				eq(contentId),
 				ArgumentMatchers.any(),
 				ArgumentMatchers.any(),
-				ArgumentMatchers.any())
+				ArgumentMatchers.any(), ArgumentMatchers.any())
 		).thenThrow(new ResourceAccessException("Cannot connect"));
 		standaloneContentStoreAttachmentRepository.create(contentId,
 			resourceFunctions.loadResourceAsStream(FULL_IMAGE_PATH), IMAGE_FILE_NAME, TypeOfTheContent.ATTACHMENT_SECURED, null);
@@ -180,7 +188,7 @@ public class StandaloneContentStoreAttachmentRepositoryIT extends AbstractSpring
 				eq(contentId),
 				ArgumentMatchers.any(),
 				ArgumentMatchers.any(),
-				ArgumentMatchers.any()
+				ArgumentMatchers.any(), ArgumentMatchers.any()
 			)
 		).thenThrow(new BadRequestException("bad request", null, null, null, null));
 		standaloneContentStoreAttachmentRepository.create(contentId,
@@ -197,7 +205,7 @@ public class StandaloneContentStoreAttachmentRepositoryIT extends AbstractSpring
 				eq(contentId),
 				ArgumentMatchers.any(),
 				ArgumentMatchers.any(),
-				ArgumentMatchers.any())
+				ArgumentMatchers.any(), ArgumentMatchers.any())
 		).thenThrow(new BadRequestException(
 			"Bad Request",
 			new RestErrorDetail(HttpStatus.BAD_REQUEST.value(), "Content size cannot exceed 10 Mb"),
@@ -310,6 +318,60 @@ public class StandaloneContentStoreAttachmentRepositoryIT extends AbstractSpring
 	@Test public void testDelete_success_whenCallToCS() {
 		doNothing().when(privateClient).deleteContent(contentId);
 		standaloneContentStoreAttachmentRepository.delete(contentId);
+	}
+
+	@Test public void testCreate_shouldForwardCustomHeadersVerbatim_whenGivenCustomHeaders() throws IOException {
+		String customHeaders = "X-Document-Origin: scanner-42\nX-Document-Model: InsuranceContract";
+		when(privateClient.uploadContent(ArgumentMatchers.any(), eq(contentId), ArgumentMatchers.any(), eq(IMAGE_FILE_NAME),
+			ArgumentMatchers.any(), ArgumentMatchers.any()))
+			.thenReturn(new ContentPersistenceResult());
+
+		standaloneContentStoreAttachmentRepository.create(contentId, resourceFunctions.loadResourceAsStream(FULL_IMAGE_PATH),
+			IMAGE_FILE_NAME, TypeOfTheContent.ATTACHMENT_SECURED, null, customHeaders);
+
+		ArgumentCaptor<String> customHeadersCaptor = ArgumentCaptor.forClass(String.class);
+		verify(privateClient).uploadContent(ArgumentMatchers.any(), eq(contentId), ArgumentMatchers.any(), eq(IMAGE_FILE_NAME),
+			ArgumentMatchers.any(), customHeadersCaptor.capture());
+		assertEquals(customHeadersCaptor.getValue(), customHeaders);
+	}
+
+	@Test public void testCreate_shouldOmitCustomHeaders_whenGivenNone() throws IOException {
+		when(privateClient.uploadContent(ArgumentMatchers.any(), eq(contentId), ArgumentMatchers.any(), eq(IMAGE_FILE_NAME),
+			ArgumentMatchers.any(), ArgumentMatchers.any()))
+			.thenReturn(new ContentPersistenceResult());
+
+		standaloneContentStoreAttachmentRepository.create(contentId, resourceFunctions.loadResourceAsStream(FULL_IMAGE_PATH),
+			IMAGE_FILE_NAME, TypeOfTheContent.ATTACHMENT_SECURED, null, (String) null);
+
+		verify(privateClient).uploadContent(ArgumentMatchers.any(), eq(contentId), ArgumentMatchers.any(), eq(IMAGE_FILE_NAME),
+			ArgumentMatchers.any(), ArgumentMatchers.isNull());
+	}
+
+	@Test public void testCreate_shouldThrowInvalidInputException_whenCustomHeadersExceedLimit() {
+		String customHeaders = "X-Document-Origin: "
+			+ "v".repeat((int) QuantityParsers.parseDataQuantity(contentStoreClientProperties.getContent().getCustomHeadersLimitSize()));
+
+		InvalidInputException exception = expectThrows(InvalidInputException.class,
+			() -> standaloneContentStoreAttachmentRepository.create(contentId, resourceFunctions.loadResourceAsStream(FULL_IMAGE_PATH),
+				IMAGE_FILE_NAME, TypeOfTheContent.ATTACHMENT_SECURED, null, customHeaders));
+
+		assertEquals(exception.getMessage(),
+			"Custom headers size cannot exceed %s".formatted(contentStoreClientProperties.getContent().getCustomHeadersLimitSize()));
+		verifyNoInteractions(privateClient);
+	}
+
+	@Test public void testCreate_shouldNotForwardCustomHeaders_whenContentIsThumbnail() {
+		when(privateClient.uploadContent(ArgumentMatchers.any(), eq(thumbnailBigId), eq(AttachmentConstants.PUBLIC_TYPE),
+			eq(thumbnailBigId), eq(ThumbnailUtil.getImageMimeType())))
+			.thenReturn(new ContentPersistenceResult());
+
+		standaloneContentStoreAttachmentRepository.create(thumbnailBigId, new ByteArrayInputStream(CONTENT.getBytes()),
+			IMAGE_FILE_NAME, TypeOfTheContent.ATTACHMENT_THUMBNAIL, null, "X-Document-Origin: scanner-42");
+
+		verify(privateClient).uploadContent(ArgumentMatchers.any(), eq(thumbnailBigId), eq(AttachmentConstants.PUBLIC_TYPE),
+			eq(thumbnailBigId), eq(ThumbnailUtil.getImageMimeType()));
+		verify(privateClient, never()).uploadContent(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(),
+			ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any());
 	}
 
 }

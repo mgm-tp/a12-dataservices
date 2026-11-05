@@ -43,6 +43,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.time.StopWatch;
@@ -60,7 +61,9 @@ import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
 import com.mgmtp.a12.dataservices.document.DocumentPart;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
+import com.mgmtp.a12.dataservices.document.DocumentReport;
 import com.mgmtp.a12.dataservices.document.DocumentService;
+import com.mgmtp.a12.dataservices.document.DocumentValidationResult;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterCreateEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterDeleteEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterLoadEvent;
@@ -88,6 +91,7 @@ import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConst
 import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.internal.DocumentationDiagram;
+import com.mgmtp.a12.dataservices.model.internal.ModelFieldIdCache;
 import com.mgmtp.a12.dataservices.model.metadata.DocumentMetadataConstants;
 import com.mgmtp.a12.dataservices.model.persistence.IModelLoader;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
@@ -95,7 +99,6 @@ import com.mgmtp.a12.dataservices.query.DocumentTreeResult;
 import com.mgmtp.a12.dataservices.query.QueryPage;
 import com.mgmtp.a12.dataservices.query.QueryService;
 import com.mgmtp.a12.dataservices.query.indexing.internal.DocumentSearchIndexBehaviour;
-import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.ModelFieldsJpaRepository;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.jsonb.DocumentSearchJpaRepository;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.searchtable.DocumentFieldsJpaRepository;
 import com.mgmtp.a12.dataservices.utils.internal.DocumentModelUtils;
@@ -147,13 +150,16 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 	private final DocumentModelServiceFactory documentModelServiceFactory;
 	private final IModelLoader<IDocumentModel> documentModelLoader;
 	private final Optional<DocumentSearchIndexBehaviour> indexBehavior;
-	private final ModelFieldsJpaRepository modelFieldsJpaRepository;
+	private final ModelFieldIdCache modelFieldIdCache;
 	private final DocumentSearchJpaRepository documentSearchJpaRepository;
 	private final QueryService queryService;
 	private final DocumentSupport documentSupport;
 	private final UniqueConstraintValidator uniqueConstraintValidator;
 	private final IDocumentV2Serializer documentV2Serializer;
 	private final IDocumentModelResolver documentModelResolver;
+
+	/** Used by the save paths that do not expose the reports of a save to the caller. */
+	private static final Consumer<DocumentReport> DISCARD_REPORTS = report -> { };
 
 	private static final String REPOSITORY_NOT_FOUND = "No Document Repository found for model [%s]";
 
@@ -174,7 +180,25 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 	@Override
 	@Transactional
 	public DataServicesDocument create(@NonNull DocumentV2 document, Locale locale,
+		@NonNull Consumer<DocumentReport> reportConsumer) {
+		return createInternal(document, locale, DocumentValidationStrategy.DEFAULT_CONFIGURATION,
+			DocumentComputationStrategy.DEFAULT_CONFIGURATION, reportConsumer);
+	}
+
+	/**
+	 * @event {@link DocumentBeforeCreateEvent}
+	 * @event {@link DocumentAfterCreateEvent}
+	 */
+	@Override
+	@Transactional
+	public DataServicesDocument create(@NonNull DocumentV2 document, Locale locale,
 		@NonNull DocumentValidationStrategy validationStrategy, @NonNull DocumentComputationStrategy computationStrategy) {
+		return createInternal(document, locale, validationStrategy, computationStrategy, DISCARD_REPORTS);
+	}
+
+	private DataServicesDocument createInternal(DocumentV2 document, Locale locale,
+		DocumentValidationStrategy validationStrategy, DocumentComputationStrategy computationStrategy,
+		Consumer<DocumentReport> reportConsumer) {
 		documentPermissionEvaluator.checkDocumentCreatePermission(document);
 
 		StopWatch stopWatch = StopWatch.createStarted();
@@ -184,7 +208,8 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 		document = metadataUtils.createDocumentMetadata(document, documentReference, UaaConnector.getCurrentUserName(), Instant.now(), null);
 		DataServicesDocument documentToCreate = documentBeforeCreate(document);
 
-		DocumentV2 computedDocument = computeAndValidateDocument(documentToCreate.getKernelDocument(), locale, validationStrategy, computationStrategy);
+		DocumentV2 computedDocument =
+			computeAndValidateDocument(documentToCreate.getKernelDocument(), locale, validationStrategy, computationStrategy, reportConsumer);
 		DataServicesDocument updatedDataServiceDocument = dataServicesDocumentFactory.newDataServicesDocument(computedDocument);
 		uniqueConstraintValidator.insert(computedDocument, updatedDataServiceDocument.getMetadata().getDocRef(), locale);
 		documentRepository.create(updatedDataServiceDocument);
@@ -214,7 +239,25 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 	@Override
 	@Transactional
 	public DataServicesDocument update(@NonNull DocumentReference documentReference, @NonNull DocumentV2 newDocument, Locale locale,
+		@NonNull Consumer<DocumentReport> reportConsumer) {
+		return updateInternal(documentReference, newDocument, locale, DocumentValidationStrategy.DEFAULT_CONFIGURATION,
+			DocumentComputationStrategy.DEFAULT_CONFIGURATION, reportConsumer);
+	}
+
+	/**
+	 * @event {@link DocumentBeforeUpdateEvent}
+	 * @event {@link DocumentAfterUpdateEvent}
+	 */
+	@Override
+	@Transactional
+	public DataServicesDocument update(@NonNull DocumentReference documentReference, @NonNull DocumentV2 newDocument, Locale locale,
 		@NonNull DocumentValidationStrategy validationStrategy, @NonNull DocumentComputationStrategy computationStrategy) {
+		return updateInternal(documentReference, newDocument, locale, validationStrategy, computationStrategy, DISCARD_REPORTS);
+	}
+
+	private DataServicesDocument updateInternal(DocumentReference documentReference, DocumentV2 newDocument, Locale locale,
+		DocumentValidationStrategy validationStrategy, DocumentComputationStrategy computationStrategy,
+		Consumer<DocumentReport> reportConsumer) {
 		IDocumentRepository documentRepository = getDocumentRepository(newDocument);
 		DataServicesDocument oldDocument = documentRepository.findByDocumentReference(documentReference)
 			.orElseThrow(() -> {
@@ -223,7 +266,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 			});
 
 		documentPermissionEvaluator.checkDocumentUpdatePermission(oldDocument.getKernelDocument(), newDocument, documentReference);
-		return update(oldDocument, newDocument, documentRepository, locale, validationStrategy, computationStrategy);
+		return update(oldDocument, newDocument, documentRepository, locale, validationStrategy, computationStrategy, reportConsumer);
 	}
 
 	/**
@@ -244,7 +287,25 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 	@Override
 	@Transactional
 	public DataServicesDocument update(@NonNull DocumentReference documentReference, @NonNull List<DocumentPart> documentParts, Locale locale,
+		@NonNull Consumer<DocumentReport> reportConsumer) {
+		return updateInternal(documentReference, documentParts, locale, DocumentValidationStrategy.DEFAULT_CONFIGURATION,
+			DocumentComputationStrategy.DEFAULT_CONFIGURATION, reportConsumer);
+	}
+
+	/**
+	 * @event {@link DocumentBeforeUpdateEvent}
+	 * @event {@link DocumentAfterUpdateEvent}
+	 */
+	@Override
+	@Transactional
+	public DataServicesDocument update(@NonNull DocumentReference documentReference, @NonNull List<DocumentPart> documentParts, Locale locale,
 		@NonNull DocumentValidationStrategy validationStrategy, @NonNull DocumentComputationStrategy computationStrategy) {
+		return updateInternal(documentReference, documentParts, locale, validationStrategy, computationStrategy, DISCARD_REPORTS);
+	}
+
+	private DataServicesDocument updateInternal(DocumentReference documentReference, List<DocumentPart> documentParts, Locale locale,
+		DocumentValidationStrategy validationStrategy, DocumentComputationStrategy computationStrategy,
+		Consumer<DocumentReport> reportConsumer) {
 		DataServicesDocument oldDocument = findByDocumentReference(documentReference)
 			.orElseThrow(() -> new NotFoundException("Partial modify document failed, document not found for [docRef = %s]".formatted(documentReference)));
 		DocumentV2 kernelDocument = oldDocument.getKernelDocument();
@@ -266,11 +327,13 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 			}
 		}
 		documentPermissionEvaluator.checkDocumentPartialUpdatePermission(oldDocument.getKernelDocument(), updatedDocV2, documentReference);
-		return update(oldDocument, updatedDocV2, getDocumentRepository(kernelDocument), locale, validationStrategy, computationStrategy);
+		return update(oldDocument, updatedDocV2, getDocumentRepository(kernelDocument), locale, validationStrategy, computationStrategy,
+			reportConsumer);
 	}
 
 	private DataServicesDocument update(DataServicesDocument oldDocument, DocumentV2 newDocument, IDocumentRepository documentRepository,
-		Locale locale, DocumentValidationStrategy validationStrategy, DocumentComputationStrategy computationStrategy) {
+		Locale locale, DocumentValidationStrategy validationStrategy, DocumentComputationStrategy computationStrategy,
+		Consumer<DocumentReport> reportConsumer) {
 		StopWatch stopWatch = StopWatch.createStarted();
 		DocumentV2 updatedKernelDocument = metadataUtils.updateDocumentMetadata(
 			oldDocument.getKernelDocument(),
@@ -278,14 +341,15 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 			UaaConnector.getCurrentUserName(),
 			Instant.now()
 		);
-		DocumentV2 updateKernelDocument = computeAndValidateDocument(
+		DocumentV2 computedDocument = computeAndValidateDocument(
 			documentBeforeUpdate(oldDocument, updatedKernelDocument).getKernelDocument(),
 			locale,
 			validationStrategy,
-			computationStrategy
+			computationStrategy,
+			reportConsumer
 		);
-		DataServicesDocument updatedDocument = dataServicesDocumentFactory.newDataServicesDocument(updateKernelDocument);
-		uniqueConstraintValidator.update(updateKernelDocument, updatedDocument.getMetadata().getDocRef(), locale);
+		DataServicesDocument updatedDocument = dataServicesDocumentFactory.newDataServicesDocument(computedDocument);
+		uniqueConstraintValidator.update(computedDocument, updatedDocument.getMetadata().getDocRef(), locale);
 		indexBehavior.ifPresent(behavior -> behavior.dropDocumentFields(oldDocument));
 		documentRepository.update(updatedDocument);
 		indexFields(updatedDocument);
@@ -433,7 +497,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 	}
 
 	private long getIdOfTheFieldType(String m, String f) {
-		return modelFieldsJpaRepository.getByModelNameAndFieldName(m, f).getId();
+		return modelFieldIdCache.getFieldIds(m).get(f);
 	}
 
 	private boolean isGroupPath(Map<String, Boolean> isGroupPathMap, IDocumentModelSearchService modelSearchService, String path) {
@@ -624,8 +688,20 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 		return dataServicesDocumentFactory.newDataServicesDocument(documentBeforeUpdateEvent.getUpdatedDocument());
 	}
 
+	/**
+	 * Computes and validates the given document, handing every validation result that did not prevent the save to the
+	 * report consumer.
+	 *
+	 * @param document the document to compute and validate; must not be null.
+	 * @param locale the locale used for computation and validation; may be null.
+	 * @param validationStrategy the validation strategy to apply; must not be null.
+	 * @param computationStrategy the computation strategy to apply; must not be null.
+	 * @param reportConsumer receives the warning and info validation results; must not be null.
+	 * @return the computed document; never null.
+	 * @throws DocumentValidationException if validation produced at least one error.
+	 */
 	private DocumentV2 computeAndValidateDocument(DocumentV2 document, Locale locale, DocumentValidationStrategy validationStrategy,
-		DocumentComputationStrategy computationStrategy) {
+		DocumentComputationStrategy computationStrategy, Consumer<DocumentReport> reportConsumer) {
 		String modelName = document.getDocumentModelId();
 		Header header = documentModelLoader.loadModel(modelName).getHeader();
 		modelPermissionEvaluator.checkModelReadPermission(header);
@@ -648,10 +724,12 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 			case DEFAULT_CONFIGURATION -> kernelDocumentService.validateDocument(document, locale);
 		};
 		documentValidationResult.ifPresent(validationResult -> {
+			List<DocumentValidationResult> mappedResults = DocumentValidationResultMapper.toDocumentValidationResults(validationResult, modelName);
 			if (!validationResult.noErrorOccurred()) {
-				throw new DocumentValidationException(DocumentValidationResultMapper.toDocumentValidationResults(validationResult),
+				throw new DocumentValidationException(mappedResults,
 					"Document is not valid:%n%s".formatted(validationResult.getMessages())).withAnonymityMessage("Validation of document failed.");
 			}
+			mappedResults.forEach(reportConsumer);
 		});
 		return document;
 	}

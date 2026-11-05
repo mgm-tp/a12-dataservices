@@ -1,6 +1,8 @@
 [
 	{
 		"idRef": "modifyDocument",
-		"result": null
+		"result": {
+			"validationResults": []
+		}
 	}
 ]

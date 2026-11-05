@@ -49,8 +49,7 @@ import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
  * Unit tests for {@link CheckUniquenessResult}.
  *
  * Tests are written against the six-field record shape:
- * `CheckUniquenessResult(String modelName, String constraintName, DocumentReference conflictingDocRef,
- * Map<String, String> errorMessage, SequencedCollection<String> fieldFullNames, String errorKey)`.
+ * `CheckUniquenessResult(modelName, constraintName, conflictingDocRef, errorMessage, fieldFullNames, errorKey)`.
  */
 public class CheckUniquenessResultTest {
 

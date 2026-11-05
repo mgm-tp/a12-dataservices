@@ -102,8 +102,8 @@ public class RelationshipLinkValidationListenerTest {
 		// Use doReturn to bypass type-checking on wildcard return type Map<String, ? extends RelationshipRole>
 		org.mockito.Mockito.doReturn(rolesMap).when(link).getRoles();
 
-		// countByRole returns upperLimit + 1 to trigger the violation
-		when(relationshipLinkService.countByRole(relationshipModelId, sourceRoleName, docRef)).thenReturn((long) (upperLimit + 1));
+		// countLinksForDocumentInRole returns upperLimit + 1 to trigger the violation
+		when(relationshipLinkService.countLinksForDocumentInRole(relationshipModelId, sourceRoleName, docRef)).thenReturn((long) (upperLimit + 1));
 
 		RelationshipLinkAfterCreateEvent event = mock(RelationshipLinkAfterCreateEvent.class);
 		when(event.getRelationshipModel()).thenReturn(relationshipModel);
@@ -125,7 +125,7 @@ public class RelationshipLinkValidationListenerTest {
 		}
 	}
 
-	@Test(description = "Should not call countByRole when upperLimit is null")
+	@Test(description = "Should not call countLinksForDocumentInRole when upperLimit is null")
 	public void shouldNotCallCountByRoleWhenUpperLimitIsNull() {
 		// Given: a relationship role with unbounded = false and upperLimit = null
 		String sourceRoleName = "policyholder";
@@ -171,11 +171,11 @@ public class RelationshipLinkValidationListenerTest {
 		// When
 		listener.validateLinks();
 
-		// Then: countByRole is never invoked because upperLimit is null
-		verify(relationshipLinkService, never()).countByRole(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+		// Then: countLinksForDocumentInRole is never invoked because upperLimit is null
+		verify(relationshipLinkService, never()).countLinksForDocumentInRole(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
 	}
 
-	@Test(description = "Should not call countByRole when unbounded is true")
+	@Test(description = "Should not call countLinksForDocumentInRole when unbounded is true")
 	public void shouldNotCallCountByRoleWhenUnboundedIsTrue() {
 		// Given: a relationship role with unbounded = true
 		String sourceRoleName = "policyholder";
@@ -217,11 +217,11 @@ public class RelationshipLinkValidationListenerTest {
 		// When
 		listener.validateLinks();
 
-		// Then: countByRole is never invoked because unbounded is true
-		verify(relationshipLinkService, never()).countByRole(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+		// Then: countLinksForDocumentInRole is never invoked because unbounded is true
+		verify(relationshipLinkService, never()).countLinksForDocumentInRole(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
 	}
 
-	@Test(description = "Should call countByRole and enforce limit when upperLimit is set")
+	@Test(description = "Should call countLinksForDocumentInRole and enforce limit when upperLimit is set")
 	public void shouldCallCountByRoleAndEnforceLimitWhenUpperLimitIsSet() {
 		// Given: a relationship role with unbounded = false and upperLimit = 5, current count = 6
 		String sourceRoleName = "policyholder";
@@ -262,7 +262,7 @@ public class RelationshipLinkValidationListenerTest {
 		org.mockito.Mockito.doReturn(rolesMap).when(link).getRoles();
 
 		// Current count exceeds upper limit
-		when(relationshipLinkService.countByRole(relationshipModelId, sourceRoleName, docRef)).thenReturn((long) (upperLimit + 1));
+		when(relationshipLinkService.countLinksForDocumentInRole(relationshipModelId, sourceRoleName, docRef)).thenReturn((long) (upperLimit + 1));
 
 		RelationshipLinkAfterCreateEvent event = mock(RelationshipLinkAfterCreateEvent.class);
 		when(event.getRelationshipModel()).thenReturn(relationshipModel);
@@ -275,13 +275,13 @@ public class RelationshipLinkValidationListenerTest {
 			listener.validateLinks();
 			fail("Expected RpcException to be thrown");
 		} catch (RpcException e) {
-			// Then: countByRole was invoked
-			verify(relationshipLinkService).countByRole(relationshipModelId, sourceRoleName, docRef);
+			// Then: countLinksForDocumentInRole was invoked
+			verify(relationshipLinkService).countLinksForDocumentInRole(relationshipModelId, sourceRoleName, docRef);
 		}
 	}
 
 	/**
-	 * Tests that countByRole is called once per unique role combination, not once per added link.
+	 * Tests that countLinksForDocumentInRole is called once per unique role combination, not once per added link.
 	 */
 	@Test(description = "Should count multiplicity once per unique role when multiple links for the same role are added")
 	public void shouldCountMultiplicityOncePerUniqueRoleWhenMultipleLinksAdded() {
@@ -305,7 +305,7 @@ public class RelationshipLinkValidationListenerTest {
 		when(role.getName()).thenReturn(sourceRoleName);
 		when(role.getDocRef()).thenReturn(docRef);
 
-		when(relationshipLinkService.countByRole(relationshipModelId, sourceRoleName, docRef)).thenReturn((long) currentCount);
+		when(relationshipLinkService.countLinksForDocumentInRole(relationshipModelId, sourceRoleName, docRef)).thenReturn((long) currentCount);
 
 		for (int i = 0; i < 5; i++) {
 			com.mgmtp.a12.dataservices.relationship.RelationshipLink link = mock(com.mgmtp.a12.dataservices.relationship.RelationshipLink.class);
@@ -324,11 +324,11 @@ public class RelationshipLinkValidationListenerTest {
 
 		// Then
 		org.mockito.Mockito.verify(relationshipLinkService, org.mockito.Mockito.times(1))
-			.countByRole(relationshipModelId, sourceRoleName, docRef);
+			.countLinksForDocumentInRole(relationshipModelId, sourceRoleName, docRef);
 	}
 
 	/**
-	 * Tests that countByRoles is called once per unique role pair, not once per added link.
+	 * Tests that countLinksInDirection is called once per unique role pair, not once per added link.
 	 */
 	@Test(description = "Should count duplicates once per unique role pair when multiple links for the same pair are added")
 	public void shouldCountDuplicatesOncePerUniqueRolePairWhenMultipleLinksAdded() {
@@ -352,7 +352,7 @@ public class RelationshipLinkValidationListenerTest {
 		when(targetRole.getName()).thenReturn(targetRoleName);
 		when(targetRole.getDocRef()).thenReturn(targetDocRef);
 
-		when(relationshipLinkService.countByRoles(relationshipModelId, sourceRole, targetRole)).thenReturn(1L);
+		when(relationshipLinkService.countLinksInDirection(relationshipModelId, sourceRole, targetRole)).thenReturn(1L);
 
 		for (int i = 0; i < 3; i++) {
 			com.mgmtp.a12.dataservices.relationship.RelationshipLink link = mock(com.mgmtp.a12.dataservices.relationship.RelationshipLink.class);
@@ -372,7 +372,7 @@ public class RelationshipLinkValidationListenerTest {
 
 		// Then
 		org.mockito.Mockito.verify(relationshipLinkService, org.mockito.Mockito.times(1))
-			.countByRoles(relationshipModelId, sourceRole, targetRole);
+			.countLinksInDirection(relationshipModelId, sourceRole, targetRole);
 	}
 
 	@NotNull private static RelationshipModelContent getRelationshipModelContentWithUpperLimit(int upperLimit, String sourceRoleName, String constrainedRoleName) {

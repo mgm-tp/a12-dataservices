@@ -83,7 +83,8 @@ public class RpcModifyDocumentOperationIT extends AbstractSpringContextIT {
 
 		JsonRpc2Response response = sendRpcRequest(request).getFirst();
 		Assert.assertTrue(response.isSuccess());
-		Assert.assertTrue(response.getResult().isNull());
+		Assert.assertTrue(response.getResult().get("validationResults").isArray());
+		Assert.assertTrue(response.getResult().get("validationResults").isEmpty());
 		Assert.assertEquals(response.getId(), "modifyDocument");
 
 		assertModification(businessPartner1DocRef, NEW_PARTNER_NAME);

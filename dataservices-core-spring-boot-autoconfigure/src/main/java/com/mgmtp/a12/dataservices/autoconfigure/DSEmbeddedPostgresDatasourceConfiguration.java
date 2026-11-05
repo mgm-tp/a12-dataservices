@@ -104,7 +104,12 @@ import lombok.SneakyThrows;
 			postgresBuilder.setLocaleConfig(EmbeddedPostgresProperties.LC_CTYPE, dsEmbeddedPostgresProperties.getLocaleCType());
 			postgresBuilder.setLocaleConfig(EmbeddedPostgresProperties.LC_COLLATE, dsEmbeddedPostgresProperties.getLocaleCollate());
 			dsEmbeddedPostgresProperties.getPostgresConfig().forEach(postgresBuilder::setServerConfig);
-			postgresBuilder.setPort(dsEmbeddedPostgresProperties.getPort());
+			// A port of 0 means "let Zonky pick and bind a free port atomically at startup" rather than
+			// a port pre-checked as free ahead of time, which another concurrently starting instance could
+			// grab before this one actually binds it.
+			if (dsEmbeddedPostgresProperties.getPort() > 0) {
+				postgresBuilder.setPort(dsEmbeddedPostgresProperties.getPort());
+			}
 
 			if (dsEmbeddedPostgresProperties.getOverrideWorkingDirectory() != null) {
 				postgresBuilder.setOverrideWorkingDirectory(dsEmbeddedPostgresProperties.getOverrideWorkingDirectory());

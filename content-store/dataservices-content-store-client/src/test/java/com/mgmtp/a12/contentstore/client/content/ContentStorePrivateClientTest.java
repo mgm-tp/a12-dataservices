@@ -36,6 +36,7 @@ import java.io.InputStream;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.RandomStringUtils;
 import org.mockito.MockedStatic;
@@ -45,7 +46,9 @@ import org.mockserver.model.Header;
 import org.mockserver.model.HttpRequest;
 import org.mockserver.model.HttpResponse;
 import org.mockserver.model.Parameter;
+import org.mockserver.verify.VerificationTimes;
 import org.testng.Assert;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import com.mgmtp.a12.contentstore.ContentPersistenceResult;
@@ -56,6 +59,7 @@ import com.mgmtp.a12.contentstore.client.utils.UrlUtils;
 import lombok.extern.slf4j.Slf4j;
 
 import static com.mgmtp.a12.contentstore.client.constants.Constants.CONTENT_ID_PARAM;
+import static com.mgmtp.a12.contentstore.client.constants.Constants.CUSTOM_HEADERS_PARAM;
 import static com.mgmtp.a12.contentstore.client.constants.Constants.FILENAME_PARAM;
 import static com.mgmtp.a12.contentstore.client.constants.Constants.MIME_TYPE_PARAM;
 import static com.mgmtp.a12.contentstore.client.constants.Constants.PERSISTENT_TYPE_PARAM;
@@ -69,6 +73,12 @@ import static org.mockserver.model.HttpStatusCode.OK_200;
 
 @Slf4j
 public class ContentStorePrivateClientTest extends AbstractContentStoreClientTest {
+
+	/**
+	 * Mock server matches a query parameter value as a regular expression, so this pattern matches every
+	 * value the parameter could carry, including an empty one and a multi-line one - hence `(?s)`.
+	 */
+	private static final String ANY_VALUE_PATTERN = "(?s).*";
 
 	@Test public void testDeleteContent_shouldSuccess() {
 		mockApiDelete();
@@ -208,9 +218,77 @@ public class ContentStorePrivateClientTest extends AbstractContentStoreClientTes
 		if (queryParams.containsKey(MIME_TYPE_PARAM)) {
 			request.withQueryStringParameter(new Parameter(MIME_TYPE_PARAM, queryParams.get(MIME_TYPE_PARAM)));
 		}
+		if (queryParams.containsKey(CUSTOM_HEADERS_PARAM)) {
+			request.withQueryStringParameter(new Parameter(CUSTOM_HEADERS_PARAM, queryParams.get(CUSTOM_HEADERS_PARAM)));
+		}
 
 		mockServer.when(request)
 			.respond(httpResponse);
+	}
+
+	@Test public void testUploadContentWithCustomHeaders_shouldPassMultiLineValueVerbatim() {
+		String id = UUID.randomUUID().toString();
+		InputStream inputStream = new ByteArrayInputStream(contentUpload.getBytes());
+		ContentPersistenceResult mockedResponse = getContentPersistenceResponse();
+		String customHeaders = "X-Origin: scanner-42\nX-Document-Model: InsuranceContract";
+
+		mockApiUpload(id, mockedResponse, Map.of(CUSTOM_HEADERS_PARAM, customHeaders));
+
+		ContentPersistenceResult response =
+			contentStorePrivateClient.uploadContent(inputStream, id, PERSISTENT_TYPE_PUBLIC, null, null, customHeaders);
+
+		assertUploadResponse(response, mockedResponse);
+		assertUploadQueryParameter(id, customHeaders);
+	}
+
+	@DataProvider
+	public static Object[][] blankCustomHeaders() {
+		return new Object[][] {
+			new Object[] { null },
+			new Object[] { "" },
+			new Object[] { "   " }
+		};
+	}
+
+	@Test(dataProvider = "blankCustomHeaders")
+	public void testUploadContentWithoutCustomHeaders_shouldOmitParameter(String customHeaders) {
+		String id = UUID.randomUUID().toString();
+		InputStream inputStream = new ByteArrayInputStream(contentUpload.getBytes());
+		ContentPersistenceResult mockedResponse = getContentPersistenceResponse();
+
+		mockApiUpload(id, mockedResponse, Map.of());
+
+		ContentPersistenceResult response =
+			contentStorePrivateClient.uploadContent(inputStream, id, PERSISTENT_TYPE_PUBLIC, null, null, customHeaders);
+
+		assertUploadResponse(response, mockedResponse);
+		assertUploadQueryParameter(id, null);
+	}
+
+	/**
+	 * Asserts the value the upload request carried in the `customHeaders` query parameter, `null` meaning the
+	 * parameter must not be present at all.
+	 *
+	 * The assertion is expressed as a mock server verification instead of inspecting the recorded requests,
+	 * because the upload request is sent with a `Content-Type` of `application/json` while its body is the raw
+	 * content. Mock server classifies such a recorded body as JSON and fails to serialize it back when the
+	 * recorded requests are retrieved.
+	 */
+	private void assertUploadQueryParameter(String contentId, String expectedValue) {
+		if (expectedValue == null) {
+			mockServer.verify(uploadRequestOf(contentId).withQueryStringParameter(new Parameter(CUSTOM_HEADERS_PARAM, ANY_VALUE_PATTERN)),
+				VerificationTimes.exactly(0));
+		} else {
+			mockServer.verify(uploadRequestOf(contentId).withQueryStringParameter(new Parameter(CUSTOM_HEADERS_PARAM, Pattern.quote(expectedValue))),
+				VerificationTimes.once());
+		}
+	}
+
+	private static HttpRequest uploadRequestOf(String contentId) {
+		return request()
+			.withPath("/api/content")
+			.withMethod("POST")
+			.withQueryStringParameter(new Parameter(CONTENT_ID_PARAM, contentId));
 	}
 
 	private ContentPersistenceResult getContentPersistenceResponse() {

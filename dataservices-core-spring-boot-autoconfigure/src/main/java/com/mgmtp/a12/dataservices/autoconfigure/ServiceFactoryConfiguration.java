@@ -33,7 +33,6 @@ package com.mgmtp.a12.dataservices.autoconfigure;
 
 import java.time.Instant;
 import java.util.Date;
-import java.util.List;
 import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
@@ -66,7 +65,7 @@ import com.mgmtp.a12.dataservices.initialization.internal.JsonRpcInitializer;
 import com.mgmtp.a12.dataservices.migration.internal.MigrationRunner;
 import com.mgmtp.a12.dataservices.query.indexing.QueryIndexManager;
 import com.mgmtp.a12.dataservices.relationship.internal.ranks.DefragmentRanksJob;
-import com.mgmtp.a12.dataservices.relationship.internal.ranks.RelationshipRankService;
+import com.mgmtp.a12.dataservices.relationship.rank.RelationshipRankService;
 import com.mgmtp.a12.dataservices.rpc.CleanUpRequestIdJob;
 import com.mgmtp.a12.dataservices.rpc.internal.RequestIdService;
 import com.mgmtp.a12.dataservices.rpc.internal.jpa.repository.RequestIdRepository;
@@ -280,19 +279,19 @@ public class ServiceFactoryConfiguration {
 	 *
 	 * @param rtService Runtime service for document computation and validation.
 	 * @param documentModelResolver Resolves document models by identifier.
-	 * @param customConditionFactories Additional custom condition factories.
-	 * @param customFieldTypeFactories Additional custom field type factories.
+	 * @param customConditionFactory The custom condition factory bean, if configured.
+	 * @param customFieldTypeFactory The custom field type factory bean, if configured.
 	 * @return The configured {@link KernelDocumentService}.
 	 */
 	@Conditional(KernelDocumentServiceCondition.class)
 	@Bean public KernelDocumentService kernelDocumentService(IDocumentRtService rtService, IDocumentModelResolver documentModelResolver,
-		List<ICustomConditionFactory> customConditionFactories, List<ICustomFieldTypeFactory> customFieldTypeFactories) {
+		Optional<ICustomConditionFactory> customConditionFactory, Optional<ICustomFieldTypeFactory> customFieldTypeFactory) {
 		final DataServicesCoreProperties.Document documentProperties = dataServicesCoreProperties.getDocuments();
 		DataServicesCoreProperties.Document.Validation validation = documentProperties.getValidation();
 		DataServicesCoreProperties.Document.Computation computation = documentProperties.getComputation();
 
 		return new KernelDocumentService(validation.isEnabled(), validation.getPartialForModels(),
-			customConditionFactories, customFieldTypeFactories,
+			customConditionFactory.orElse(null), customFieldTypeFactory.orElse(null),
 			validation.getSkipForModels(), computation.getEnabledForModels(),
 			rtService, documentModelResolver, computation.getCleanupErrorAndNotComputedValue().isEnabled());
 	}

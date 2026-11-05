@@ -31,7 +31,15 @@
   LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
 -->
 <!--
-  Infinispan deployment configuration for Data Services — production (Kubernetes).
+  Infinispan deployment configuration for Data Services — clustered (Kubernetes).
+
+  The default, referenced by dataservices-common_cache.properties. Single-node setups —
+  developer workstations, single-replica deployments and applications that embed
+  Data Services — should switch to the transport-free infinispan-local.xml, either by
+  activating the dataservices-local_cache profile or by setting
+  infinispan.embedded.configXml=infinispan-local.xml explicitly. The sockets below are
+  bound to the site-local address, i.e. reachable from whatever network the machine is
+  connected to.
 
   Defines only the JGroups transport stack. Cache definitions (names, TTL, maxCount)
   are maintained separately in infinispan-caches.xml and applied programmatically
@@ -40,20 +48,34 @@
   JGroups transport uses TCP with DNS_PING for peer discovery in Kubernetes.
   The dns_query value must match the headless Service name and namespace:
     dataservices-jgroups.<namespace>.svc.cluster.local
-  Override this value per environment using the infinispan.embedded.configXml
-  property or by providing a custom infinispan.xml on the classpath.
+  Override this value per environment using the jgroups.dns.query system property,
+  the infinispan.embedded.configXml property, or by providing a custom
+  infinispan.xml on the classpath.
 
-  In single-pod or local-dev mode DNS_PING returns no peers and the node forms
-  a cluster of size 1 without errors.
+  Sockets opened by this stack (both intended for an isolated cluster network only):
+    - ${jgroups.bind.addr}:${jgroups.bind.port}       TCP, cluster transport
+    - ${jgroups.bind.addr}:${jgroups.bind.port} + 100 TCP, FD_SOCK2 failure detection
+  FD_SOCK2 has no bind port of its own: it derives one from the transport's port plus
+  its offset (default 100) and probes the next port_range ports (default 3) when that
+  one is taken, i.e. 7900-7903 for the default transport port.
+  The JGroups diagnostics probe channel (224.0.75.75:7500/UDP) is on by default in
+  JGroups, so the transport's diag.enabled attribute switches it off here. It is an
+  unauthenticated management interface, so turn it on deliberately and only on a
+  network you control:
+    -Djgroups.diag.enabled=true
+
+  In single-pod mode DNS_PING returns no peers and the node forms a cluster of size 1
+  without errors — but it still opens the two sockets above. Use the
+  dataservices-local_cache profile instead when no cross-node invalidation is required.
 -->
 <infinispan xmlns="urn:infinispan:config:15.0">
 
 	<jgroups>
 		<stack name="tcp-dns">
-			<TCP bind_addr="SITE_LOCAL" bind_port="7800"/>
-			<org.jgroups.protocols.dns.DNS_PING dns_query="dataservices-jgroups.default.svc.cluster.local" dns_record_type="A"/>
+			<TCP bind_addr="${jgroups.bind.addr:SITE_LOCAL}" bind_port="${jgroups.bind.port:7800}" diag.enabled="${jgroups.diag.enabled:false}"/>
+			<org.jgroups.protocols.dns.DNS_PING dns_query="${jgroups.dns.query:dataservices-jgroups.default.svc.cluster.local}" dns_record_type="A"/>
 			<MERGE3/>
-			<FD_SOCK2/>
+			<FD_SOCK2 bind_addr="${jgroups.bind.addr:SITE_LOCAL}"/>
 			<FD_ALL3/>
 			<VERIFY_SUSPECT2/>
 			<pbcast.NAKACK2/>

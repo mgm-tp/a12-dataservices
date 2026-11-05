@@ -47,7 +47,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.testng.AbstractTestNGSpringContextTests;
-import org.springframework.test.util.TestSocketUtils;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -83,7 +82,7 @@ public class CSEmbeddedPostgresDatasourceConfigurationTest extends AbstractTestN
 		Assert.assertEquals(pgSimpleDataSource.getDatabaseName(), "postgres");
 		Assert.assertEquals(pgSimpleDataSource.getUser(), "postgres");
 		Assert.assertEquals(pgSimpleDataSource.getProperty("autosave"), "always");
-		Assert.assertTrue(Arrays.stream(pgSimpleDataSource.getPortNumbers()).anyMatch(portNumber -> portNumber == CsInitializer.csEmbeddedPostgresPort));
+		Assert.assertTrue(Arrays.stream(pgSimpleDataSource.getPortNumbers()).anyMatch(portNumber -> portNumber > 0));
 		JdbcTemplate jdbcTemplate = new JdbcTemplate(contentstoreDataSource);
 		Assert.assertEquals((jdbcTemplate.queryForObject("SELECT datctype FROM pg_database WHERE datname = current_database()", String.class)), EN_US_UTF_8);
 		Assert.assertEquals((jdbcTemplate.queryForObject("SELECT datcollate FROM pg_database WHERE datname = current_database()", String.class)), EN_US_UTF_8);
@@ -91,13 +90,12 @@ public class CSEmbeddedPostgresDatasourceConfigurationTest extends AbstractTestN
 
 	static class CsInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 
-		static int csEmbeddedPostgresPort;
-
 		@Override
 		public void initialize(
 			ConfigurableApplicationContext configurableApplicationContext) {
-			csEmbeddedPostgresPort = TestSocketUtils.findAvailableTcpPort();
-			TestPropertyValues.of("spring.datasources.contentstore.embedded-postgres.port=" + csEmbeddedPostgresPort)
+			// Port 0 lets Zonky pick and bind a free port atomically at startup instead of pre-checking
+			// one here, which a concurrent fork could grab before it is actually bound.
+			TestPropertyValues.of("spring.datasources.contentstore.embedded-postgres.port=0")
 				.applyTo(configurableApplicationContext.getEnvironment());
 		}
 

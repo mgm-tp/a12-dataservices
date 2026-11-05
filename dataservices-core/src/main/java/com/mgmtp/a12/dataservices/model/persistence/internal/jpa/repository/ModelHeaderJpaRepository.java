@@ -36,20 +36,44 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.NativeQuery;
-import org.springframework.data.repository.query.Param;
 
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.entity.ModelHeaderEntity;
 import com.mgmtp.a12.model.header.Header;
 
 public interface ModelHeaderJpaRepository extends JpaRepository<ModelHeaderEntity, String> {
 
-	List<Header> findByModelType(String modelType);
-
-	@NativeQuery("select mh.id from model_headers mh where mh.model_type = :modelType")
-	List<String> findIdsByModelType(@Param("modelType") String modelType);
-
+	@Deprecated(since = "39.0.4", forRemoval = true)
 	List<Header> findAllByModelTypeIn(List<String> modelTypes);
 
 	List<Header> findAllByIdIn(Collection<String> modelNames);
+
+	/**
+	 * Loads a flat, two-column projection of every model header row: its id and model type.
+	 *
+	 * Loads no eager collection and no other header column, so this is the cheapest possible query
+	 * shape for deriving model ids by type. Returns {@link ModelIdAndType} rows and is used by the
+	 * startup seed and any later cache reload.
+	 *
+	 * @return the id and model type of every model header row; never `null`.
+	 */
+	@NativeQuery("select mh.id as id, mh.model_type as modelType from model_headers mh")
+	List<ModelIdAndType> findAllIdsAndTypes();
+
+	/**
+	 * Flat, two-column projection of a model header row: its id and model type.
+	 *
+	 * Backs {@link #findAllIdsAndTypes()}, which loads no eager collection and no other header
+	 * column.
+	 *
+	 * Hibernate maps a native query result onto a non-entity result class through the only
+	 * constructor of matching arity, binding the selected columns _positionally_ -- the column
+	 * aliases are not consulted. The component order here must therefore stay aligned with the
+	 * select list of {@link #findAllIdsAndTypes()}; both components are `String`, so a mismatch
+	 * would transpose values silently rather than fail.
+	 *
+	 * @param id        the model id; never `null`.
+	 * @param modelType the model type; never `null`.
+	 */
+	record ModelIdAndType(String id, String modelType) {}
 
 }

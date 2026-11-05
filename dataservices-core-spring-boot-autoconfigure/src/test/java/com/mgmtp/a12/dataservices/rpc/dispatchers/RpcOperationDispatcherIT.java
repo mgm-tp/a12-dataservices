@@ -34,6 +34,7 @@ package com.mgmtp.a12.dataservices.rpc.dispatchers;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.StringReader;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -44,15 +45,20 @@ import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.testng.Assert;
+import org.testng.annotations.BeforeClass;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.LinkTestUtils;
+import com.mgmtp.a12.dataservices.constants.DocumentModelConstants;
 import com.mgmtp.a12.dataservices.constants.PathConstants;
 import com.mgmtp.a12.dataservices.constants.RelationshipModelConstants;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
+import com.mgmtp.a12.dataservices.document.internal.kernel.KernelDocumentService;
 import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.document.operation.internal.AddDocumentOperation;
+import com.mgmtp.a12.dataservices.document.persistence.DocumentComputationStrategy;
+import com.mgmtp.a12.dataservices.document.persistence.DocumentValidationStrategy;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.relationship.OffsetBasedPageRequest;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.AddLinkOperation;
@@ -60,6 +66,7 @@ import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
 import com.mgmtp.a12.dataservices.rpc.JsonRpc2Response;
 import com.mgmtp.a12.dataservices.rpc.JsonRpc2ResponseError;
+import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.MissingNode;
@@ -75,9 +82,21 @@ public class RpcOperationDispatcherIT extends AbstractDispatcherClass {
 	public static final String SPEL_ALLOWED_FIELD = "spelAllowed";
 	public static final String ALLOWED_OPERATIONS_FIELD = "allowedOperations";
 	public static final String OPERATIONS_FIELD = "operations";
+	public static final String VALIDATION_ENABLED_BY_DEFAULT_FIELD = "validationEnabledByDefault";
+
+	private static final String PROPERTY_CLAIM_MODEL = "PropertyClaim";
+	private static final String INSURANCE_CLAIM_SUPER_MODEL_PATH = "/models/document/InsuranceClaimSuper.json";
+	private static final String PROPERTY_CLAIM_MODEL_PATH = "/models/document/PropertyClaim.json";
 
 	@Autowired private AddDocumentOperation addDocumentOperation;
 	@Autowired private AddLinkOperation addLinkOperation;
+	@Autowired private KernelDocumentService kernelDocumentService;
+
+	@BeforeClass
+	public void setUpPropertyClaimModel() throws Exception {
+		modelsFunctions.createModel(INSURANCE_CLAIM_SUPER_MODEL_PATH);
+		modelsFunctions.createModel(PROPERTY_CLAIM_MODEL_PATH);
+	}
 
 	@DataProvider
 	public static Object[][] docRefs() {
@@ -239,5 +258,125 @@ public class RpcOperationDispatcherIT extends AbstractDispatcherClass {
 					List<JsonRpc2Response> responses = dispatchRpcRequestInternal("#addProductDocument.metadata.docRef");
 					responses.forEach(e -> Assert.assertTrue(e.isSuccess()));
 				}));
+	}
+
+	// "Product" fields have a minimum length of 3 characters (see DomainProduct.json), so a 2-character
+	// value reliably triggers a document validation failure regardless of field requiredness. Document
+	// validation is disabled by default for this test module's configuration, so the tests below
+	// temporarily re-enable it via kernelDocumentService.
+	private static final String TOO_SHORT_PRODUCT_NAME = "ab";
+
+	@DataProvider
+	public Object[][] invalidDocumentOperationRequests() {
+		return new Object[][] {
+			{
+				"""
+				[{"jsonrpc":"2.0","id":"addDocument","method":"ADD_DOCUMENT","params":{"document":{"Product":{"name":"%s"}},"documentModelName":"%s"}}]
+				""".formatted(TOO_SHORT_PRODUCT_NAME, DocumentModelConstants.PRODUCT_MODEL_NAME)
+			},
+			{
+				"""
+				[{"jsonrpc":"2.0","id":"modifyDocument","method":"MODIFY_DOCUMENT","params":{"docRef":"%s","document":{"Product":{"name":"%s"}}}}]
+				""".formatted(product2DocRef, TOO_SHORT_PRODUCT_NAME)
+			},
+			{
+				"""
+				[{"jsonrpc":"2.0","id":"partialModifyDocument","method":"PARTIAL_MODIFY_DOCUMENT","params":{"docRef":"%s","documentPart":[{"path":"/Product/name","value":"%s","repetitions":[1,1]}]}}]
+				""".formatted(product2DocRef, TOO_SHORT_PRODUCT_NAME)
+			},
+		};
+	}
+
+	@Test(dataProvider = "invalidDocumentOperationRequests",
+		description = "Should include extraDetails.documentValidationResults in error.data when a document operation rejects an invalid document")
+	public void shouldIncludeDocumentValidationResultsForInvalidDocument(String request) throws IOException {
+		runWithFieldOverwritten(VALIDATION_ENABLED_BY_DEFAULT_FIELD, true, kernelDocumentService, () -> {
+			JsonRpc2Response response = sendRpcRequest(request).getFirst();
+
+			Assert.assertFalse(response.isSuccess());
+			JsonNode documentValidationResults = response.getError().getData().at("/extraDetails/documentValidationResults");
+			Assert.assertFalse(documentValidationResults.isMissingNode());
+		});
+	}
+
+	@Test(description = "Should serialize documentValidationResults entries with errorFieldPointer and severityType in extraDetails")
+	public void shouldSerializeDocumentValidationResultFieldsInExtraDetails() throws IOException {
+		runWithFieldOverwritten(VALIDATION_ENABLED_BY_DEFAULT_FIELD, true, kernelDocumentService, () -> {
+			String request = """
+				[{"jsonrpc":"2.0","id":"addDocument","method":"ADD_DOCUMENT","params":{"document":{"Product":{"name":"%s"}},"documentModelName":"%s"}}]
+				""".formatted(TOO_SHORT_PRODUCT_NAME, DocumentModelConstants.PRODUCT_MODEL_NAME);
+			JsonRpc2Response response = sendRpcRequest(request).getFirst();
+
+			Assert.assertFalse(response.isSuccess());
+			JsonNode results = response.getError().getData().at("/extraDetails/documentValidationResults");
+			Assert.assertTrue(results.isArray());
+			Assert.assertFalse(results.isEmpty());
+			JsonNode first = results.get(0);
+			Assert.assertFalse(first.path("errorFieldPointer").isMissingNode(), "errorFieldPointer must be present");
+			Assert.assertTrue(first.path("errorFieldPointer").asText().contains("name"), "errorFieldPointer must reference the 'name' field");
+			Assert.assertEquals(first.path("severityType").asText(), "ERROR");
+		});
+	}
+
+	@Test(description = "Should include extraDetails.documentValidationResults in error.data when COPY_DOCUMENT copies an invalid document")
+	public void shouldIncludeDocumentValidationResultsForInvalidCopy() throws IOException {
+		runWithFieldOverwritten(VALIDATION_ENABLED_BY_DEFAULT_FIELD, true, kernelDocumentService, () -> {
+			// COPY_DOCUMENT re-validates the source document, so the source must already be invalid.
+			// It is stored bypassing validation (DocumentValidationStrategy.NO_VALIDATION) since every
+			// document-modifying RPC operation enforces validation and would otherwise reject it upfront.
+			DocumentV2 invalidProduct = documentSupport.convertJSONToDocument(DocumentModelConstants.PRODUCT_MODEL_NAME,
+				new StringReader("""
+					{"Product":{"name":"%s"}}
+					""".formatted(TOO_SHORT_PRODUCT_NAME)));
+			DocumentReference invalidProductDocRef = documentService
+				.create(invalidProduct, null, DocumentValidationStrategy.NO_VALIDATION, DocumentComputationStrategy.DEFAULT_CONFIGURATION)
+				.getMetadata().getDocRef();
+
+			String request = """
+				[{"jsonrpc":"2.0","id":"copyDocument","method":"COPY_DOCUMENT","params":{"docRef":"%s"}}]
+				""".formatted(invalidProductDocRef);
+
+			JsonRpc2Response response = sendRpcRequest(request).getFirst();
+
+			Assert.assertFalse(response.isSuccess());
+			JsonNode documentValidationResults = response.getError().getData().at("/extraDetails/documentValidationResults");
+			Assert.assertFalse(documentValidationResults.isMissingNode());
+		});
+	}
+
+	@Test(description = "Should leave error.data extraDetails absent for a relationship operation that raises no structured exception")
+	public void shouldLeaveRelationshipOperationErrorDataUnchanged() throws IOException {
+		JsonRpc2Response response = dispatchRpcRequestInternal("#invalidId.docRef").get(1);
+
+		Assert.assertFalse(response.isSuccess());
+		Assert.assertTrue(response.getError().getData().at("/extraDetails").isMissingNode());
+	}
+
+	@Test(description = "Should not include extraDetails when an InvalidInputException is raised via RPC")
+	public void shouldOmitExtraDetailsForInvalidInputException() throws IOException {
+		JsonRpc2Response response = dispatchRpcRequestInternal("#addProductDocument.invalidValuePath").get(1);
+
+		Assert.assertFalse(response.isSuccess());
+		Assert.assertTrue(response.getError().getData().at("/extraDetails").isMissingNode());
+	}
+
+	@Test(description = "Should include extraDetails with constraintName and modelName when a unique constraint is violated via RPC")
+	public void shouldIncludeUniqueConstraintDetailsInExtraDetails() throws IOException {
+		String request = """
+			[{"jsonrpc":"2.0","id":"addDocument","method":"ADD_DOCUMENT","params":{
+				"document":{"InsuranceClaimRoot":{"ClaimDetails":{"ClaimNumber":"CLAIM-UNIQUE-001"}}},
+				"documentModelName":"%s"
+			}}]
+			""".formatted(PROPERTY_CLAIM_MODEL);
+
+		JsonRpc2Response firstResponse = sendRpcRequest(request).getFirst();
+		Assert.assertTrue(firstResponse.isSuccess(), "First ADD_DOCUMENT must succeed");
+
+		JsonRpc2Response secondResponse = sendRpcRequest(request).getFirst();
+		Assert.assertFalse(secondResponse.isSuccess());
+		JsonNode extraDetails = secondResponse.getError().getData().at("/extraDetails");
+		Assert.assertFalse(extraDetails.isMissingNode());
+		Assert.assertEquals(extraDetails.path("constraintName").asText(), "uniqueByClaimNumber");
+		Assert.assertEquals(extraDetails.path("modelName").asText(), "InsuranceClaimSuper");
 	}
 }

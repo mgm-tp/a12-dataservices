@@ -78,36 +78,36 @@ title Compose Document Model AnonymizedBusinessPartnerCDM<BusinessPartner}>
 
 package "AnonymizedBusinessPartnerCDM<BusinessPartner>" as AnonymizedBusinessPartnerCDM <<Frame>> {
 	() "documentRoot" as AnonymizedBusinessPartnerCDMDocumentRoot
-	group('"BusinessPartnerRoot" as group_36405')
-	field('"Industry" as field_d6580 <<StringType>>')
-	group_36405 -- field_d6580
-	field('"StartOfRelationship" as field_663d2 <<DateType>>')
-	group_36405 -- field_663d2
-	field('"CustomerDiscount" as field_74a24 <<EnumerationType>>')
-	group_36405 -- field_74a24
+	group('"BusinessPartnerRoot" as AnonymizedBusinessPartnerCDM_group_36405')
+	field('"Industry" as AnonymizedBusinessPartnerCDM_field_d6580 <<StringType>>')
+	AnonymizedBusinessPartnerCDM_group_36405 -- AnonymizedBusinessPartnerCDM_field_d6580
+	field('"StartOfRelationship" as AnonymizedBusinessPartnerCDM_field_663d2 <<DateType>>')
+	AnonymizedBusinessPartnerCDM_group_36405 -- AnonymizedBusinessPartnerCDM_field_663d2
+	field('"CustomerDiscount" as AnonymizedBusinessPartnerCDM_field_74a24 <<EnumerationType>>')
+	AnonymizedBusinessPartnerCDM_group_36405 -- AnonymizedBusinessPartnerCDM_field_74a24
 
-	AnonymizedBusinessPartnerCDMDocumentRoot ||--o| "0..1" group_36405
+	AnonymizedBusinessPartnerCDMDocumentRoot ||--o| "0..1" AnonymizedBusinessPartnerCDM_group_36405
 
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1')
-	field('"docRef" as abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1169c
-	field('"modelReference" as abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cfb40
-	field('"modelVersion" as abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_17e3b
-	field('"creator" as abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cdaf9
-	field('"createdAt" as abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_65672
-	field('"modifier" as abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1fa32
-	field('"modifiedAt" as abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_5cd66
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1')
+	group('"__meta" as AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_8f4b1')
+	field('"docRef" as AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
+	AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_1169c
+	field('"modelReference" as AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
+	AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_cfb40
+	field('"modelVersion" as AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
+	AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_17e3b
+	field('"creator" as AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
+	AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_cdaf9
+	field('"createdAt" as AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
+	AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_65672
+	field('"modifier" as AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
+	AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_1fa32
+	field('"modifiedAt" as AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
+	AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 -- AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_field_5cd66
+	group('"extensions" as AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_4c9a1')
 
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
+	AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_4c9a1
 
-	AnonymizedBusinessPartnerCDMDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
+	AnonymizedBusinessPartnerCDMDocumentRoot ||--o| "0..1" AnonymizedBusinessPartnerCDM_abc6a6767a60488754aace2accb73824_group_8f4b1
 
 }
 @enduml

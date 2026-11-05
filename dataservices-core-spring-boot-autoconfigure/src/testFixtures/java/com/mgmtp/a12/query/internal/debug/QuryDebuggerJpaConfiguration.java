@@ -54,19 +54,15 @@ import com.mgmtp.a12.model.header.Header;
 public class QuryDebuggerJpaConfiguration {
 	@Bean ModelHeaderJpaRepository modelHeaderJpaRepository() {
 		return new ModelHeaderJpaRepository() {
-			@Override public List<Header> findByModelType(String modelType) {
-				return List.of();
-			}
-
-			@Override public List<String> findIdsByModelType(String modelType) {
-				return List.of();
-			}
-
 			@Override public List<Header> findAllByModelTypeIn(List<String> modelTypes) {
 				return List.of();
 			}
 
 			@Override public List<Header> findAllByIdIn(Collection<String> modelNames) {
+				return List.of();
+			}
+
+			@Override public List<ModelIdAndType> findAllIdsAndTypes() {
 				return List.of();
 			}
 
@@ -198,8 +194,8 @@ public class QuryDebuggerJpaConfiguration {
 				return 0;
 			}
 
-			@Override public ModelFieldEntity getByModelNameAndFieldName(String model, String path) {
-				return null;
+			@Override public List<FieldIdProjection> findFieldIdsByModelName(String modelName) {
+				return List.of();
 			}
 
 			@Override public void flush() {

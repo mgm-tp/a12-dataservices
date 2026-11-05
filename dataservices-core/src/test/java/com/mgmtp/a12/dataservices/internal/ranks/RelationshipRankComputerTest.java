@@ -36,7 +36,6 @@ import java.util.List;
 import java.util.Random;
 import java.util.stream.LongStream;
 
-import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -44,6 +43,7 @@ import org.testng.internal.collections.Pair;
 
 import com.mgmtp.a12.dataservices.relationship.internal.ranks.OutOfRanksException;
 import com.mgmtp.a12.dataservices.relationship.internal.ranks.RelationshipRankComputer;
+import com.mgmtp.a12.dataservices.relationship.rank.RankRange;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -56,10 +56,10 @@ public class RelationshipRankComputerTest {
 
 	@Test
 	public void insertAlwaysAtTheEnd() throws OutOfRanksException  {
-		List<String> ranks = new ArrayList<>(List.of(RelationshipRankComputer.computeRank(new ImmutablePair<>(null, null))));
+		List<String> ranks = new ArrayList<>(List.of(RelationshipRankComputer.computeRank(RankRange.UNBOUNDED)));
 		for (int i = 2; i < NUMBER_OF_INSERTS; i++) {
 			int insertAfter = ranks.size() - 1;
-			String nextRank = RelationshipRankComputer.computeRank(new ImmutablePair<>(ranks.get(insertAfter), null));
+			String nextRank = RelationshipRankComputer.computeRank(RankRange.after(ranks.get(insertAfter)));
 			ranks.add(nextRank);
 			//	logStateOfRanks(i, insertAfter, ranks);
 			assertThatListIsSorted(ranks);
@@ -68,9 +68,9 @@ public class RelationshipRankComputerTest {
 
 	@Test
 	public void insertAlwaysAtTheHead() throws OutOfRanksException {
-		List<String> ranks = new ArrayList<>(List.of(RelationshipRankComputer.computeRank(new ImmutablePair<>(null, null))));
+		List<String> ranks = new ArrayList<>(List.of(RelationshipRankComputer.computeRank(RankRange.UNBOUNDED)));
 		for (int i = 2; i < NUMBER_OF_INSERTS; i++) {
-			String nextRank = RelationshipRankComputer.computeRank(new ImmutablePair<>(null, ranks.getFirst()));
+			String nextRank = RelationshipRankComputer.computeRank(RankRange.before(ranks.getFirst()));
 			ranks.addFirst(nextRank);
 			//logStateOfRanks(i, 0, ranks);
 			assertThatListIsSorted(ranks);
@@ -80,17 +80,17 @@ public class RelationshipRankComputerTest {
 	@Test
 	public void testNewFirstOrder() throws OutOfRanksException {
 		Random randomGenerator = new Random();
-		List<String> ranks = new ArrayList<>(List.of(RelationshipRankComputer.computeRank(new ImmutablePair<>(null, null))));
-		ranks.add(RelationshipRankComputer.computeRank(new ImmutablePair<>(ranks.getFirst(), null)));
+		List<String> ranks = new ArrayList<>(List.of(RelationshipRankComputer.computeRank(RankRange.UNBOUNDED)));
+		ranks.add(RelationshipRankComputer.computeRank(RankRange.after(ranks.getFirst())));
 		for (int i = 0; i < NUMBER_OF_INSERTS; i++) {
 			int insertAfterIndex = randomGenerator.nextInt(ranks.size() - 1);
 			//	LOG.info(String.format("%d insert after %d position, rank size %d", i, insertAfterIndex, ranks.size()));
 			if (insertAfterIndex == 0) {
-				String newHead = RelationshipRankComputer.computeRank(new ImmutablePair<>(null, ranks.getFirst()));
+				String newHead = RelationshipRankComputer.computeRank(RankRange.before(ranks.getFirst()));
 				ranks.addFirst(newHead);
 			} else {
 				Pair<String, String> ranksFound = getRandomRanks(ranks, insertAfterIndex);
-				String nextRank = RelationshipRankComputer.computeRank(new ImmutablePair<>(ranksFound.first(), ranksFound.second()));
+				String nextRank = RelationshipRankComputer.computeRank(new RankRange(ranksFound.first(), ranksFound.second()));
 				ranks.add(insertAfterIndex + 1, nextRank);
 			}
 			//	logStateOfRanks(i, insertAfterIndex, ranks);

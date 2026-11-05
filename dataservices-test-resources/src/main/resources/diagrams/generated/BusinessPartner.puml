@@ -78,135 +78,135 @@ title Document Model BusinessPartner
 
 package "BusinessPartner" as BusinessPartner <<Frame>> {
 	() "documentRoot" as BusinessPartnerDocumentRoot
-	group('"BusinessPartnerRoot" as group_36405')
-	group('"Attachment" as G77')
-	field('"original_filename" as F21 <<StringType>>')
-	G77 -- F21
-	field('"internal_filename" as F22 <<StringType>>')
-	G77 -- F22
-	field('"content" as F23 <<StringType>>')
-	G77 -- F23
-	field('"attachment_id" as F24 <<StringType>>')
-	G77 -- F24
-	field('"size" as F25 <<NumberType>>')
-	G77 -- F25
-	field('"mime_type" as F26 <<StringType>>')
-	G77 -- F26
-	field('"category" as F27 <<StringType>>')
-	G77 -- F27
-	field('"description" as F28 <<StringType>>')
-	G77 -- F28
-	rule('"AttachmentInternalFilenameRequired" as R29') {
+	group('"BusinessPartnerRoot" as BusinessPartner_group_36405')
+	group('"Attachment" as BusinessPartner_G77')
+	field('"original_filename" as BusinessPartner_F21 <<StringType>>')
+	BusinessPartner_G77 -- BusinessPartner_F21
+	field('"internal_filename" as BusinessPartner_F22 <<StringType>>')
+	BusinessPartner_G77 -- BusinessPartner_F22
+	field('"content" as BusinessPartner_F23 <<StringType>>')
+	BusinessPartner_G77 -- BusinessPartner_F23
+	field('"attachment_id" as BusinessPartner_F24 <<StringType>>')
+	BusinessPartner_G77 -- BusinessPartner_F24
+	field('"size" as BusinessPartner_F25 <<NumberType>>')
+	BusinessPartner_G77 -- BusinessPartner_F25
+	field('"mime_type" as BusinessPartner_F26 <<StringType>>')
+	BusinessPartner_G77 -- BusinessPartner_F26
+	field('"category" as BusinessPartner_F27 <<StringType>>')
+	BusinessPartner_G77 -- BusinessPartner_F27
+	field('"description" as BusinessPartner_F28 <<StringType>>')
+	BusinessPartner_G77 -- BusinessPartner_F28
+	rule('"AttachmentInternalFilenameRequired" as BusinessPartner_R29') {
 }
-	G77 -- R29
-	rule('"AttachmentMimeTypeRequired" as R30') {
+	BusinessPartner_G77 -- BusinessPartner_R29
+	rule('"AttachmentMimeTypeRequired" as BusinessPartner_R30') {
 }
-	G77 -- R30
-	rule('"AttachmentIdOrContentFilled" as R31') {
+	BusinessPartner_G77 -- BusinessPartner_R30
+	rule('"AttachmentIdOrContentFilled" as BusinessPartner_R31') {
 }
-	G77 -- R31
-	rule('"SizeOfContentFilled" as R32') {
+	BusinessPartner_G77 -- BusinessPartner_R31
+	rule('"SizeOfContentFilled" as BusinessPartner_R32') {
 }
-	G77 -- R32
+	BusinessPartner_G77 -- BusinessPartner_R32
 
-	group_36405 ||--o{ "0..99" G77
-	group('"Employment" as G2')
-	field('"signingDateTime" as field_3fas7 <<DateTimeType>>')
-	G2 -- field_3fas7
-	field('"employedSince" as field_1dsf3 <<DateFragmentType>>')
-	G2 -- field_1dsf3
-	field('"employedTill" as field_9dne3 <<DateFragmentType>>')
-	G2 -- field_9dne3
-	field('"income" as field_3920 <<NumberType>>')
-	G2 -- field_3920
-	field('"tax" as field_1c326 <<NumberType>>')
-	G2 -- field_1c326
-	computation('"TaxComputation" as computation_8a180') {
+	BusinessPartner_group_36405 ||--o{ "0..99" BusinessPartner_G77
+	group('"Employment" as BusinessPartner_G2')
+	field('"signingDateTime" as BusinessPartner_field_3fas7 <<DateTimeType>>')
+	BusinessPartner_G2 -- BusinessPartner_field_3fas7
+	field('"employedSince" as BusinessPartner_field_1dsf3 <<DateFragmentType>>')
+	BusinessPartner_G2 -- BusinessPartner_field_1dsf3
+	field('"employedTill" as BusinessPartner_field_9dne3 <<DateFragmentType>>')
+	BusinessPartner_G2 -- BusinessPartner_field_9dne3
+	field('"income" as BusinessPartner_field_3920 <<NumberType>>')
+	BusinessPartner_G2 -- BusinessPartner_field_3920
+	field('"tax" as BusinessPartner_field_1c326 <<NumberType>>')
+	BusinessPartner_G2 -- BusinessPartner_field_1c326
+	computation('"TaxComputation" as BusinessPartner_computation_8a180') {
 computes: ../tax
 }
-	G2 -- computation_8a180
-	field('"role" as field_d1240 <<StringType>>')
-	G2 -- field_d1240
-	field('"currentlyEmployed" as field_8d31 <<BooleanType>>')
-	G2 -- field_8d31
+	BusinessPartner_G2 -- BusinessPartner_computation_8a180
+	field('"role" as BusinessPartner_field_d1240 <<StringType>>')
+	BusinessPartner_G2 -- BusinessPartner_field_d1240
+	field('"currentlyEmployed" as BusinessPartner_field_8d31 <<BooleanType>>')
+	BusinessPartner_G2 -- BusinessPartner_field_8d31
 
-	group_36405 ||--o| "0..1" G2
-	group('"Offer" as G3')
-	field('"Discount" as field_75g24 <<EnumerationType>>')
-	G3 -- field_75g24
-	field('"ValidityPeriod" as field_3dfe0 <<DateRangeType>>')
-	G3 -- field_3dfe0
+	BusinessPartner_group_36405 ||--o| "0..1" BusinessPartner_G2
+	group('"Offer" as BusinessPartner_G3')
+	field('"Discount" as BusinessPartner_field_75g24 <<EnumerationType>>')
+	BusinessPartner_G3 -- BusinessPartner_field_75g24
+	field('"ValidityPeriod" as BusinessPartner_field_3dfe0 <<DateRangeType>>')
+	BusinessPartner_G3 -- BusinessPartner_field_3dfe0
 
-	group_36405 ||--o| "0..1" G3
-	field('"accountNumber" as field_5dsk4 <<NumberType>>')
-	group_36405 -- field_5dsk4
-	field('"birthday" as field_8dje9 <<DateType>>')
-	group_36405 -- field_8dje9
-	field('"Name" as field_fe6b2 <<StringType>>')
-	group_36405 -- field_fe6b2
-	rule('"NameFilled" as R33') {
+	BusinessPartner_group_36405 ||--o| "0..1" BusinessPartner_G3
+	field('"accountNumber" as BusinessPartner_field_5dsk4 <<NumberType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_5dsk4
+	field('"birthday" as BusinessPartner_field_8dje9 <<DateType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_8dje9
+	field('"Name" as BusinessPartner_field_fe6b2 <<StringType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_fe6b2
+	rule('"NameFilled" as BusinessPartner_R33') {
 }
-	group_36405 -- R33
-	field('"Industry" as field_d6580 <<EnumerationType>>')
-	group_36405 -- field_d6580
-	rule('"IndustryFilled" as R34') {
+	BusinessPartner_group_36405 -- BusinessPartner_R33
+	field('"Industry" as BusinessPartner_field_d6580 <<EnumerationType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_d6580
+	rule('"IndustryFilled" as BusinessPartner_R34') {
 }
-	group_36405 -- R34
-	field('"role" as field_d9400 <<StringType>>')
-	group_36405 -- field_d9400
-	field('"income" as field_d3100 <<NumberType>>')
-	group_36405 -- field_d3100
-	field('"EndOfRelationship" as field_663d3 <<DateTimeType>>')
-	group_36405 -- field_663d3
-	field('"TimeOfContractSignature" as field_663d5 <<TimeType>>')
-	group_36405 -- field_663d5
-	field('"ApproximateOfferDate" as F17 <<DateFragmentType>>')
-	group_36405 -- F17
-	field('"PremiumPartner" as F16 <<ConfirmType>>')
-	group_36405 -- F16
-	field('"StartOfRelationship" as field_663d2 <<DateType>>')
-	group_36405 -- field_663d2
-	field('"CustomerDiscount" as field_74a24 <<EnumerationType>>')
-	group_36405 -- field_74a24
-	rule('"CustomerDiscountFilled" as R35') {
+	BusinessPartner_group_36405 -- BusinessPartner_R34
+	field('"role" as BusinessPartner_field_d9400 <<StringType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_d9400
+	field('"income" as BusinessPartner_field_d3100 <<NumberType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_d3100
+	field('"EndOfRelationship" as BusinessPartner_field_663d3 <<DateTimeType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_663d3
+	field('"TimeOfContractSignature" as BusinessPartner_field_663d5 <<TimeType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_663d5
+	field('"ApproximateOfferDate" as BusinessPartner_F17 <<DateFragmentType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_F17
+	field('"PremiumPartner" as BusinessPartner_F16 <<ConfirmType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_F16
+	field('"StartOfRelationship" as BusinessPartner_field_663d2 <<DateType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_663d2
+	field('"CustomerDiscount" as BusinessPartner_field_74a24 <<EnumerationType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_74a24
+	rule('"CustomerDiscountFilled" as BusinessPartner_R35') {
 }
-	group_36405 -- R35
-	field('"PersonOrEntity" as field_31565 <<StringType>>')
-	group_36405 -- field_31565
-	group('"SubtypeGroup" as group_9f975')
-	field('"Company" as field_02492 <<StringType>>')
-	group_9f975 -- field_02492
-	computation('"PersonComp" as computation_e499e') {
+	BusinessPartner_group_36405 -- BusinessPartner_R35
+	field('"PersonOrEntity" as BusinessPartner_field_31565 <<StringType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_31565
+	group('"SubtypeGroup" as BusinessPartner_group_9f975')
+	field('"Company" as BusinessPartner_field_02492 <<StringType>>')
+	BusinessPartner_group_9f975 -- BusinessPartner_field_02492
+	computation('"PersonComp" as BusinessPartner_computation_e499e') {
 computes: ../../PersonOrEntity
 }
-	group_9f975 -- computation_e499e
+	BusinessPartner_group_9f975 -- BusinessPartner_computation_e499e
 
-	group_36405 ||--o| "0..1" group_9f975
-	field('"Notes" as field_e07c3 <<StringType>>')
-	group_36405 -- field_e07c3
+	BusinessPartner_group_36405 ||--o| "0..1" BusinessPartner_group_9f975
+	field('"Notes" as BusinessPartner_field_e07c3 <<StringType>>')
+	BusinessPartner_group_36405 -- BusinessPartner_field_e07c3
 
-	BusinessPartnerDocumentRoot ||--o| "0..1" group_36405
+	BusinessPartnerDocumentRoot ||--o| "0..1" BusinessPartner_group_36405
 
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1')
-	field('"docRef" as abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1169c
-	field('"modelReference" as abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cfb40
-	field('"modelVersion" as abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_17e3b
-	field('"creator" as abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cdaf9
-	field('"createdAt" as abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_65672
-	field('"modifier" as abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1fa32
-	field('"modifiedAt" as abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_5cd66
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1')
+	group('"__meta" as BusinessPartner_abc6a6767a60488754aace2accb73824_group_8f4b1')
+	field('"docRef" as BusinessPartner_abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
+	BusinessPartner_abc6a6767a60488754aace2accb73824_group_8f4b1 -- BusinessPartner_abc6a6767a60488754aace2accb73824_field_1169c
+	field('"modelReference" as BusinessPartner_abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
+	BusinessPartner_abc6a6767a60488754aace2accb73824_group_8f4b1 -- BusinessPartner_abc6a6767a60488754aace2accb73824_field_cfb40
+	field('"modelVersion" as BusinessPartner_abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
+	BusinessPartner_abc6a6767a60488754aace2accb73824_group_8f4b1 -- BusinessPartner_abc6a6767a60488754aace2accb73824_field_17e3b
+	field('"creator" as BusinessPartner_abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
+	BusinessPartner_abc6a6767a60488754aace2accb73824_group_8f4b1 -- BusinessPartner_abc6a6767a60488754aace2accb73824_field_cdaf9
+	field('"createdAt" as BusinessPartner_abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
+	BusinessPartner_abc6a6767a60488754aace2accb73824_group_8f4b1 -- BusinessPartner_abc6a6767a60488754aace2accb73824_field_65672
+	field('"modifier" as BusinessPartner_abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
+	BusinessPartner_abc6a6767a60488754aace2accb73824_group_8f4b1 -- BusinessPartner_abc6a6767a60488754aace2accb73824_field_1fa32
+	field('"modifiedAt" as BusinessPartner_abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
+	BusinessPartner_abc6a6767a60488754aace2accb73824_group_8f4b1 -- BusinessPartner_abc6a6767a60488754aace2accb73824_field_5cd66
+	group('"extensions" as BusinessPartner_abc6a6767a60488754aace2accb73824_group_4c9a1')
 
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
+	BusinessPartner_abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" BusinessPartner_abc6a6767a60488754aace2accb73824_group_4c9a1
 
-	BusinessPartnerDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
+	BusinessPartnerDocumentRoot ||--o| "0..1" BusinessPartner_abc6a6767a60488754aace2accb73824_group_8f4b1
 
 }
 @enduml

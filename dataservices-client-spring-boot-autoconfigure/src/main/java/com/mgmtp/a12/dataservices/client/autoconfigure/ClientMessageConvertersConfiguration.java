@@ -46,11 +46,11 @@ import com.mgmtp.a12.dataservices.client.ZipMessageConverter;
  *
  * This configuration is intentionally separate from {@link ClientAutoConfiguration} to break a
  * circular dependency: `ClientAutoConfiguration` depends on `RestPostConnector` (from
- * `RestServerConnectorAutoConfiguration`), which injects `Optional<List<HttpMessageConverter<?>>>`
+ * `RestServerConnectorAutoConfiguration`), which injects an optional list of `HttpMessageConverter` beans
  * before its `@PostConstruct` runs.
  *
  * `ZipMessageConverter` is NOT a Spring bean (no `@Service`) to prevent auto-collection
- * interference: if Spring collected individual `HttpMessageConverter<?>` beans, the connector
+ * interference: if Spring collected individual `HttpMessageConverter` beans, the connector
  * would receive only those and skip `registerDefaults()`, losing all standard converters.
  *
  * The registered converters are:

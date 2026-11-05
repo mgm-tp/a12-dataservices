@@ -78,44 +78,44 @@ title Document Model CoInsuredAdditionalFields
 
 package "CoInsuredAdditionalFields" as CoInsuredAdditionalFields <<Frame>> {
 	() "documentRoot" as CoInsuredAdditionalFieldsDocumentRoot
-	group('"CoInsuredRoot" as group_3cab4')
-	field('"Name" as field_aa07e <<StringType>>')
-	group_3cab4 -- field_aa07e
-	field('"ID" as field_d5f5f <<StringType>>')
-	group_3cab4 -- field_d5f5f
-	field('"Role" as field_d6580 <<EnumerationType>>')
-	group_3cab4 -- field_d6580
-	field('"Percentage" as field_142e3 <<NumberType>>')
-	group_3cab4 -- field_142e3
-	field('"SigningDate" as field_2e8e0 <<DateType>>')
-	group_3cab4 -- field_2e8e0
-	computation('"AddID" as computation_65146') {
+	group('"CoInsuredRoot" as CoInsuredAdditionalFields_group_3cab4')
+	field('"Name" as CoInsuredAdditionalFields_field_aa07e <<StringType>>')
+	CoInsuredAdditionalFields_group_3cab4 -- CoInsuredAdditionalFields_field_aa07e
+	field('"ID" as CoInsuredAdditionalFields_field_d5f5f <<StringType>>')
+	CoInsuredAdditionalFields_group_3cab4 -- CoInsuredAdditionalFields_field_d5f5f
+	field('"Role" as CoInsuredAdditionalFields_field_d6580 <<EnumerationType>>')
+	CoInsuredAdditionalFields_group_3cab4 -- CoInsuredAdditionalFields_field_d6580
+	field('"Percentage" as CoInsuredAdditionalFields_field_142e3 <<NumberType>>')
+	CoInsuredAdditionalFields_group_3cab4 -- CoInsuredAdditionalFields_field_142e3
+	field('"SigningDate" as CoInsuredAdditionalFields_field_2e8e0 <<DateType>>')
+	CoInsuredAdditionalFields_group_3cab4 -- CoInsuredAdditionalFields_field_2e8e0
+	computation('"AddID" as CoInsuredAdditionalFields_computation_65146') {
 computes: ../ID
 }
-	group_3cab4 -- computation_65146
+	CoInsuredAdditionalFields_group_3cab4 -- CoInsuredAdditionalFields_computation_65146
 
-	CoInsuredAdditionalFieldsDocumentRoot ||--o| "0..1" group_3cab4
+	CoInsuredAdditionalFieldsDocumentRoot ||--o| "0..1" CoInsuredAdditionalFields_group_3cab4
 
-	group('"__meta" as abc6a6767a60488754aace2accb73824_group_8f4b1')
-	field('"docRef" as abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1169c
-	field('"modelReference" as abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cfb40
-	field('"modelVersion" as abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_17e3b
-	field('"creator" as abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_cdaf9
-	field('"createdAt" as abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_65672
-	field('"modifier" as abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_1fa32
-	field('"modifiedAt" as abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
-	abc6a6767a60488754aace2accb73824_group_8f4b1 -- abc6a6767a60488754aace2accb73824_field_5cd66
-	group('"extensions" as abc6a6767a60488754aace2accb73824_group_4c9a1')
+	group('"__meta" as CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1')
+	field('"docRef" as CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_1169c <<StringType>>')
+	CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_1169c
+	field('"modelReference" as CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_cfb40 <<StringType>>')
+	CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_cfb40
+	field('"modelVersion" as CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_17e3b <<StringType>>')
+	CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_17e3b
+	field('"creator" as CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_cdaf9 <<StringType>>')
+	CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_cdaf9
+	field('"createdAt" as CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_65672 <<DateTimeType>>')
+	CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_65672
+	field('"modifier" as CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_1fa32 <<StringType>>')
+	CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_1fa32
+	field('"modifiedAt" as CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_5cd66 <<DateTimeType>>')
+	CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 -- CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_field_5cd66
+	group('"extensions" as CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_4c9a1')
 
-	abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_4c9a1
+	CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1 ||--o| "0..1" CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_4c9a1
 
-	CoInsuredAdditionalFieldsDocumentRoot ||--o| "0..1" abc6a6767a60488754aace2accb73824_group_8f4b1
+	CoInsuredAdditionalFieldsDocumentRoot ||--o| "0..1" CoInsuredAdditionalFields_abc6a6767a60488754aace2accb73824_group_8f4b1
 
 }
 @enduml

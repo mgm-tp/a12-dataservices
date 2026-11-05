@@ -32,6 +32,8 @@
 package com.mgmtp.a12.dataservices.relationship.validation;
 
 import com.mgmtp.a12.dataservices.document.DocumentReference;
+import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
+import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 
 /**
@@ -61,4 +63,50 @@ public interface RelationshipValidationSupport {
 	 *         if the link descriptor is structurally invalid
 	 */
 	void validateLink(LinkDescriptor linkDescriptor, DocumentReference linkDocRef);
+
+	/**
+	 * Validates the structural characteristics of a link descriptor, such as the number of
+	 * entities it defines and the validity of each entity's role.
+	 *
+	 * The default implementation performs no validation.
+	 *
+	 * @param linkDescriptor the descriptor of the link to validate; must not be `null`
+	 * @throws com.mgmtp.a12.dataservices.relationship.exception.RelationshipInvalidLinkException
+	 *         if the link descriptor does not define exactly two entities
+	 * @throws com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkEntityInvalidException
+	 *         if an entity's role is blank or its document reference is `null`
+	 */
+	default void validateLinkCharacteristic(LinkDescriptor linkDescriptor) {
+	}
+
+	/**
+	 * Validates that an existing relationship link matches the relationship model and roles
+	 * defined by a link descriptor.
+	 *
+	 * The default implementation performs no validation.
+	 *
+	 * @param relationshipLink the existing relationship link to validate; must not be `null`
+	 * @param linkDescriptor   the descriptor the link is expected to match; must not be `null`
+	 * @throws com.mgmtp.a12.dataservices.relationship.exception.RelationshipModelMismatchException
+	 *         if the link's relationship model differs from the descriptor's
+	 * @throws com.mgmtp.a12.dataservices.relationship.exception.RelationshipRoleMismatchException
+	 *         if a role/document reference combination defined in the descriptor is not present
+	 *         in the link
+	 */
+	default void validateLink(RelationshipLink relationshipLink, LinkDescriptor linkDescriptor) {
+	}
+
+	/**
+	 * Validates that a link document is present or absent as required by the relationship model.
+	 *
+	 * The default implementation performs no validation.
+	 *
+	 * @param linkDocument the link document identifier to validate; may be blank
+	 * @param model        the relationship model that determines whether a link document is
+	 *                     required; must not be `null`
+	 * @throws com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkDocumentMissingException
+	 *         if the model requires a link document but none is given
+	 */
+	default void validateLinkDocument(String linkDocument, RelationshipModel model) {
+	}
 }

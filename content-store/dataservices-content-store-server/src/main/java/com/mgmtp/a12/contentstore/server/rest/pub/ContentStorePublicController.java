@@ -55,6 +55,7 @@ import com.mgmtp.a12.contentstore.configuration.ContentStoreProperties;
 import com.mgmtp.a12.contentstore.content.ContentStream;
 import com.mgmtp.a12.contentstore.server.rest.RestConstants;
 import com.mgmtp.a12.contentstore.service.ContentStoreService;
+import com.mgmtp.a12.dataservices.common.content.CustomHeaders;
 import com.mgmtp.a12.dataservices.common.exception.UnexpectedException;
 
 import lombok.RequiredArgsConstructor;
@@ -82,6 +83,8 @@ import lombok.RequiredArgsConstructor;
 	 * @param cacheDuration The duration of cache config in seconds and 0 is disabled cache, negative number is maximum cache duration - 2147483647 seconds. Default value can be configure through key `mgmtp.a12.dataservices.contentstore.cache.timeout`.
 	 * @return {@link ResponseEntity#ok()} in case of success. Response body is {@link InputStreamResource}.
 	 * @responseSuccess 200 OK:: File is ready to be downloaded.
+	 * @note If the content carries custom headers, those headers are added to the response and overwrite
+	 * `Content-Type`, `Content-Disposition` and `Cache-Control` when a custom header uses one of those names.
 	 * @title Get Content
 	 */
 	@GetMapping(RestConstants.ID)
@@ -101,16 +104,28 @@ import lombok.RequiredArgsConstructor;
 		int cacheDuration) {
 		try (InputStream inputStream = inputStreamSupplier.get()) {
 			HttpHeaders responseHeaders = new HttpHeaders();
+			responseHeaders.setContentType(MediaType.parseMediaType(content.getContentType()));
 			responseHeaders.setContentDisposition(ContentDisposition.attachment().filename(filename).build());
+			responseHeaders.setCacheControl(makeCacheControl(content.isPublic(), cacheDuration));
+			applyCustomHeaders(responseHeaders, content.getCustomHeaders());
 
 			return ResponseEntity.ok()
-				.contentType(MediaType.parseMediaType(content.getContentType()))
 				.headers(responseHeaders)
-				.cacheControl(makeCacheControl(content.isPublic(), cacheDuration))
 				.body(new InputStreamResource(inputStream));
 		} catch (IOException e) {
 			throw new UnexpectedException(e.getMessage()).withAnonymityMessage("Response entity creation failed.");
 		}
+	}
+
+	/**
+	 * Writes the custom headers of a content onto the response. A name the content carries drops the built-in
+	 * header of that name first, then every header of the content is written as its own field - so a content
+	 * carrying a name twice produces that header twice, while `Content-Type`, `Content-Disposition` and
+	 * `Cache-Control` are replaced rather than duplicated.
+	 */
+	private static void applyCustomHeaders(HttpHeaders responseHeaders, String customHeaders) {
+		CustomHeaders.forEach(customHeaders, (name, value) -> responseHeaders.remove(name));
+		CustomHeaders.forEach(customHeaders, responseHeaders::add);
 	}
 
 	private static CacheControl makeCacheControl(boolean isPublic, int cacheDuration) {

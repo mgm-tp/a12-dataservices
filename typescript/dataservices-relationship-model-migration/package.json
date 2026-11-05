@@ -1,6 +1,6 @@
 {
 	"name": "@com.mgmtp.a12.dataservices/dataservices-relationship-model-migration",
-	"version": "39.0.3",
+	"version": "39.1.1",
 	"description": "Relationship Model Migration Tool",
 	"license": "(EUPL-1.2 OR LicenseRef-commercial)",
 	"author": "mgm technology partners",
@@ -20,7 +20,7 @@
 		"licenses"
 	],
 	"scripts": {
-		"clean": "rimraf ./lib ./package-lock.json ./target",
+		"clean": "rimraf ./lib ./target",
 		"start": "tsc --watch --preserveWatchOutput",
 		"compile": "migration-tool-utils compile",
 		"initialize": "node --run format",
@@ -65,16 +65,16 @@
 		"usePathForSuiteName": "true"
 	},
 	"dependencies": {
-		"@com.mgmtp.a12.migrationtool/migrationtool-core": "3.0.1",
-		"@com.mgmtp.a12.base/base-model-api": "30.0.2"
+		"@com.mgmtp.a12.migrationtool/migrationtool-core": "3.0.2",
+		"@com.mgmtp.a12.base/base-model-api": "30.1.1"
 	},
 	"devDependencies": {
-		"@com.mgmtp.a12.base/base-model-api": "30.0.2",
+		"@com.mgmtp.a12.base/base-model-api": "30.1.1",
 		"@com.mgmtp.a12.devtools/tsconfig": "2.0.1",
 		"@com.mgmtp.a12.devtools/eslint-config": "3.1.2",
 		"@com.mgmtp.a12.devtools/prettier-config": "^1.0.0",
-		"@com.mgmtp.a12.migrationtool/migrationtool-utils": "3.0.1",
-		"@com.mgmtp.a12.utils/utils-localization": "^8.0.2",
+		"@com.mgmtp.a12.migrationtool/migrationtool-utils": "3.0.2",
+		"@com.mgmtp.a12.utils/utils-localization": "8.1.0",
 		"@cyclonedx/cyclonedx-npm": "^4.1.2",
 		"@swc/core": "^1.11.13",
 		"@swc/jest": "^0.2.37",

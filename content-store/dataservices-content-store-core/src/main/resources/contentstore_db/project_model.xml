@@ -17,6 +17,7 @@
 	<include file="schema/36.0.0/model.xml" relativeToChangelogFile="true" />
 	<include file="schema/36.1.0/model.xml" relativeToChangelogFile="true" />
 	<include file="schema/37.0.0/model.xml" relativeToChangelogFile="true" />
+	<include file="schema/39.0.0/model.xml" relativeToChangelogFile="true" />
 
 	<!-- include file="org/quartz/impl/jdbcjobstore/liquibase.quartz.init.xml" relativeToChangelogFile="false" / -->
 

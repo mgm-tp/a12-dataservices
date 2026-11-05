@@ -86,7 +86,7 @@ public class KernelTestSupport {
 	private final IDocumentRtService rtService = spy(new DocumentRtServiceFactory(documentModelResolver)
 		.createDocumentRtService(new DataServicesDocumentDynamicServiceConfig(new DataServicesModelCodeCache())));
 	private final KernelDocumentService kernelDocumentService = spy(new KernelDocumentService(false, Collections.emptyList(),
-		Collections.emptyList(), Collections.emptyList(),
+		null, null,
 		Collections.emptyList(), List.of(DocumentModelConstants.CONTRACT_CDM_MODEL),
 		rtService, documentModelResolver, false));
 

@@ -91,5 +91,19 @@ import lombok.Data;
 		 * @default (empty)
 		 */
 		private String basePrefix;
+
+		/**
+		 * Limit of the size of the custom headers of a single content (value is case-insensitive),
+		 * checked before the content is uploaded to a standalone Content Store.
+		 * The limit is applied to the UTF-8 bytes of the multi-line string of the custom headers, which is the same
+		 * quantity the Content Store applies its own `mgmtp.a12.dataservices.contentstore.custom-headers.limit-size`
+		 * to. Both properties must be kept in sync; if this one is higher, oversized headers are rejected by the
+		 * Content Store instead, with a less specific error message.
+		 * Acceptable configuration unit is: Kb(Kilobytes), Mb(Megabytes), Gb(Gigabytes).
+		 *
+		 * @default `4 KiB`
+		 * @example `4 KiB` limits the custom headers of a content to 4 Kilobytes.
+		 */
+		private String customHeadersLimitSize = "4 KiB";
 	}
 }

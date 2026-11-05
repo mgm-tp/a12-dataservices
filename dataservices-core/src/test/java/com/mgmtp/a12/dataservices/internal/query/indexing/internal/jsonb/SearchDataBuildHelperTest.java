@@ -32,10 +32,12 @@
 package com.mgmtp.a12.dataservices.internal.query.indexing.internal.jsonb;
 
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 
 import org.apache.commons.io.IOUtils;
+import org.springframework.core.io.ClassPathResource;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -45,6 +47,8 @@ import com.mgmtp.a12.dataservices.utils.internal.DocumentModelUtils;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
 import com.mgmtp.a12.kernel.md.model.api.services.IDocumentModelSearchService;
+
+import static org.testng.Assert.assertTrue;
 
 public class SearchDataBuildHelperTest extends AbstractDataServicesCoreTest {
 
@@ -58,7 +62,7 @@ public class SearchDataBuildHelperTest extends AbstractDataServicesCoreTest {
 		IDocumentModel documentModel = documentModelUtils.deserializeDocumentModel(modelJson);
 		DocumentV2 docV2 = documentSupport.convertJSONToDocument(documentModel.getContent().getDocumentModelInfo().getName(), new StringReader(documentJson));
 		IDocumentModelSearchService searchService = documentModelServiceFactory.createDocumentModelSearchService(documentModel);
-		String data = SearchDataBuildHelper.buildSearchData(searchService, docV2);
+		String data = SearchDataBuildHelper.buildSearchIndexData(searchService, docV2).searchData();
 		System.out.println(data.replaceAll("~/", "~\n/"));
 
 		Assert.assertTrue(data.contains("/ContractRoot/ContractName~Intelligent Marble Shirt~"));
@@ -88,6 +92,31 @@ public class SearchDataBuildHelperTest extends AbstractDataServicesCoreTest {
 		Assert.assertTrue(data.contains("/ContractRoot/ChangeLog/Description~Third description~"));
 		Assert.assertTrue(data.contains("/ContractRoot/ChangeLog/User~Zaphod~"));
 		Assert.assertTrue(data.contains("/ContractRoot/ChangeLog/User~Tricia~"));
+	}
+
+	@Test(description = "Should index localized enum labels when enum type is declared via a TypeDefType")
+	public void shouldIndexEnumLabelsWhenEnumTypeIsDeclaredViaTypeDef() throws IOException {
+		// Given: Contract model whose Status field uses a TypeDefType referencing a separate EnumerationType (StatusType).
+		// The document has Status="approved" in ChangeLog[0] and Status="reviewed" in nested Changes/SubChanges.
+		IDocumentModelSearchService documentModelSearchService = documentModelServiceFactory.createDocumentModelSearchService(
+			documentModelResolver.getDocumentModelById("Contract"));
+
+		DocumentV2 doc = documentV2Serializer.deserializeV2(
+			new InputStreamReader(new ClassPathResource("/document/Contract_document.json").getInputStream()),
+			"Contract",
+			documentJsonDeserializationConfig,
+			n -> {});
+
+		// When
+		String enumJson = SearchDataBuildHelper.buildSearchIndexData(documentModelSearchService, doc).enumValuesJson();
+
+		// Then: TypeDefType-backed Status="approved" must be indexed with its localized label
+		assertTrue(enumJson.contains("accepted"),
+			"TypeDefType enum 'Status'='approved' must produce en label 'accepted' in the search index JSON, but got: " + enumJson);
+
+		// And: inline enum Type="Liability" must still be indexed correctly (regression guard)
+		assertTrue(enumJson.contains("Liability Insurance"),
+			"Inline enum 'Type'='Liability' must produce en label 'Liability Insurance' in the search index JSON, but got: " + enumJson);
 	}
 
 }

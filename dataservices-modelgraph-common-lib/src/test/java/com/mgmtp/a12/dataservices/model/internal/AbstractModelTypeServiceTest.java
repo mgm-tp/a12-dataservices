@@ -32,6 +32,7 @@
 package com.mgmtp.a12.dataservices.model.internal;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -188,6 +189,27 @@ public class AbstractModelTypeServiceTest {
 
 		// Then - all subtypes in the chain are returned
 		Assert.assertEquals(result, Set.of("ModelB", "ModelC", "ModelD"));
+	}
+
+	@Test(description = "Subtype computation is order-independent")
+	public void shouldComputeSameSubtypesWhenHeaderOrderVaries() {
+		List<Header> forwardHeaders = List.of(
+			makeHeader("ModelA", "subTypes", "ModelB"),
+			makeHeader("ModelB", "subTypes", "ModelC"),
+			makeHeader("ModelC", null, null));
+		List<Header> reverseHeaders = new ArrayList<>(forwardHeaders);
+		Collections.reverse(reverseHeaders);
+
+		when(modelPermissionEvaluator.hasModelReadPermission("ModelB")).thenReturn(true);
+		when(modelPermissionEvaluator.hasModelReadPermission("ModelC")).thenReturn(true);
+
+		when(modelService.findAllHeadersByType(ModelConstants.DOCUMENT_MODEL_TYPE)).thenReturn(forwardHeaders);
+		Set<String> forwardResult = service.findAllSubtypes("ModelA");
+
+		when(modelService.findAllHeadersByType(ModelConstants.DOCUMENT_MODEL_TYPE)).thenReturn(reverseHeaders);
+		Set<String> reverseResult = service.findAllSubtypes("ModelA");
+
+		Assert.assertEquals(reverseResult, forwardResult);
 	}
 
 	private SimpleTestHeader makeHeader(String id, String annotationName, String annotationValue) {

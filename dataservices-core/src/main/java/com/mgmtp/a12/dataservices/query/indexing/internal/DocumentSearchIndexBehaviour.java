@@ -217,16 +217,17 @@ public class DocumentSearchIndexBehaviour extends AbstractIndexBehavior {
 		documentWithOriginalValues[0].traverse(new IDocumentV2Visitor() {
 			@Override public void visitField(DocumentPointer pointerRelativeToBase, FieldInstanceV2 field) {
 				IDocumentV2Visitor.super.visitField(pointerRelativeToBase, field);
-				if (!isIndexable(documentModelSearchService, pointerRelativeToBase)) {
+				String fullName = pointerRelativeToBase.fullName();
+				if (!isIndexable(documentModelSearchService, fullName)) {
 					documentWithOriginalValues[0] = documentWithOriginalValues[0].withFieldRemoved(pointerRelativeToBase);
 				} else {
 					searchableDocumentUpdates.add(UpdateAction.putFieldValue(pointerRelativeToBase, field.value()));
 					DocumentReference documentReference = originalDocument.getMetadata().getDocRef();
 
 					if (!customizeFieldForSearch(documentFieldEntities, documentModelSearchService, fieldTypeIdProvider, documentReference, field,
-						pointerRelativeToBase)) {
+						pointerRelativeToBase, fullName)) {
 						addFieldsForSearch(documentFieldEntities, documentModelSearchService, fieldTypeIdProvider, documentReference, field,
-							pointerRelativeToBase);
+							pointerRelativeToBase, fullName);
 					}
 				}
 			}
@@ -247,16 +248,17 @@ public class DocumentSearchIndexBehaviour extends AbstractIndexBehavior {
 	 * @param documentReference the document reference
 	 * @param field the field instance
 	 * @param pointerRelativeToBase the document pointer relative to the base document
+	 * @param fullName the pre-computed `pointerRelativeToBase.fullName()`, to avoid recomputing it
 	 */
 	private void addFieldsForSearch(List<DocumentFieldEntity> documentFieldEntities, IDocumentModelSearchService documentModelSearchService,
 		BiFunction<String, String, Long> fieldTypeIdProvider, DocumentReference documentReference, FieldInstanceV2 field,
-		DocumentPointer pointerRelativeToBase) {
+		DocumentPointer pointerRelativeToBase, String fullName) {
 
-		DocumentSearchIndexHelper.getIFieldTypeIfRangeAware(documentModelSearchService, pointerRelativeToBase.fullName())
+		DocumentSearchIndexHelper.getIFieldTypeIfRangeAware(documentModelSearchService, fullName)
 			.ifPresent(fieldType -> {
 					if (field.value() != null) {
 						DocumentFieldEntity coreEntity = makeFieldEntity(documentReference, fieldType, field.value(), fieldTypeIdProvider,
-							pointerRelativeToBase);
+							pointerRelativeToBase, fullName);
 						if (coreEntity != null) {
 							documentFieldEntities.add(coreEntity);
 						}
@@ -278,16 +280,17 @@ public class DocumentSearchIndexBehaviour extends AbstractIndexBehavior {
 	 * @param documentReference the document reference
 	 * @param field the field instance to customize
 	 * @param pointerRelativeToBase the document pointer relative to the base document
+	 * @param fullName the pre-computed `pointerRelativeToBase.fullName()`, to avoid recomputing it
 	 * @return true if core field indexing should be skipped, false otherwise
 	 */
 	private boolean customizeFieldForSearch(List<DocumentFieldEntity> documentFieldEntities, IDocumentModelSearchService documentModelSearchService,
 		BiFunction<String, String, Long> fieldTypeIdProvider, DocumentReference documentReference, FieldInstanceV2 field,
-		DocumentPointer pointerRelativeToBase) {
+		DocumentPointer pointerRelativeToBase, String fullName) {
 
 		return Optional.of(documentModelSearchService)
 			.filter(x -> field.value() != null)
 			.filter(x -> searchCustomizerRegistry.hasCustomizers())
-			.flatMap(s -> s.getByPath(pointerRelativeToBase.fullName()))
+			.flatMap(s -> s.getByPath(fullName))
 			.filter(IField.class::isInstance)
 			.map(IField.class::cast)
 			.map(iField -> customizeFieldForSearch(documentFieldEntities, documentModelSearchService, fieldTypeIdProvider, documentReference, field,
@@ -308,17 +311,20 @@ public class DocumentSearchIndexBehaviour extends AbstractIndexBehavior {
 	private DocumentSearchEntity makeDocumentSearchEntity(DataServicesDocument dataServicesDocument,
 		IDocumentModelSearchService documentModelSearchService, Pair<DocumentV2, DocumentV2> searchDocuments, String modelName) {
 
+		SearchDataBuildHelper.SearchIndexData searchIndexData = SearchDataBuildHelper.buildSearchIndexData(documentModelSearchService,
+			searchDocuments.getLeft());
+
 		return DocumentSearchEntity.builder()
 			.docRef(dataServicesDocument.getMetadata().getDocRef().toString())
 			.modelName(dataServicesDocument.getMetadata().getDocumentModelReference())
 			.originalValue(serializeDocument(searchDocuments.getRight()))
-			.searchData(prepareSearchDataColumn(documentModelSearchService, searchDocuments.getLeft(), modelName))
-			.value(DocumentSearchIndexHelper.prepareSearchableJsonOfEnums(documentModelSearchService, searchDocuments.getLeft()))
+			.searchData(customizeSearchDataColumn(documentModelSearchService, searchDocuments.getLeft(), modelName, searchIndexData.searchData()))
+			.value(searchIndexData.enumValuesJson())
 			.build();
 	}
 
-	private String prepareSearchDataColumn(IDocumentModelSearchService documentModelSearchService, DocumentV2 indexableDocument, String modelName) {
-		String baseSearchData = SearchDataBuildHelper.buildSearchData(documentModelSearchService, indexableDocument);
+	private String customizeSearchDataColumn(IDocumentModelSearchService documentModelSearchService, DocumentV2 indexableDocument, String modelName,
+		String baseSearchData) {
 		return searchCustomizerRegistry.customizeSearchData(documentModelSearchService, indexableDocument, modelName, baseSearchData);
 	}
 
@@ -334,7 +340,7 @@ public class DocumentSearchIndexBehaviour extends AbstractIndexBehavior {
 	}
 
 	private DocumentFieldEntity makeFieldEntity(DocumentReference documentReference,
-		IFieldType fieldType, Object value, BiFunction<String, String, Long> fieldTypeIdProvider, DocumentPointer pointerRelativeToBase) {
+		IFieldType fieldType, Object value, BiFunction<String, String, Long> fieldTypeIdProvider, DocumentPointer pointerRelativeToBase, String fullName) {
 
 		String formattedValue = getFormattedValue(value, fieldType);
 		if (formattedValue == null) {
@@ -346,11 +352,11 @@ public class DocumentSearchIndexBehaviour extends AbstractIndexBehavior {
 		DocumentFieldEntity.DocumentFieldEntityBuilder fieldBuilder = DocumentFieldEntity.builder()
 			.docRef(documentReference.toString())
 			.modelName(documentReference.getDocumentModelName())
-			.fieldName(pointerRelativeToBase.fullName())
+			.fieldName(fullName)
 			.repetitions(pointerRelativeToBase.repetitionIndexes().stream().mapToInt(Integer::intValue).toArray())
 			.value(formattedValue)
 			.fieldType(fieldTypeAsString(fieldType))
-			.fieldTypeId(fieldTypeIdProvider.apply(documentReference.getDocumentModelName(), pointerRelativeToBase.fullName()))
+			.fieldTypeId(fieldTypeIdProvider.apply(documentReference.getDocumentModelName(), fullName))
 			.typedValue(typeValueString)
 			.numberValue(DocumentSearchIndexHelper.getNumberValue(formattedValue, fieldType))
 			.timestampValue(DocumentSearchIndexHelper.getDateTimeValue(typeValueString, fieldType))
@@ -360,8 +366,8 @@ public class DocumentSearchIndexBehaviour extends AbstractIndexBehavior {
 		return fieldBuilder.build();
 	}
 
-	private boolean isIndexable(IDocumentModelSearchService documentModelSearchService, DocumentPointer pointerRelativeToBase) {
-		return DocumentModelUtils.findField(documentModelSearchService, pointerRelativeToBase.fullName())
+	private boolean isIndexable(IDocumentModelSearchService documentModelSearchService, String fullName) {
+		return DocumentModelUtils.findField(documentModelSearchService, fullName)
 			.filter(documentModelFieldsIndexer::isIndexable)
 			.isPresent();
 	}

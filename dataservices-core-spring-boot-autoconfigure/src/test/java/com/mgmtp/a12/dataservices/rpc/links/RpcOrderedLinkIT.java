@@ -56,7 +56,7 @@ public class RpcOrderedLinkIT extends AbstractLinkIT {
 
 	protected void assertQueryIsOrdered(String... expectedOrder) {
 		QueryRoot queryLink = constructQueryLink(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, partner1DocRef, RoleConstants.CONTRACT_ROLE);
-		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink);
+		PagedResultSet<DocumentTreeResult> result = queryOperation.rpc(queryLink, null);
 		Assert.assertEquals(result.getFullSize(), expectedOrder.length);
 		List<DocumentTreeResult> links = result.getLinks().stream()
 			.filter(link -> link.getType() == DocumentTreeNodeType.LINK)

@@ -56,7 +56,7 @@ import lombok.extern.slf4j.Slf4j;
  * * The operation reports an error if the `linkDocument` is required in the new relationship,
  *   but it is not present in the old link.
  *
- * The operation fires the following events: <<events,`RelationshipLinkAfterCreateEvent, RelationshipLinkAfterDeleteEvent`>>.
+ * The operation fires the following events: xref:events[`RelationshipLinkAfterCreateEvent`, `RelationshipLinkAfterDeleteEvent`].
  *
  * For `relationshipModel` parameter, the error response will different for null and empty value.
  */

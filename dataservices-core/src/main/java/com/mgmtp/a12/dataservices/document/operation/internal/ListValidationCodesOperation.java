@@ -42,7 +42,7 @@ import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.model.document.SecuredValidationCodeGenerator;
-import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
+import com.mgmtp.a12.dataservices.model.persistence.internal.ModelExistenceVerifier;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.experimental.ListIProblemReporter;
 
@@ -60,7 +60,7 @@ public class ListValidationCodesOperation {
 
 	private final SecuredValidationCodeGenerator securedValidationCodeGenerator;
 	private final DataServicesCoreProperties dataServicesCoreProperties;
-	private final ModelHeaderJpaRepository modelHeaderJpaRepository;
+	private final ModelExistenceVerifier modelExistenceVerifier;
 
 	/**
 	 * @param documentModelNames List of document model names to get validation codes for.  If the model of the requested name doesn't exist, the model is silently omitted in the response without any warning.
@@ -74,7 +74,7 @@ public class ListValidationCodesOperation {
 		}
 		ListIProblemReporter pr = new ListIProblemReporter();
 		Map<String, String> validationCodes = documentModelNames.stream()
-			.filter(modelHeaderJpaRepository::existsById)
+			.filter(modelExistenceVerifier::existsVerified)
 			.collect(Collectors.toMap(modelName -> modelName, modelName -> securedValidationCodeGenerator.generateValidationCode(modelName, pr)));
 		pr.validate(ExceptionCodes.VALIDATION_CODES_GENERATION_EXCEPTION_CODE, ExceptionKeys.VALIDATION_CODES_GENERATION_ERROR_KEY, "Error while validation codes generation");
 		return DocumentValidationCodesResponse.builder()
