@@ -180,7 +180,8 @@ public class DocumentSearchIndexHelper {
 	@NotNull private static Optional<IEnumerationType.IEnumValue> findEnumValue(FieldInstanceV2 fieldInstance,
 		IDocumentModelSearchService documentModelSearchService, DocumentPointer pointerRelativeToBase) {
 		Object value = fieldInstance.value();
-		return DocumentModelUtils.getFieldType(documentModelSearchService, pointerRelativeToBase.fullName())
+		return DocumentModelUtils.findField(documentModelSearchService, pointerRelativeToBase.fullName())
+			.map(field -> getEffectiveFieldType(field, QUERY_INDEXING))
 			.flatMap(ft -> ft instanceof IEnumerationType et
 				? et.getValues().stream()
 				.filter(ev -> ev.getValue().equals(String.valueOf(value)))

@@ -1,6 +1,6 @@
 {
 	"name": "@com.mgmtp.a12.dataservices/dataservices-relationship-model-migration",
-	"version": "38.4.5",
+	"version": "38.4.7-SNAPSHOT",
 	"description": "Relationship Model Migration Tool",
 	"license": "(EUPL-1.2 OR LicenseRef-commercial)",
 	"author": "mgm technology partners",
@@ -21,12 +21,12 @@
 		"cyclonedx.json"
 	],
 	"scripts": {
-		"clean": "rimraf ./lib ./package-lock.json ./target",
+		"clean": "rimraf ./lib ./target",
 		"start": "tsc --watch --preserveWatchOutput",
 		"compile": "migration-tool-utils compile",
 		"initialize": "node --run format",
 		"format": "prettier \"./{src,test}/**/*.ts\" --check",
-		"test": "node --run test:consistency && node --run test:steps && node --run test:steps:update-snapshot",
+		"test": "node --run test:consistency && node --run test:steps",
 		"test:consistency": "migration-tool-utils validate-consistency",
 		"test:steps": "c8 node --run jest",
 		"test:steps:update-snapshot": "node --run jest -- --updateSnapshot",
@@ -69,12 +69,12 @@
 		"@com.mgmtp.a12.migrationtool/migrationtool-core": "2.1.1"
 	},
 	"devDependencies": {
-		"@com.mgmtp.a12.base/base-model-api": "29.3.2",
+		"@com.mgmtp.a12.base/base-model-api": "29.3.3",
 		"@com.mgmtp.a12.devtools/tsconfig": "^1.1.0",
 		"@com.mgmtp.a12.devtools/eslint-config": "^3.1.0",
 		"@com.mgmtp.a12.devtools/prettier-config": "^1.1.0",
 		"@com.mgmtp.a12.migrationtool/migrationtool-utils": "2.1.1",
-		"@com.mgmtp.a12.utils/utils-localization": "7.2.1",
+		"@com.mgmtp.a12.utils/utils-localization": "7.2.2",
 		"@cyclonedx/cyclonedx-npm": "^4.1.2",
 		"@swc/core": "^1.11.13",
 		"@swc/jest": "^0.2.37",

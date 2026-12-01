@@ -7,6 +7,20 @@
 
 This example shows how to package generated Java and JavaScript code using the kernel API. Key points:
 
+## Generating the code
+
+The Java and JavaScript sources are not tracked in version control. Generate them on demand before building this module:
+
+```bash
+./gradlew :examples:examples-static-validation-code:generateValidationCode
+```
+
+This produces:
+- Java classes: `src/main/java/com/mgmtp/a12/kernel/generated/`
+- JavaScript files: `src/main/resources/js/`
+
+To use a specific kernel version for generation, pass `-PcodegenKernelVersion=<version>`.
+
 Refer to https://geta12.com/#/docs to get started with A12 development
 
 ---
