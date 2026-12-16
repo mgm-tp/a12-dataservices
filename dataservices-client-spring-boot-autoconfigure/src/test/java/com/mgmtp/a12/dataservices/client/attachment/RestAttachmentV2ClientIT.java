@@ -35,6 +35,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -47,6 +48,7 @@ import org.testng.annotations.Test;
 import com.mgmtp.a12.dataservices.attachment.AttachmentAnnotation;
 import com.mgmtp.a12.dataservices.attachment.AttachmentHeaderSpec;
 import com.mgmtp.a12.dataservices.client.AbstractSpringContextIT;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 
 public class RestAttachmentV2ClientIT extends AbstractSpringContextIT {
 
@@ -98,5 +100,23 @@ public class RestAttachmentV2ClientIT extends AbstractSpringContextIT {
 		Assert.assertEquals(attachmentHeader.getFilename(), filename);
 		Assert.assertEquals(attachmentHeader.getMimeType(), MediaType.IMAGE_JPEG_VALUE);
 		Assert.assertEquals(attachmentHeader.getSize(), 131819);
+	}
+
+	@Test public void attachmentCreationWithSuppliedAttachmentId() throws IOException {
+		String suppliedId = UUID.randomUUID().toString();
+
+		AttachmentHeaderSpec attachmentHeader =
+			restAttachmentClient.uploadAttachment(suppliedId, new FileInputStream(ATTACHMENT_FILE), FILENAME, CONTRACT_MODEL_NAME, PATH_TO_FIELD, List.of());
+
+		Assert.assertNotNull(attachmentHeader);
+		Assert.assertEquals(attachmentHeader.getAttachmentId(), suppliedId);
+		Assert.assertEquals(attachmentHeader.getFilename(), FILENAME);
+	}
+
+	@Test(expectedExceptions = IntegrityException.class) public void attachmentCreationFailsWhenSuppliedAttachmentIdIsInUse() throws IOException {
+		String suppliedId = UUID.randomUUID().toString();
+		restAttachmentClient.uploadAttachment(suppliedId, new FileInputStream(ATTACHMENT_FILE), FILENAME, CONTRACT_MODEL_NAME, PATH_TO_FIELD, List.of());
+
+		restAttachmentClient.uploadAttachment(suppliedId, new FileInputStream(ATTACHMENT_FILE), FILENAME, CONTRACT_MODEL_NAME, PATH_TO_FIELD, List.of());
 	}
 }

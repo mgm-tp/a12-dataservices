@@ -33,7 +33,6 @@ package com.mgmtp.a12.examples.configuration;
 
 import java.util.List;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -74,7 +73,6 @@ public class ExtendedServerAutoConfiguration {
 	 * @param contentTypeDetector detector used to infer content types; must not be null.
 	 * @return a utility instance wired with the given detector.
 	 */
-	@ConditionalOnBean(ContentTypeDetector.class)
 	@ConditionalOnProperty(prefix = "com.mgmtp.a12.examples.attachments.mime-types.custom", name = "enabled", havingValue = "true")
 	@Bean public MediaTypeUtils mediaTypeUtils(ContentTypeDetector contentTypeDetector) {
 		return new MediaTypeUtils(contentTypeDetector);

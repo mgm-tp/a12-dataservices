@@ -33,8 +33,8 @@ package com.mgmtp.a12.dataservices.relationship.spec;
 
 /**
  * This indicates if the desired link will be at the TOP or the BOTTOM in the order
- * of the relationship. It will be ignored if predecessorLinkRef is being used and the default value
- * when predecessorLinkRef is null is LinkPosition.TOP
+ * of the relationship. It will be ignored if {@link LinkDescriptor#getTargetPredecessorLinkRef()} is set,
+ * and the default value when `targetPredecessorLinkRef` is null is {@link #TOP}.
  */
 public enum LinkPosition {
 	TOP,

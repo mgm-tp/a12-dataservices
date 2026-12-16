@@ -95,21 +95,25 @@ import lombok.extern.slf4j.Slf4j;
 	 * @param filename Desired filename of attachment.
 	 * @param documentModelName Document model name of uploaded document.
 	 * @param pathToField Not yet implemented, but it is mandatory parameter. Empty string could be used.
+	 * @param attachmentId Optional attachment id the caller supplies. The server generates the id if the parameter is absent.
 	 * @return Information about uploaded attachment.
 	 * @title Upload Attachment as Stream V2
 	 * @headers Accept:: application/json
 	 * @authorizationScope Model Read
 	 * @authorizationScope Attachment Upload
+	 * @authorizationScope Attachment Id Provisioning
 	 * @responseSuccess 200 OK:: Attachment has been uploaded.
+	 * @responseError 409 Conflict:: The supplied attachment id is already in use.
 	 *
 	 */
 	@PostMapping(produces = { MediaType.APPLICATION_JSON_VALUE }, consumes = { MediaType.ALL_VALUE })
 	public AttachmentHeaderSpec upload(@RequestBody InputStreamResource content, @RequestParam("filename") String filename,
 		@RequestParam("documentModelName") String documentModelName, @RequestParam("pathToField") String pathToField,
-		@RequestParam(required = false, name = "annotations") String[] annotations) {
+		@RequestParam(required = false, name = "annotations") String[] annotations,
+		@RequestParam(required = false, name = "attachmentId") String attachmentId) {
 
 		try (InputStream is = content.getInputStream()) {
-			AttachmentHeader attachmentHeader = attachmentService.createAttachment(is, filename, documentModelName, pathToField,
+			AttachmentHeader attachmentHeader = attachmentService.createAttachment(attachmentId, is, filename, documentModelName, pathToField,
 				Optional.ofNullable(annotations).stream()
 					.flatMap(Arrays::stream)
 					.filter(StringUtils::isNotBlank)

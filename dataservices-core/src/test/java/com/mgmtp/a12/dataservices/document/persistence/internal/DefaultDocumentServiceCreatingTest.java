@@ -39,6 +39,7 @@ import java.util.UUID;
 import org.mockito.AdditionalAnswers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 import org.springframework.security.access.AccessDeniedException;
 import org.testng.Assert;
@@ -46,6 +47,10 @@ import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
+import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
+import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.exception.UniqueConstraintViolationException;
 import com.mgmtp.a12.dataservices.constants.DocumentModelConstants;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
@@ -59,7 +64,6 @@ import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocument;
 import com.mgmtp.a12.dataservices.model.metadata.DocumentMetadataConstants;
 import com.mgmtp.a12.kernel.md.document.apiV2.PartiallyKnownDocumentMultiPointer;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
-
 import com.mgmtp.a12.kernel.md.rt.api.IDocumentValidationResult;
 import com.mgmtp.a12.kernel.md.rt.api.IMessage;
 import com.mgmtp.a12.model.header.Header;
@@ -68,6 +72,8 @@ import static com.mgmtp.a12.dataservices.common.exception.InvalidInputException.
 import static org.mockito.ArgumentMatchers.any;
 
 public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentServiceTest {
+
+	private static final String DOCUMENT_ID_IN_USE_MESSAGE = ExceptionMessages.DOCUMENT_ID_IN_USE_MESSAGE.formatted("42");
 
 	@Test public void testDocumentCreate_success() {
 
@@ -300,8 +306,8 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 		}
 	}
 
-	@Test(description = "Should invoke uniqueConstraintValidator.insert with the correct docRef after a successful create")
-	public void shouldInvokeUniqueConstraintInsertAfterSuccessfulCreate() {
+	@Test(description = "Should enforce the Document Unique Constraints with the correct docRef after a successful create")
+	public void shouldEnforceUniqueConstraintsAfterSuccessfulCreate() {
 		DocumentReference documentReference = DocumentReference.builder()
 			.documentModelName(testModelName)
 			.documentId(UUID.randomUUID().toString())
@@ -318,7 +324,7 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 		defaultDocumentService.create(kernelDocument, null);
 
 		ArgumentCaptor<DocumentReference> docRefCaptor = ArgumentCaptor.forClass(DocumentReference.class);
-		Mockito.verify(uniqueConstraintValidator, Mockito.times(1))
+		Mockito.verify(uniquenessCriteriaServiceDispatcher, Mockito.times(1))
 			.insert(Mockito.any(DocumentV2.class), docRefCaptor.capture(), Mockito.nullable(Locale.class));
 		Assert.assertEquals(docRefCaptor.getValue(), documentReference);
 	}
@@ -338,12 +344,84 @@ public class DefaultDocumentServiceCreatingTest extends AbstractDefaultDocumentS
 		Mockito.when(kernelDocumentService.computeDocument(Mockito.any(DocumentV2.class), Mockito.eq(null)))
 			.then(AdditionalAnswers.returnsFirstArg());
 		Mockito.doThrow(new UniqueConstraintViolationException("c1", testModelName))
-			.when(uniqueConstraintValidator).insert(Mockito.any(DocumentV2.class), Mockito.any(DocumentReference.class), Mockito.any());
+			.when(uniquenessCriteriaServiceDispatcher)
+			.insert(Mockito.any(DocumentV2.class), Mockito.any(DocumentReference.class), Mockito.nullable(Locale.class));
 
 		Assert.assertThrows(UniqueConstraintViolationException.class, () -> defaultDocumentService.create(kernelDocument, null));
 
-		Mockito.verify(uniqueConstraintValidator, Mockito.times(1)).insert(any(), any(), any());
+		Mockito.verify(uniquenessCriteriaServiceDispatcher, Mockito.times(1)).insert(any(), any(), Mockito.nullable(Locale.class));
 		Mockito.verify(documentRepository, Mockito.never()).create(any());
+	}
+
+	@Test(description = "Should insert the Document Unique Constraint entries before the repository creates the Document")
+	public void shouldInsertUniqueConstraintEntriesBeforeRepositoryCreateWhenCreating() {
+		// Given
+		DocumentV2 kernelDocument = prepareCreate();
+
+		// When
+		defaultDocumentService.create(kernelDocument, null);
+
+		// Then
+		InOrder inOrder = Mockito.inOrder(uniquenessCriteriaServiceDispatcher, documentRepository);
+		inOrder.verify(uniquenessCriteriaServiceDispatcher).insert(any(), any(), Mockito.nullable(Locale.class));
+		inOrder.verify(documentRepository).create(any());
+	}
+
+	@Test(description = "Should throw the IntegrityException of the repository unchanged when the Document Id is in use")
+	public void shouldPropagateIntegrityExceptionWhenDocumentIdIsInUse() {
+		// Given
+		IntegrityException exception = documentIdInUseException();
+		DocumentV2 kernelDocument = prepareCreate();
+		Mockito.doThrow(exception).when(documentRepository).create(any());
+
+		// When
+		IntegrityException thrown =
+			Assert.expectThrows(IntegrityException.class, () -> defaultDocumentService.create(kernelDocument, null));
+
+		// Then
+		Assert.assertSame(thrown, exception);
+		Assert.assertEquals(thrown.getCode(), ExceptionCodes.INTEGRITY_EXCEPTION_CODE);
+		Assert.assertEquals(thrown.getMessage(), DOCUMENT_ID_IN_USE_MESSAGE);
+	}
+
+	@Test(description = "Should not index the Document and not publish after-create events when the Document Id is in use")
+	public void shouldNotIndexOrPublishAfterCreateEventsWhenDocumentIdIsInUse() {
+		// Given
+		DocumentV2 kernelDocument = prepareCreate();
+		Mockito.doThrow(documentIdInUseException()).when(documentRepository).create(any());
+
+		// When
+		Assert.expectThrows(IntegrityException.class, () -> defaultDocumentService.create(kernelDocument, null));
+
+		// Then
+		Mockito.verifyNoInteractions(documentSearchIndexBehaviour);
+		Mockito.verify(eventPublisher, Mockito.never()).publishEvent(any(DocumentAfterRepositoryCreateEvent.class));
+		Mockito.verify(eventPublisher, Mockito.never()).publishEvent(any(DocumentAfterCreateEvent.class));
+	}
+
+	/**
+	 * Stubs the collaborators for a create of a new Document and returns that Document.
+	 */
+	private DocumentV2 prepareCreate() {
+		DocumentReference documentReference = DocumentReference.builder()
+			.documentModelName(testModelName)
+			.documentId(UUID.randomUUID().toString())
+			.build();
+		DocumentV2 kernelDocument = loadDocumentV2(testModelName, DOCUMENT_FILENAME);
+
+		Mockito.when(documentRepository.supports(any())).thenReturn(true);
+		Mockito.when(documentUtils.generateDocRef(kernelDocument)).thenReturn(documentReference);
+		Mockito.when(documentModelUtils.isAbstract(any())).thenReturn(false);
+		Mockito.when(kernelDocumentService.computeDocument(Mockito.any(DocumentV2.class), Mockito.eq(null)))
+			.then(AdditionalAnswers.returnsFirstArg());
+		return kernelDocument;
+	}
+
+	/**
+	 * Returns the exception that `DefaultDocumentRepository` throws when the Document Id is in use.
+	 */
+	private static IntegrityException documentIdInUseException() {
+		return new IntegrityException(ExceptionKeys.DOCUMENT_INTEGRITY_ERROR_KEY, DOCUMENT_ID_IN_USE_MESSAGE, new RuntimeException("duplicate key"));
 	}
 
 	void assertCreatedDocument(DocumentV2 documentV2) {

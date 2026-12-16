@@ -40,6 +40,188 @@ import {
 import { loadResource, omitAtPath } from "./utils/ObjectUtils.js";
 
 suite("JSON-RPC Relationship Tests", () => {
+	suite("Replace Link Document Operation", () => {
+		test("Request", () => {
+			const rpcRequest = loadResource(
+				"./src/test/resources/jsonrpc/request/jsonrpc_links_replace_link_document_request.json"
+			);
+
+			strictEqual(
+				RelationshipJsonRpc2request.isInstance(rpcRequest),
+				true,
+				"Replace Link Document request was not recognized!"
+			);
+
+			strictEqual(rpcRequest.id, "ReplaceLinkDocument");
+			strictEqual(rpcRequest.method, "REPLACE_LINK_DOCUMENT");
+			assertLinkDescriptorNewShape(
+				rpcRequest.params.linkRef.linkDescriptor,
+				"ContractBusinessPartner",
+				"Contract/1",
+				"Contract",
+				"BusinessPartner/2",
+				"Partner"
+			);
+		});
+	});
+
+	suite("Exchange Link Endpoints Operation", () => {
+		test("Request", () => {
+			const rpcRequest = loadResource(
+				"./src/test/resources/jsonrpc/request/jsonrpc_links_exchange_link_endpoints_request.json"
+			);
+
+			strictEqual(
+				RelationshipJsonRpc2request.isInstance(rpcRequest),
+				true,
+				"Exchange Link Endpoints request was not recognized!"
+			);
+
+			strictEqual(rpcRequest.id, "ExchangeLinkEndpoints");
+			strictEqual(rpcRequest.method, "EXCHANGE_LINK_ENDPOINTS");
+			strictEqual(typeof rpcRequest.params.linkRef, "string", "linkRef must be a string!");
+			assertLinkDescriptorNewShape(
+				rpcRequest.params.linkDescriptor,
+				"ContractBusinessPartner",
+				"Contract/10",
+				"Contract",
+				"BusinessPartner/11",
+				"Partner"
+			);
+		});
+
+		test("Response", () => {
+			const rpcResponse = {
+				jsonrpc: "2.0",
+				id: "ExchangeLinkEndpoints",
+				result: {
+					linkDescriptor: {
+						relationshipModel: "ContractBusinessPartner",
+						entities: [
+							{
+								role: "Contract",
+								modelName: "Contract",
+								docRef: "Contract/1"
+							},
+							{
+								role: "Partner",
+								modelName: "BusinessPartner",
+								docRef: "BusinessPartner/2"
+							}
+						],
+						sourceRole: {
+							role: "Contract",
+							modelName: "Contract",
+							docRef: "Contract/1"
+						},
+						targetRole: {
+							role: "Partner",
+							modelName: "BusinessPartner",
+							docRef: "BusinessPartner/2"
+						},
+						targetPredecessorLinkRef: null,
+						targetPosition: "TOP"
+					},
+					id: "3"
+				}
+			};
+
+			strictEqual(
+				RelationshipJsonRpc2response.ExchangeLinkEndpointsJsonRpc2Response.isInstance(rpcResponse),
+				true,
+				"Exchange Link Endpoints response was not recognized!"
+			);
+
+			const responseWithoutLinkDesc = omitAtPath(rpcResponse, ["result", "linkDescriptor"]);
+			strictEqual(
+				RelationshipJsonRpc2response.ExchangeLinkEndpointsJsonRpc2Response.isInstance(
+					responseWithoutLinkDesc
+				),
+				false,
+				"Exchange Link Endpoints response without linkDescriptor was incorrectly recognized!"
+			);
+
+			const responseWithoutId = omitAtPath(rpcResponse, ["result", "id"]);
+			strictEqual(
+				RelationshipJsonRpc2response.ExchangeLinkEndpointsJsonRpc2Response.isInstance(
+					responseWithoutId
+				),
+				true,
+				"Exchange Link Endpoints response without id was not recognized!"
+			);
+		});
+	});
+
+	suite("Add Link Operation — new descriptor shape", () => {
+		test("Request with new descriptor", () => {
+			const rpcRequest = {
+				jsonrpc: "2.0",
+				id: "AddLink",
+				method: "ADD_LINK",
+				params: {
+					linkDescriptor: {
+						relationshipModel: "ContractBusinessPartner",
+						sourceRole: {
+							role: "Contract",
+							docRef: "Contract/1"
+						},
+						targetRole: {
+							role: "Partner",
+							docRef: "BusinessPartner/2"
+						}
+					}
+				}
+			};
+
+			strictEqual(
+				RelationshipJsonRpc2request.isInstance(rpcRequest),
+				true,
+				"Add Link request with new-shape descriptor was not recognized!"
+			);
+		});
+
+		test("Response with new descriptor", () => {
+			const rpcResponse = {
+				jsonrpc: "2.0",
+				id: "AddLink",
+				result: {
+					linkDescriptor: {
+						relationshipModel: "ContractBusinessPartner",
+						entities: [
+							{
+								role: "Contract",
+								modelName: "Contract",
+								docRef: "Contract/1"
+							},
+							{
+								role: "Partner",
+								modelName: "BusinessPartner",
+								docRef: "BusinessPartner/2"
+							}
+						],
+						sourceRole: {
+							role: "Contract",
+							modelName: "Contract",
+							docRef: "Contract/1"
+						},
+						targetRole: {
+							role: "Partner",
+							modelName: "BusinessPartner",
+							docRef: "BusinessPartner/2"
+						}
+					},
+					id: "3"
+				}
+			};
+
+			strictEqual(
+				RelationshipJsonRpc2response.AddLinkJsonRpc2Response.isInstance(rpcResponse),
+				true,
+				"Add Link response with new-shape linkDescriptor was not recognized!"
+			);
+		});
+	});
+
 	suite("Add Link Operation", () => {
 		test("Request", () => {
 			const rpcRequest = loadResource(
@@ -260,7 +442,7 @@ function assertLinkDescriptor(
 	expDocRef: string,
 	expRole: string
 ): void {
-	const { docRef, role } = entities[index];
+	const { docRef, role } = entities![index];
 	strictEqual(expDocRef, docRef);
 	strictEqual(expRole, role);
 }
@@ -270,7 +452,7 @@ export function assertSizeAndModel(
 	model: string
 ): void {
 	strictEqual(relationshipModel, model);
-	strictEqual(entities.length, 2);
+	strictEqual(entities!.length, 2);
 }
 
 function assertLinkRef(
@@ -280,4 +462,19 @@ function assertLinkRef(
 ): void {
 	assertSizeAndModel(linkDescriptor, model);
 	strictEqual(id, expectedId);
+}
+
+function assertLinkDescriptorNewShape(
+	descriptor: Relationship.LinkDescriptor,
+	expModel: string,
+	expSourceDocRef: string,
+	expSourceRole: string,
+	expTargetDocRef: string,
+	expTargetRole: string
+): void {
+	strictEqual(descriptor.relationshipModel, expModel);
+	strictEqual(descriptor.sourceRole!.docRef, expSourceDocRef);
+	strictEqual(descriptor.sourceRole!.role, expSourceRole);
+	strictEqual(descriptor.targetRole!.docRef, expTargetDocRef);
+	strictEqual(descriptor.targetRole!.role, expTargetRole);
 }

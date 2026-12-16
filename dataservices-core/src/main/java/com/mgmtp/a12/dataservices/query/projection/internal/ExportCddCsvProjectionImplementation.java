@@ -128,7 +128,7 @@ import static com.mgmtp.a12.dataservices.utils.internal.ComposeDocumentModelUtil
 	private static String createAttachment(String baseDocumentModel, String format, InputStream inputStream, String contentType,
 		IAttachmentRepository attachmentRepository, AttachmentHeaderRepository attachmentHeaderRepository) {
 		String fileName = "export_%s.%s".formatted(baseDocumentModel, format);
-		AttachmentHeader attachmentHeader = AttachmentHelper.prepareAttachmentHeader(fileName, new ArrayList<>());
+		AttachmentHeader attachmentHeader = AttachmentHelper.prepareAttachmentHeader(AttachmentHelper.generateNewAttachmentId(), fileName, new ArrayList<>());
 
 		AttachmentPersistenceResult persistenceResult =
 			attachmentRepository.create(attachmentHeader.getAttachmentId(), inputStream, fileName, TypeOfTheContent.ATTACHMENT_SECURED, contentType);

@@ -32,6 +32,9 @@
 package com.mgmtp.a12.dataservices.rpc;
 
 import java.io.Serial;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -83,5 +86,34 @@ public class JsonRpc2Response extends JsonRpc2Message {
 	@JsonIgnore
 	public boolean isSuccess() {
 		return error == null;
+	}
+
+	/**
+	 * Indicates whether any response of a JSON-RPC request carries an error.
+	 *
+	 * Under All-or-Nothing Semantics a failure detected only after the last Operation has been executed - for
+	 * example a validation of the complete result - rolls back the whole request. The server reports it as an
+	 * additional response appended to the responses of the Batch Request, carrying no Operation Id, while the
+	 * responses of the individual Operations still report success. Inspecting the complete list is therefore
+	 * the only reliable way to tell a request that succeeded from one that was rolled back.
+	 *
+	 * @param responses all responses of a single JSON-RPC request; must not be `null`.
+	 * @return `true` if at least one response carries an error; `false` otherwise.
+	 */
+	public static boolean hasErrors(Collection<JsonRpc2Response> responses) {
+		Objects.requireNonNull(responses, "responses must not be null");
+		return responses.stream().anyMatch(response -> !response.isSuccess());
+	}
+
+	/**
+	 * Collects all responses of a JSON-RPC request that carry an error, including an appended error without an
+	 * Operation Id as described on {@link #hasErrors(Collection)}.
+	 *
+	 * @param responses all responses of a single JSON-RPC request; must not be `null`.
+	 * @return the failed responses in encounter order; empty if the request succeeded. Never `null`.
+	 */
+	public static List<JsonRpc2Response> getErrorResponses(Collection<JsonRpc2Response> responses) {
+		Objects.requireNonNull(responses, "responses must not be null");
+		return responses.stream().filter(response -> !response.isSuccess()).toList();
 	}
 }

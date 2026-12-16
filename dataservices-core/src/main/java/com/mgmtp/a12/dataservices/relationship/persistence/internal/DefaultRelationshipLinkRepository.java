@@ -69,6 +69,21 @@ import static com.mgmtp.a12.dataservices.relationship.internal.RelationshipSortC
 
 @RequiredArgsConstructor
 @Repository public class DefaultRelationshipLinkRepository implements RelationshipLinkRepository {
+
+	private static final String ORPHANED_LINK_CANDIDATES_QUERY = """
+		SELECT rl.ID
+		FROM RELATIONSHIP_LINK rl
+		WHERE (rl.LINK_DOCUMENT_DOCREF IS NOT NULL
+		       AND NOT EXISTS (SELECT 1 FROM DOCUMENT d WHERE d.MODEL_NAME || '/' || d.ID = rl.LINK_DOCUMENT_DOCREF))
+		   OR EXISTS (
+		        SELECT 1 FROM RELATIONSHIP_ROLE rr
+		        WHERE rr.RELATIONSHIP_ID = rl.ID
+		          AND NOT EXISTS (SELECT 1 FROM DOCUMENT d WHERE d.MODEL_NAME || '/' || d.ID = rr.ROLE_DOCREF)
+		   )
+		ORDER BY rl.ID
+		LIMIT :limit OFFSET :offset
+		""";
+
 	private final RelationshipLinkJpaRepository relationshipLinkJpaRepository;
 	private final RelationshipRoleJpaRepository relationshipRoleJpaRepository;
 	@PersistenceContext(unitName = "dsPersistenceUnit") private EntityManager entityManager;
@@ -108,7 +123,7 @@ import static com.mgmtp.a12.dataservices.relationship.internal.RelationshipSortC
 	@Transactional
 	@Override public Page<? extends RelationshipLink> findByRelationshipModelNameAndSource(@NonNull String relationshipModelName, @NonNull String sourceRole,
 		@NonNull DocumentReference sourceDocRef, Pageable pageable) {
-		return relationshipLinkJpaRepository.findByRelationshipModelAndRoleNameAndRoleDocRef(relationshipModelName, sourceRole, sourceDocRef.toString(),
+		return relationshipLinkJpaRepository.findByRelationshipModelAndSourceEntity(relationshipModelName, sourceRole, sourceDocRef.toString(),
 			pageable);
 	}
 
@@ -151,17 +166,45 @@ import static com.mgmtp.a12.dataservices.relationship.internal.RelationshipSortC
 		return relationshipLinkJpaRepository.countByLinkDocumentDocRefIn(documentReferences);
 	}
 
+	@Override
+	public void flush() {
+		relationshipLinkJpaRepository.flush();
+	}
+
+	/**
+	 * Candidate query of the relational store: a link qualifies when one of its role docrefs, or its
+	 * own link document docref, names no row of the `DOCUMENT` table.
+	 *
+	 * A docref is compared against `MODEL_NAME || '/' || ID`, the same string form
+	 * `com.mgmtp.a12.dataservices.document.persistence.internal.jpa.converter.DocumentReferenceConverter`
+	 * persists. The ordering by `ID` keeps paging stable while the caller deletes confirmed orphans
+	 * between calls.
+	 */
+	@Transactional(readOnly = true)
+	@Override
+	public List<String> findOrphanedLinkIdCandidates(int offset, int limit) {
+		Assert.isTrue(offset >= 0, "Offset must not be negative");
+		Assert.isTrue(limit > 0, "Limit must be greater than zero");
+
+		List<?> candidateIds = entityManager.createNativeQuery(ORPHANED_LINK_CANDIDATES_QUERY)
+			.setParameter("limit", limit)
+			.setParameter("offset", offset)
+			.getResultList();
+
+		return candidateIds.stream().map(String::valueOf).toList();
+	}
+
 	@Override public long nextRankSequenceValue() {
 		return ((Number) entityManager.createNativeQuery("SELECT NEXTVAL('relationship_link_rank_seq')").getSingleResult()).longValue();
 	}
 
 	@Override
 	public int reorder(String relationshipModelName, String role, DocumentReference roleDocRef, LongFunction<List<String>> reorderFunction) {
-		List<? extends RelationshipRoleEntity> roles = relationshipLinkJpaRepository.findByRelationshipModelAndRoleNameAndRoleDocRef(
+		List<? extends RelationshipRoleEntity> roles = relationshipLinkJpaRepository.findByRelationshipModelAndSourceEntity(
 				relationshipModelName,
 				role,
 				roleDocRef.toString(),
-				OffsetBasedPageRequest.unpaged(Sort.by(ORDER_BY_ROLES_SORT_COLUMNS))
+				OffsetBasedPageRequest.withMaxPageSize(Sort.by(ORDER_BY_ROLES_SORT_COLUMNS))
 			)
 			.stream()
 			.map(RelationshipLinkEntity::getRoles)

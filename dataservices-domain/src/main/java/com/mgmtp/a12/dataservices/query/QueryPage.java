@@ -39,6 +39,7 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 
 /**
  * Query page interface. Used in Query Services to return paged results.
+ * @param <T> type of content in the page.
  *
  */
 @OnlyForUsage public interface QueryPage<T> {
@@ -81,6 +82,7 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 
 	/**
 	 * A static convenient method to retrieve an empty `QueryPage`.
+	 * @param <T> type of content in the page.
 	 * @return `QueryPageImpl` with empty setup result.
 	 */
 	static <T> QueryPage<T> empty() {
@@ -89,6 +91,7 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 
 	/**
 	 * Main entry point to create instance of `QueryPage`
+	 * @param <T> type of content in the page.
 	 * @param content is list of elements to be set for this instance.
 	 * @param totalElements total queried records.
 	 * @param number current page number.

@@ -32,6 +32,7 @@
 package com.mgmtp.a12.dataservices.relationship;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -162,6 +163,87 @@ public class ProjectLinkOrderRepositoryIT extends RpcOrderedLinkIT {
 
 		Assert.assertEquals(refreshed, 6, "Expected both roles of all three links to be re-ranked");
 		assertQueryIsOrdered(link1, link2, link3);
+	}
+
+	@Test(
+		description = "Should reassign ranks for all links of a relationship when the link count exceeds the default max results cap"
+	)
+	public void shouldReassignAllRanksWhenLinkCountExceedsDefaultMaxResults() throws IOException {
+		int linkCount = OffsetBasedPageRequest.DEFAULT_MAX_RESULTS + 1;
+		List<String> linkIds = new ArrayList<>(linkCount);
+		for (int i = 0; i < linkCount; i++) {
+			DocumentReference contractDocRef = documentFunctions.createDocumentFromFileAndGetDocRef(
+				DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, PathConstants.DOCUMENTS_PATH + "Contract-1.json");
+			linkIds.add(addLinkWithoutPositionNorPredecessor(contractDocRef));
+		}
+
+		Map<String, String> ranksBeforeRefresh = partnerSideRanksByLinkId(linkCount);
+		List<String> linkOrderBeforeRefresh = sortedByRank(ranksBeforeRefresh);
+
+		long refreshed = relationshipRankService.refreshRanks(RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL);
+		Assert.assertEquals(refreshed, linkCount * 2L, "Expected both roles of all %d links to be re-ranked".formatted(linkCount));
+
+		Map<String, String> ranksAfterRefresh = partnerSideRanksByLinkId(linkCount);
+
+		ranksBeforeRefresh.forEach((linkId, rankBefore) -> Assert.assertNotEquals(ranksAfterRefresh.get(linkId), rankBefore,
+			"Expected link [%s] to receive a freshly assigned rank instead of keeping its stale pre-refresh value".formatted(linkId)));
+		Assert.assertEquals(Set.copyOf(ranksAfterRefresh.values()).size(), linkCount,
+			"Expected every link to receive a unique rank after reordering");
+
+		List<String> linkOrderAfterRefresh = sortedByRank(ranksAfterRefresh);
+		Assert.assertEquals(linkOrderAfterRefresh, linkOrderBeforeRefresh,
+			"Expected the links' relative order to be preserved when their ranks are reassigned, not permuted");
+	}
+
+	/**
+	 * Sorts link ids by their associated rank, ascending.
+	 *
+	 * @param ranksByLinkId the rank, keyed by link id
+	 * @return the link ids in ascending rank order
+	 */
+	private static List<String> sortedByRank(Map<String, String> ranksByLinkId) {
+		return ranksByLinkId.entrySet().stream()
+			.sorted(Map.Entry.comparingByValue())
+			.map(Map.Entry::getKey)
+			.toList();
+	}
+
+	/**
+	 * Reads the `Partner`-role rank of every link between `partner1DocRef` and its contracts through
+	 * an unlimited page request, bypassing the default page-size cap so that a link count above it
+	 * cannot hide a stale or missing rank.
+	 *
+	 * The rank itself is read per link through {@link RelationshipLinkRepository#findRoleOrder}: the
+	 * `roles` collection of the returned links is lazily mapped and its persistence session is already
+	 * closed once the repository call returns, so reading it here would fail instead of asserting.
+	 *
+	 * @param expectedLinkCount the number of links expected to be visible
+	 * @return the persisted rank of the `Partner` role, keyed by link id
+	 */
+	private Map<String, String> partnerSideRanksByLinkId(int expectedLinkCount) {
+		List<? extends RelationshipLink> links = relationshipLinkRepository.findByRelationshipModelNameAndSource(
+			RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL,
+			RoleConstants.PARTNER_ROLE,
+			partner1DocRef,
+			OffsetBasedPageRequest.withMaxPageSize()
+		).getContent();
+		Assert.assertEquals(links.size(), expectedLinkCount, "Expected every link to be visible through an unlimited page request");
+		return links.stream().map(RelationshipLink::getId).collect(Collectors.toMap(linkId -> linkId, this::partnerSideRankOf));
+	}
+
+	/**
+	 * Reads the persisted `Partner`-role rank of a single link.
+	 *
+	 * @param linkId the id of the link to read
+	 * @return the rank held by the `Partner` role of that link
+	 */
+	private String partnerSideRankOf(String linkId) {
+		return relationshipLinkRepository.findRoleOrder(
+			linkId,
+			RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL,
+			RoleConstants.PARTNER_ROLE,
+			partner1DocRef
+		).orElseThrow(() -> new AssertionError("Expected link [%s] to carry a persisted Partner role rank".formatted(linkId)));
 	}
 
 	private void assertSourcesOrderedForContract(DocumentReference contractDocRef, DocumentReference... expectedSources) {

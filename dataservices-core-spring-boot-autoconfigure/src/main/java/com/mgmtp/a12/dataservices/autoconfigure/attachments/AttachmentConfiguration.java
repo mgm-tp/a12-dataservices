@@ -203,6 +203,7 @@ import static com.mgmtp.a12.dataservices.autoconfigure.ServiceFactoryConfigurati
 	 * @param attachmentHeaderRepository Repository for attachment headers.
 	 * @param dirtyAttachmentService Service for tracking and cleaning dirty attachments.
 	 * @param queryService Query service used to locate references/documents.
+	 * @param contentTypeDetector Utility to detect content types of attachments.
 	 * @return The {@link DefaultAttachmentService}.
 	 */
 	@Bean

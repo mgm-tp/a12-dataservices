@@ -1,0 +1,21 @@
+{
+	"jsonrpc": "2.0",
+	"id": "ExchangeLinkEndpoints",
+	"method": "EXCHANGE_LINK_ENDPOINTS",
+	"params": {
+		"linkDescriptor": {
+			"relationshipModel": "ContractBusinessPartner",
+			"sourceRole": {
+				"role": "Contract",
+				"docRef": "Contract/10"
+			},
+			"targetRole": {
+				"role": "Partner",
+				"docRef": "BusinessPartner/11"
+			},
+			"targetPredecessorLinkRef": null,
+			"targetPosition": "TOP"
+		},
+		"linkRef": "12"
+	}
+}

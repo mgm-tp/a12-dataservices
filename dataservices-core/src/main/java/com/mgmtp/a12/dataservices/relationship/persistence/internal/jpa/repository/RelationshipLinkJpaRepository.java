@@ -32,7 +32,6 @@
 package com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.repository;
 
 import java.util.Collection;
-import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -75,7 +74,8 @@ public interface RelationshipLinkJpaRepository extends JpaRepository<Relationshi
 		Pageable pageable
 	);
 
-	@NativeQuery("      SELECT link.id, "
+	// TODO A12S-6920: Optimize this query
+	@NativeQuery("SELECT link.id, "
 			+ "       link.created_at, "
 			+ "       link.link_document_docref, "
 			+ "       link.relationship_model,"
@@ -98,7 +98,7 @@ public interface RelationshipLinkJpaRepository extends JpaRepository<Relationshi
 			+ "WHERE link.relationship_model = :relationshipModel"
 			+ "     and r1.role_docref = :docRef"
 			+ "     and r1.role_name = :roleName")
-	Page<RelationshipLinkEntity> findByRelationshipModelAndRoleNameAndRoleDocRef(
+	Page<RelationshipLinkEntity> findByRelationshipModelAndSourceEntity(
 		@Param(value = "relationshipModel") String relationshipModel,
 		@Param(value = "roleName") String roleName,
 		@Param(value = "docRef") String docRef,
@@ -139,37 +139,6 @@ public interface RelationshipLinkJpaRepository extends JpaRepository<Relationshi
 		@Param("roleName") String roleName,
 		@Param("docRef") String docRef,
 		Pageable pageable
-	);
-
-	@NativeQuery("      SELECT link.id, "
-			+ "       link.created_at, "
-			+ "       link.link_document_docref, "
-			+ "       link.relationship_model,"
-			+ "       o1.role_order as source_role_order,  "
-			+ "       o2.role_order as target_role_order  "
-			+ "FROM relationship_link link "
-			+ "         left join relationship_role r1 "
-			+ "                   on link.id = r1.relationship_id "
-			+ "                       and r1.role_name = :sourceRoleName "
-			+ "                       and r1.role_docref = :sourceRoleDocRef "
-			+ "                       and link.relationship_model = :relationshipModel "
-			+ "         left join relationship_order o1 "
-			+ "                    on o1.id = r1.id "
-			+ "         left join relationship_role r2 "
-			+ "                   on link.id = r2.relationship_id "
-			+ "                       and r2.role_name != :sourceRoleName "
-			+ "                       and link.relationship_model = :relationshipModel "
-			+ "         left join relationship_order o2 "
-			+ "                    on o2.id = r2.id "
-			+ "WHERE link.relationship_model = :relationshipModel"
-			+ "     and r2.role_docref = :targetRoleDocRef"
-			+ "     and r1.role_docref = :sourceRoleDocRef"
-			+ "     and r1.role_name = :sourceRoleName")
-	Optional<RelationshipLinkEntity> findByRelationshipModelNameAndSourceRoleAndSourceRoleDocRefAndTargetRoleDocRef(
-		@Param("relationshipModel") String relationshipModelName,
-		@Param("sourceRoleName") String sourceRole,
-		@Param("sourceRoleDocRef") String sourceRoleDocRef,
-		@Param("targetRoleDocRef") String targetDocRef
 	);
 
 	@Query("SELECT r from RelationshipLinkEntity r "

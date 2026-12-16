@@ -33,17 +33,26 @@ package com.mgmtp.a12.dataservices.relationship.internal;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -54,15 +63,19 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.AbstractDataServicesCoreTest;
+import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.constants.DocumentModelConstants;
 import com.mgmtp.a12.dataservices.constants.RelationshipModelConstants;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentService;
+import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLinkSpecification;
 import com.mgmtp.a12.dataservices.relationship.RelationshipRole;
 import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterCreateEvent;
+import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterDeleteEvent;
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipInvalidLinkException;
 import com.mgmtp.a12.dataservices.relationship.factory.RelationshipLinkFactory;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
@@ -75,6 +88,7 @@ import com.mgmtp.a12.model.header.Header;
 
 import static com.mgmtp.a12.dataservices.relationship.internal.RelationshipSortConstants.ORDER_BY_ROLES_SORT_COLUMNS;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 
 public class DefaultRelationshipLinkServiceTest extends AbstractDataServicesCoreTest {
 	private @Mock RelationshipLinkRepository repository;
@@ -365,10 +379,11 @@ public class DefaultRelationshipLinkServiceTest extends AbstractDataServicesCore
 	}
 
 	/**
-	 * Verifies that relink() delegates the link-characteristic check to the injected RelationshipValidationSupport instance.
+	 * Verifies that relink() delegates the descriptor validation to the link factory, which validates it while creating
+	 * the link, instead of validating the descriptor a second time on its own.
 	 */
-	@Test(description = "Should invoke the injected RelationshipValidationSupport when relinking")
-	public void shouldInvokeInjectedValidationSupportWhenRelinking() {
+	@Test(description = "Should delegate the link validation to the link factory when relinking")
+	public void shouldDelegateLinkValidationToFactoryWhenRelinking() {
 		// Given
 		LinkDescriptor targetLinkDescriptor = mockLinkDescriptor();
 		RelationshipLink originalLink = mockRelationshipLink("original-link-id");
@@ -387,7 +402,8 @@ public class DefaultRelationshipLinkServiceTest extends AbstractDataServicesCore
 		defaultRelationshipLinkService.relink(targetLinkDescriptor, "original-link-id");
 
 		// Then
-		Mockito.verify(relationshipValidationSupport, Mockito.times(1)).validateLinkCharacteristic(targetLinkDescriptor);
+		Mockito.verify(relationshipLinkFactory, Mockito.times(1)).createLink(targetLinkDescriptor, originalLink.getLinkDocumentDocRef());
+		Mockito.verify(relationshipValidationSupport, Mockito.never()).validateLinkCharacteristic(targetLinkDescriptor);
 	}
 
 	/**
@@ -498,6 +514,235 @@ public class DefaultRelationshipLinkServiceTest extends AbstractDataServicesCore
 		// Then
 		Assert.assertEquals(result, 7L);
 		Mockito.verify(repository, Mockito.times(1)).countByRelationshipModel(modelName);
+	}
+
+	/**
+	 * Verifies that `deleteByRoleDocRefs` keeps requesting and deleting chunks of ids until the
+	 * cascade is exhausted, covering every id across a full chunk and a trailing partial chunk.
+	 */
+	@Test(description = "Should delete every id across all chunks and terminate when the cascade spans multiple chunks")
+	public void shouldDeleteAllLinksWhenCascadeSpansMultipleChunks() {
+		// Given
+		List<DocumentReference> documentReferences = List.of(mockDocumentReference());
+		RelationshipModel relationshipModel = mockRelationshipModel(makeTestModelHeader());
+		doReturn(relationshipModel).when(relationshipModelLoader).loadModel(RelationshipModelConstants.PRODUCT_BUNDLE_RM);
+		Mockito.doAnswer(invocation -> Optional.of(mockRelationshipLink(invocation.getArgument(0))))
+			.when(repository).findById(Mockito.anyString());
+
+		List<String> fullChunkIds = IntStream.range(0, DefaultRelationshipLinkService.CASCADE_DELETE_CHUNK_SIZE)
+			.mapToObj(i -> "link-" + i)
+			.toList();
+		List<String> partialChunkIds = List.of("link-partial-1", "link-partial-2");
+		Pageable chunkRequest = PageRequest.of(0, DefaultRelationshipLinkService.CASCADE_DELETE_CHUNK_SIZE);
+		Page<RelationshipLink> fullChunk = chunkOf(fullChunkIds, chunkRequest);
+		Page<RelationshipLink> partialChunk = chunkOf(partialChunkIds, chunkRequest);
+		Page<RelationshipLink> emptyChunk = chunkOf(List.of(), chunkRequest);
+		doReturn(fullChunk, partialChunk, emptyChunk).when(repository).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+
+		// When
+		defaultRelationshipLinkService.deleteByRoleDocRefs(documentReferences);
+
+		// Then
+		ArgumentCaptor<String> deletedIdCaptor = ArgumentCaptor.forClass(String.class);
+		Mockito.verify(repository, Mockito.times(fullChunkIds.size() + partialChunkIds.size())).delete(deletedIdCaptor.capture());
+		Set<String> deletedIds = new HashSet<>(deletedIdCaptor.getAllValues());
+		Set<String> expectedIds = new HashSet<>(fullChunkIds);
+		expectedIds.addAll(partialChunkIds);
+		Assert.assertEquals(deletedIds, expectedIds);
+		Mockito.verify(repository, Mockito.times(3)).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+	}
+
+	/**
+	 * Verifies that `deleteByRoleDocRefs` fails the whole operation once a chunk query returns the same
+	 * non-empty set of ids as the previous iteration. Leaving those links behind would be the silent
+	 * orphaning the cascade exists to prevent, so the loop must terminate by throwing - which rolls the
+	 * enclosing document delete back - rather than by returning.
+	 */
+	@Test(timeOut = 5000, description = "Should throw an IntegrityException naming the stuck links when a chunk makes no progress")
+	public void shouldThrowWhenChunkMakesNoProgress() {
+		// Given
+		List<DocumentReference> documentReferences = List.of(mockDocumentReference());
+		doReturn(Optional.empty()).when(repository).findById(Mockito.anyString());
+
+		List<String> stuckIds = List.of("stuck-1", "stuck-2", "stuck-3");
+		Pageable chunkRequest = PageRequest.of(0, DefaultRelationshipLinkService.CASCADE_DELETE_CHUNK_SIZE);
+		Page<RelationshipLink> stuckChunk = chunkOf(stuckIds, chunkRequest);
+		doReturn(stuckChunk).when(repository).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+
+		// When
+		IntegrityException thrown = Assert.expectThrows(IntegrityException.class,
+			() -> defaultRelationshipLinkService.deleteByRoleDocRefs(documentReferences));
+
+		// Then
+		stuckIds.forEach(stuckId -> Assert.assertTrue(thrown.getMessage().contains(stuckId),
+			"Expected the stuck link id [%s] to be named in the failure message: %s".formatted(stuckId, thrown.getMessage())));
+		Mockito.verify(repository, Mockito.never()).delete(Mockito.anyString());
+		Mockito.verify(repository, Mockito.times(2)).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+		Mockito.verify(repository, Mockito.times(1)).flush();
+	}
+
+	/**
+	 * Verifies that a link whose relationship model no longer exists is still deleted. The model load is
+	 * only there for the authorization check and the after-delete event payload; refusing the delete would
+	 * strand the link - and the role rows pointing at already deleted documents - in the database forever.
+	 */
+	@Test(description = "Should delete the link and skip the after-delete event when its relationship model no longer exists")
+	public void shouldDeleteLinkWhenRelationshipModelNoLongerExists() {
+		// Given
+		RelationshipLink link = mockRelationshipLink("link-with-deleted-model");
+		doReturn(Optional.of(link)).when(repository).findById(link.getId());
+		doThrow(new NotFoundException(ExceptionKeys.RELATIONSHIP_MODEL_NOT_FOUND_ERROR_KEY, "Relationship model not found"))
+			.when(relationshipModelLoader).loadModel(link.getRelationshipModel());
+
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		Logger logger = (Logger) LoggerFactory.getLogger(DefaultRelationshipLinkService.class);
+		logger.addAppender(appender);
+
+		try {
+			// When
+			defaultRelationshipLinkService.delete(link.getId());
+
+			// Then
+			Mockito.verify(repository, Mockito.times(1)).delete(link.getId());
+			Mockito.verify(eventPublisher, Mockito.never()).publishEvent(Mockito.any(RelationshipLinkAfterDeleteEvent.class));
+			List<ILoggingEvent> warnEvents = appender.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+			Assert.assertFalse(warnEvents.isEmpty(), "Expected a WARN log event when a link is deleted without its relationship model");
+		} finally {
+			logger.detachAppender(appender);
+		}
+	}
+
+	/**
+	 * Verifies that the cascade removes links whose relationship model no longer exists instead of
+	 * spinning on them, so that such links can never block a document deletion.
+	 */
+	@Test(timeOut = 5000, description = "Should complete the cascade when the links' relationship model no longer exists")
+	public void shouldCompleteCascadeWhenRelationshipModelNoLongerExists() {
+		// Given
+		List<DocumentReference> documentReferences = List.of(mockDocumentReference());
+		doThrow(new NotFoundException(ExceptionKeys.RELATIONSHIP_MODEL_NOT_FOUND_ERROR_KEY, "Relationship model not found"))
+			.when(relationshipModelLoader).loadModel(RelationshipModelConstants.PRODUCT_BUNDLE_RM);
+		Mockito.doAnswer(invocation -> Optional.of(mockRelationshipLink(invocation.getArgument(0))))
+			.when(repository).findById(Mockito.anyString());
+
+		List<String> chunkIds = List.of("link-1", "link-2");
+		Pageable chunkRequest = PageRequest.of(0, DefaultRelationshipLinkService.CASCADE_DELETE_CHUNK_SIZE);
+		Page<RelationshipLink> chunk = chunkOf(chunkIds, chunkRequest);
+		Page<RelationshipLink> emptyChunk = chunkOf(List.of(), chunkRequest);
+		doReturn(chunk, emptyChunk).when(repository).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+
+		// When
+		defaultRelationshipLinkService.deleteByRoleDocRefs(documentReferences);
+
+		// Then
+		chunkIds.forEach(id -> Mockito.verify(repository, Mockito.times(1)).delete(id));
+		Mockito.verify(repository, Mockito.times(2)).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+	}
+
+	/**
+	 * Verifies that each chunk's deletes are flushed before the next `findAllByRoleDocRef` query is
+	 * issued, since the next query re-reads from offset zero and depends on the previous chunk's
+	 * deletes having been flushed first.
+	 */
+	@Test(description = "Should flush after each chunk's deletes and before the next findAllByRoleDocRef query")
+	public void shouldFlushAfterEachChunkBeforeNextQuery() {
+		// Given
+		List<DocumentReference> documentReferences = List.of(mockDocumentReference());
+		RelationshipModel relationshipModel = mockRelationshipModel(makeTestModelHeader());
+		doReturn(relationshipModel).when(relationshipModelLoader).loadModel(RelationshipModelConstants.PRODUCT_BUNDLE_RM);
+		Mockito.doAnswer(invocation -> Optional.of(mockRelationshipLink(invocation.getArgument(0))))
+			.when(repository).findById(Mockito.anyString());
+
+		List<String> chunk1Ids = List.of("link-1", "link-2");
+		List<String> chunk2Ids = List.of("link-3");
+		Pageable chunkRequest = PageRequest.of(0, DefaultRelationshipLinkService.CASCADE_DELETE_CHUNK_SIZE);
+		Page<RelationshipLink> chunk1 = chunkOf(chunk1Ids, chunkRequest);
+		Page<RelationshipLink> chunk2 = chunkOf(chunk2Ids, chunkRequest);
+		Page<RelationshipLink> emptyChunk = chunkOf(List.of(), chunkRequest);
+		doReturn(chunk1, chunk2, emptyChunk).when(repository).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+
+		// When
+		defaultRelationshipLinkService.deleteByRoleDocRefs(documentReferences);
+
+		// Then
+		InOrder inOrder = Mockito.inOrder(repository);
+		inOrder.verify(repository).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+		inOrder.verify(repository).delete("link-1");
+		inOrder.verify(repository).delete("link-2");
+		inOrder.verify(repository).flush();
+		inOrder.verify(repository).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+		inOrder.verify(repository).delete("link-3");
+		inOrder.verify(repository).flush();
+		inOrder.verify(repository).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+	}
+
+	/**
+	 * Verifies that each cascade iteration requests exactly `CASCADE_DELETE_CHUNK_SIZE` links at
+	 * offset zero, since the previous chunk's rows are already gone and advancing the offset would
+	 * skip exactly as many rows as were deleted.
+	 *
+	 * Also pins the sort: the progress guard compares the id set of consecutive iterations, so the
+	 * chunk query must impose a stable row order. Without it two queries over the same stuck rows
+	 * could return different subsets, the guard would never fire, and the loop would spin.
+	 */
+	@Test(description = "Should request exactly CASCADE_DELETE_CHUNK_SIZE links at offset zero sorted by id per iteration")
+	public void shouldRequestExactlyChunkSizeIdsPerIteration() {
+		// Given
+		List<DocumentReference> documentReferences = List.of(mockDocumentReference());
+		Pageable chunkRequest = PageRequest.of(0, DefaultRelationshipLinkService.CASCADE_DELETE_CHUNK_SIZE);
+		Page<RelationshipLink> emptyChunk = chunkOf(List.of(), chunkRequest);
+		ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+		doReturn(emptyChunk).when(repository).findAllByRoleDocRef(Mockito.eq(documentReferences), pageableCaptor.capture());
+
+		// When
+		defaultRelationshipLinkService.deleteByRoleDocRefs(documentReferences);
+
+		// Then
+		Assert.assertEquals(pageableCaptor.getValue().getPageSize(), DefaultRelationshipLinkService.CASCADE_DELETE_CHUNK_SIZE);
+		Assert.assertEquals(pageableCaptor.getValue().getOffset(), 0L);
+		Assert.assertEquals(pageableCaptor.getValue().getSort(), Sort.by(RelationshipSortConstants.ID_FIELD_NAME),
+			"The chunk query must impose a stable row order, otherwise the no-progress guard cannot detect stuck rows");
+	}
+
+	/**
+	 * Verifies that `deleteByRoleDocRefs` returns immediately, without deleting or flushing
+	 * anything, when the first chunk query already comes back empty.
+	 */
+	@Test(description = "Should return immediately without deleting or flushing when the first chunk is empty")
+	public void shouldReturnImmediatelyWhenNoLinksMatch() {
+		// Given
+		List<DocumentReference> documentReferences = List.of(mockDocumentReference());
+		Pageable chunkRequest = PageRequest.of(0, DefaultRelationshipLinkService.CASCADE_DELETE_CHUNK_SIZE);
+		Page<RelationshipLink> emptyChunk = chunkOf(List.of(), chunkRequest);
+		doReturn(emptyChunk).when(repository).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+
+		// When
+		defaultRelationshipLinkService.deleteByRoleDocRefs(documentReferences);
+
+		// Then
+		Mockito.verify(repository, Mockito.never()).delete(Mockito.anyString());
+		Mockito.verify(repository, Mockito.never()).flush();
+		Mockito.verify(repository, Mockito.times(1)).findAllByRoleDocRef(Mockito.eq(documentReferences), Mockito.any());
+	}
+
+	/**
+	 * Builds one cascade chunk: the page of relationship links that `findAllByRoleDocRef` returns
+	 * for the given ids.
+	 *
+	 * @param ids          the ids of the links the chunk contains; may be empty
+	 * @param chunkRequest the page request the chunk answers
+	 * @return a page of links carrying those ids
+	 */
+	private Page<RelationshipLink> chunkOf(List<String> ids, Pageable chunkRequest) {
+		return new PageImpl<>(ids.stream().map(this::mockRelationshipLink).toList(), chunkRequest, ids.size());
+	}
+
+	private DocumentReference mockDocumentReference() {
+		return DocumentReference.builder()
+			.documentModelName(DocumentModelConstants.PRODUCT_MODEL_NAME)
+			.documentId(UUID.randomUUID().toString())
+			.build();
 	}
 
 }

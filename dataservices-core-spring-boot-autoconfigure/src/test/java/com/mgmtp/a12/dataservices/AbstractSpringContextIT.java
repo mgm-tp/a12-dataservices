@@ -71,6 +71,7 @@ import org.springframework.test.context.testng.AbstractTestNGSpringContextTests;
 import org.springframework.test.context.transaction.TransactionalTestExecutionListener;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.testng.Assert;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Listeners;
@@ -93,6 +94,10 @@ import com.mgmtp.a12.dataservices.document.DocumentService;
 import com.mgmtp.a12.dataservices.document.persistence.IDocumentRepository;
 import com.mgmtp.a12.dataservices.document.persistence.internal.DocumentJpaRepository;
 import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
+import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
+import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.model.GenericModel;
 import com.mgmtp.a12.dataservices.model.ModelService;
 import com.mgmtp.a12.dataservices.model.internal.ModelCacheManager;
@@ -222,6 +227,7 @@ public abstract class AbstractSpringContextIT extends AbstractTestNGSpringContex
 	@Autowired protected Locale defaultLocale;
 	@Autowired protected QueryService queryService;
 	@Autowired protected QueryOperation queryOperation;
+	@Autowired(required = false) protected FixedDocumentIdGenerator fixedDocumentIdGenerator;
 
 	@Autowired protected LoadAttachmentHeaderOperation loadAttachmentHeaderOperation;
 	@Autowired protected LoadThumbnailUrlOperation loadThumbnailUrlOperation;
@@ -278,6 +284,12 @@ public abstract class AbstractSpringContextIT extends AbstractTestNGSpringContex
 
 	protected void initializeWithSecurityBypass() throws Exception {
 		// Empty but subclass can override it to have custom initialization here
+	}
+
+	@AfterMethod(alwaysRun = true) public void resetFixedDocumentId() {
+		if (fixedDocumentIdGenerator != null) {
+			fixedDocumentIdGenerator.reset();
+		}
 	}
 
 	@BeforeMethod public void clearAllOperationCaches() {
@@ -397,6 +409,17 @@ public abstract class AbstractSpringContextIT extends AbstractTestNGSpringContex
 
 	protected interface ThrowingRunnable<E extends Throwable> {
 		void run() throws E;
+	}
+
+	/**
+	 * Asserts that the failure is the `IntegrityException` of a create with a Document Id that is in use.
+	 */
+	protected static void assertDocumentIdInUse(Throwable failure, String documentId) {
+		Assert.assertTrue(failure instanceof IntegrityException, "Unexpected failure: " + failure);
+		IntegrityException exception = (IntegrityException) failure;
+		Assert.assertEquals(exception.getCode(), ExceptionCodes.INTEGRITY_EXCEPTION_CODE);
+		Assert.assertEquals(exception.getLongMessage().getKey(), ExceptionKeys.DOCUMENT_INTEGRITY_ERROR_KEY);
+		Assert.assertEquals(exception.getMessage(), ExceptionMessages.DOCUMENT_ID_IN_USE_MESSAGE.formatted(documentId));
 	}
 
 	protected void setUserTo(String username) {

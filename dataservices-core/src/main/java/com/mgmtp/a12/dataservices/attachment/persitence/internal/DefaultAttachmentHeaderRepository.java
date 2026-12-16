@@ -32,18 +32,25 @@
 package com.mgmtp.a12.dataservices.attachment.persitence.internal;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.apache.commons.lang3.time.StopWatch;
+import org.hibernate.NonUniqueObjectException;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.mgmtp.a12.dataservices.attachment.AttachmentAnnotation;
 import com.mgmtp.a12.dataservices.attachment.AttachmentHeader;
 import com.mgmtp.a12.dataservices.attachment.AttachmentReference;
 import com.mgmtp.a12.dataservices.attachment.AttachmentReferenceType;
 import com.mgmtp.a12.dataservices.attachment.TypeOfTheContent;
 import com.mgmtp.a12.dataservices.attachment.internal.AttachmentMapper;
+import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentAnnotationEntity;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentHeaderEntity;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentReferenceEntity;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.repository.AttachmentHeaderJpaRepository;
@@ -52,6 +59,8 @@ import com.mgmtp.a12.dataservices.attachment.persitence.AttachmentHeaderReposito
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.internal.DocumentationDiagram;
 import com.mgmtp.a12.dataservices.reference.GenericReference;
 
@@ -73,16 +82,70 @@ public class DefaultAttachmentHeaderRepository implements AttachmentHeaderReposi
 		if (header.getTypeOfTheContent() == null) {
 			header.setTypeOfTheContent(TypeOfTheContent.ATTACHMENT_SECURED);
 		}
-		attachmentHeaderJpaRepository.save(attachmentMapper.toAttachmentHeaderEntity(header));
+		AttachmentHeaderEntity headerEntity = attachmentMapper.toAttachmentHeaderEntity(header);
+		try {
+			// `headerEntity` is new, so Spring Data runs `persist` and never merges into a stored row.
+			attachmentHeaderJpaRepository.saveAndFlush(headerEntity);
+		} catch (DataIntegrityViolationException e) {
+			// The Spring Data proxy wraps the Hibernate exception. `persist` throws `NonUniqueObjectException` if this transaction
+			// already manages an entity with the Attachment Identifier. `flush` throws `ConstraintViolationException` if the row already exists.
+			if (e.getCause() instanceof NonUniqueObjectException || e.getCause() instanceof ConstraintViolationException) {
+				log.debug("Attachment header [{}] cannot be created because of a constraint violation", header.getAttachmentId(), e);
+				throw new IntegrityException(ExceptionKeys.ATTACHMENT_INTEGRITY_ERROR_KEY,
+					ExceptionMessages.ATTACHMENT_ID_IN_USE_MESSAGE.formatted(header.getAttachmentId()), e);
+			}
+			throw e;
+		}
 		log.trace("Attachment header [{}] saved to database in [{}] ms", header.getAttachmentId(), stopWatch.getTime());
+	}
+
+	@Transactional
+	@Override public AttachmentHeader replaceAnnotations(@NonNull String attachmentId, @NonNull List<AttachmentAnnotation> annotations) {
+		StopWatch stopWatch = StopWatch.createStarted();
+		AttachmentHeaderEntity headerEntity = attachmentHeaderJpaRepository.findById(attachmentId)
+			.orElseThrow(() -> new NotFoundException(ExceptionKeys.ATTACHMENT_NOT_FOUND_ERROR_KEY,
+				"Unable to replace the annotations of attachment %s.".formatted(attachmentId)));
+		List<AttachmentAnnotationEntity> newAnnotations = attachmentMapper.buildAttachmentAnnotationEntities(annotations);
+		if (headerEntity.getAnnotations() == null) {
+			headerEntity.setAnnotations(new ArrayList<>(newAnnotations));
+		} else {
+			// Keep the collection instance, because `orphanRemoval` deletes the annotations that this call removes.
+			headerEntity.getAnnotations().clear();
+			headerEntity.getAnnotations().addAll(newAnnotations);
+		}
+		AttachmentHeader header = attachmentMapper.toAttachmentHeader(attachmentHeaderJpaRepository.saveAndFlush(headerEntity));
+		log.trace("Annotations of attachment header [{}] replaced in database in [{}] ms", attachmentId, stopWatch.getTime());
+		return header;
+	}
+
+	@Transactional(readOnly = true)
+	@Override public boolean exists(@NonNull String attachmentId) {
+		return attachmentHeaderJpaRepository.existsById(attachmentId);
 	}
 
 	@Transactional(readOnly = true)
 	@Override public Optional<AttachmentHeader> findById(@NonNull String attachmentId) {
+		return findHeaderByIdInternal(attachmentId, attachmentMapper::toAttachmentHeader);
+	}
+
+	@Transactional(readOnly = true)
+	@Override public Optional<AttachmentHeader> findByIdWithoutCollections(@NonNull String attachmentId) {
+		return findHeaderByIdInternal(attachmentId, attachmentMapper::toAttachmentHeaderWithoutCollections);
+	}
+
+	private Optional<AttachmentHeader> findHeaderByIdInternal(String attachmentId, Function<AttachmentHeaderEntity, AttachmentHeader> mapper) {
 		StopWatch stopWatch = StopWatch.createStarted();
-		Optional<AttachmentHeader> attachmentHeader = attachmentHeaderJpaRepository.findById(attachmentId)
-			.map(attachmentMapper::toAttachmentHeader);
+		Optional<AttachmentHeader> attachmentHeader = attachmentHeaderJpaRepository.findById(attachmentId).map(mapper);
 		log.trace("Attachment header [{}] loaded from database in [{}] ms", attachmentId, stopWatch.getTime());
+		return attachmentHeader;
+	}
+
+	@Transactional(readOnly = true)
+	@Override public Optional<AttachmentHeader> findByIdWithReferences(@NonNull String attachmentId) {
+		StopWatch stopWatch = StopWatch.createStarted();
+		Optional<AttachmentHeader> attachmentHeader = attachmentHeaderJpaRepository.findWithReferencesById(attachmentId)
+			.map(attachmentMapper::toAttachmentHeaderWithoutAnnotations);
+		log.trace("Attachment header [{}] loaded from database without annotations in [{}] ms", attachmentId, stopWatch.getTime());
 		return attachmentHeader;
 	}
 

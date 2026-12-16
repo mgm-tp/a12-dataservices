@@ -40,8 +40,6 @@ import java.util.stream.Stream;
 
 import org.jetbrains.annotations.NotNull;
 
-import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
-import com.mgmtp.a12.dataservices.exception.query.QueryInvalidInputException;
 import com.mgmtp.a12.dataservices.model.ModelTypeService;
 import com.mgmtp.a12.dataservices.query.ConstraintAware;
 import com.mgmtp.a12.dataservices.query.LinkAware;
@@ -51,7 +49,6 @@ import com.mgmtp.a12.dataservices.query.constraint.FieldAwareOperator;
 import com.mgmtp.a12.dataservices.query.constraint.ILogicOperator;
 import com.mgmtp.a12.dataservices.query.constraint.NestingOperator;
 import com.mgmtp.a12.dataservices.query.constraint.VariadicOperator;
-import com.mgmtp.a12.dataservices.query.constraint.matching.ExactMatchOperator;
 import com.mgmtp.a12.dataservices.query.constraint.matching.SimpleSearchOperator;
 import com.mgmtp.a12.dataservices.query.constraint.range.DateRangeOperator;
 import com.mgmtp.a12.dataservices.query.constraint.range.RangeOperator;
@@ -61,16 +58,10 @@ import com.mgmtp.a12.dataservices.query.enrichement.internal.FieldPathValidator;
 import com.mgmtp.a12.dataservices.query.internal.EnrichmentHelper;
 import com.mgmtp.a12.dataservices.utils.internal.DocumentModelUtils;
 import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
-import com.mgmtp.a12.kernel.md.model.api.IField;
-import com.mgmtp.a12.kernel.md.model.api.fieldtypes.IDateFragmentType;
-import com.mgmtp.a12.kernel.md.model.api.fieldtypes.IDateType;
-import com.mgmtp.a12.kernel.md.model.api.fieldtypes.IFieldType;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.ExecutionPhase.QUERY_ENRICHMENT;
-import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.QUERY_INVALID_INPUT_ERROR_KEY;
 import static com.mgmtp.a12.dataservices.query.internal.QueryTopologyHelper.fieldTypeAsString;
 import static com.mgmtp.a12.dataservices.query.internal.QueryTopologyHelper.getEffectiveFieldType;
 
@@ -82,7 +73,6 @@ import static com.mgmtp.a12.dataservices.query.internal.QueryTopologyHelper.getE
  * `NestingOperator`, `SimpleSearchOperator`, `ConstraintAware`, and `LinkAware`. For each node,
  * all enrichers are called in registration order regardless of the return value of previous enrichers.
  */
-@Slf4j
 @RequiredArgsConstructor
 public class QueryAPIOperatorWalker {
 
@@ -168,14 +158,9 @@ public class QueryAPIOperatorWalker {
 						.computeIfAbsent(Enrichments.FROM_PROPERTY, k -> rangeOperator.getFrom());
 					context.getEnrichments().getOperatorEnrichment(rangeOperator)
 						.computeIfAbsent(Enrichments.TO_PROPERTY, k -> rangeOperator.getTo());
-				} else if (operator instanceof ExactMatchOperator<?> matchOperator) {
-					IFieldType effectiveFieldType = getEffectiveFieldType(field, QUERY_ENRICHMENT);
-					if ((effectiveFieldType instanceof IDateType || effectiveFieldType instanceof IDateFragmentType)) {
-						enrichDateMatchOperator(matchOperator, field, documentModel, context);
-					} else {
-						context.getEnrichments().getOperatorEnrichment(matchOperator).putIfAbsent(Enrichments.VALUE_PROPERTY, matchOperator.getValue());
-					}
 				}
+				// An `exact_match` operator needs no value enrichment. The SQL generator compares `value` and `values`
+				// as they are with the stored value, because both use the format that the Document Model defines for the field.
 			});
 	}
 
@@ -210,29 +195,5 @@ public class QueryAPIOperatorWalker {
 				.stream())
 			.collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 		simpleSearchOperator.setFieldsTypes(fieldTypeMap);
-	}
-
-	private static void enrichDateMatchOperator(ExactMatchOperator<?> matchOperator, IField field, IDocumentModel documentModel, QueryContext context) {
-		try {
-			if (matchOperator.getValue() instanceof String stringValue) {
-				String timeZone = documentModel.getContent().getDocumentModelConfig().getTimeZone();
-				IFieldType effectiveFieldType = getEffectiveFieldType(field, QUERY_ENRICHMENT);
-				if (effectiveFieldType instanceof IDateType dateField) {
-					EnrichmentHelper.enrichDate(Enrichments.VALUE_PROPERTY, documentModel, matchOperator, field, stringValue, dateField.getFormat(),
-						dateField.arePartiallyKnownDatesAllowed(), false,
-						timeZone, context, QUERY_ENRICHMENT
-					);
-				} else if (effectiveFieldType instanceof IDateFragmentType dateFragmentType) {
-					EnrichmentHelper.enrichDate(Enrichments.VALUE_PROPERTY, documentModel, matchOperator, field, stringValue,
-						dateFragmentType.getFormatOfFragment(), false, true, timeZone, context, QUERY_ENRICHMENT);
-				}
-			} else {
-				throw new QueryInvalidInputException(QUERY_ENRICHMENT, QUERY_INVALID_INPUT_ERROR_KEY,
-					"Date operators must have formatted string value. %s is not supported.".formatted(matchOperator.getValue().getClass().getSimpleName()));
-			}
-		} catch (NotFoundException e) {
-			// Depending on the decision how to treat missing models during validation this should be reworked.
-			log.warn("Caught NotFoundException [{}] but ignored it", e.getAnonymityMessage());
-		}
 	}
 }

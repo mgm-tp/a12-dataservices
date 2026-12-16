@@ -32,6 +32,7 @@
 package com.mgmtp.a12.contentstore.utils.internal;
 
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import com.mgmtp.a12.contentstore.configuration.ContentStoreProperties;
 
@@ -42,6 +43,8 @@ import lombok.NoArgsConstructor;
 public class UrlUtils {
 
 	public static final String CONTENT_STORE_DOWNLOAD_URL_PATTERN = "%s%s/download/%s";
+
+	private static final Pattern REDUNDANT_SLASHES = Pattern.compile("(?<!(http:|https:))///?");
 
 	/**
 	 * Creates URL for content download based on the baseUrl and id (ticketId or contentId)
@@ -65,9 +68,10 @@ public class UrlUtils {
 	 * @return downloadable url String
 	 */
 	public static String buildContentUrl(String baseUrl, String contextPath, String id) {
-		return CONTENT_STORE_DOWNLOAD_URL_PATTERN.formatted(
+		String url = CONTENT_STORE_DOWNLOAD_URL_PATTERN.formatted(
 			Optional.ofNullable(baseUrl).orElse(""),
 			Optional.ofNullable(contextPath).orElse(""),
-			id).replaceAll("(?<!(http:|https:))///?", "/");
+			id);
+		return REDUNDANT_SLASHES.matcher(url).replaceAll("/");
 	}
 }

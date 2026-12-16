@@ -33,8 +33,8 @@ package com.mgmtp.a12.dataservices.relationship.internal;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -54,6 +54,7 @@ import com.mgmtp.a12.dataservices.relationship.exception.RelationshipModelMismat
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipRoleDocumentNotFoundException;
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipRoleMismatchException;
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipRoleNameNotFoundException;
+import com.mgmtp.a12.dataservices.relationship.exception.RelationshipValidationException;
 import com.mgmtp.a12.dataservices.relationship.model.EntityCharacteristics;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
@@ -67,28 +68,34 @@ import lombok.RequiredArgsConstructor;
  */
 @RequiredArgsConstructor
 public class DefaultRelationshipValidationSupport implements RelationshipValidationSupport {
+	/**
+	 * A link always connects exactly two roles: a source and a target.
+	 */
+	private static final int REQUIRED_ROLE_COUNT = 2;
+	private static final String MISSING_LINK_DESCRIPTOR_TITLE = "Missing Link Descriptor";
+
 	private final IModelLoader<RelationshipModel> modelLoader;
 	private final AggregatedDocumentRepository aggregatedDocumentRepository;
 	private final DefaultModelTypeService modelTypeService;
 
 	@Override
 	public void validateLinkCharacteristic(LinkDescriptor linkDescriptor) {
-		int size = linkDescriptor.getEntities().size();
-		if (size != 2) {
-			throw new RelationshipInvalidLinkException(size).withAnonymityMessage("Relationship model is not valid.");
+		if (linkDescriptor == null) {
+			throw new RelationshipValidationException(ExceptionKeys.RELATIONSHIP_LINK_VALIDATION_ERROR_KEY, MISSING_LINK_DESCRIPTOR_TITLE,
+				"The link descriptor is required.");
 		}
-		linkDescriptor.getEntities()
-			.forEach(DefaultRelationshipValidationSupport::validateRole);
-	}
 
-	private static void validateRole(RelationshipRoleSpec relationshipRole) {
-		String role = relationshipRole.getRole();
-		if (StringUtils.isEmpty(role)) {
-			throw new RelationshipLinkEntityInvalidException();
+		RelationshipRoleSpec sourceRole = linkDescriptor.getSourceRole();
+		RelationshipRoleSpec targetRole = linkDescriptor.getTargetRole();
+		int countOfDefinedRoles = (int) Stream.of(sourceRole, targetRole)
+			.filter(Objects::nonNull)
+			.count();
+		if (countOfDefinedRoles != REQUIRED_ROLE_COUNT) {
+			throw new RelationshipInvalidLinkException(countOfDefinedRoles).withAnonymityMessage("Relationship model is not valid.");
 		}
-		if (relationshipRole.getDocRef() == null) {
-			throw new RelationshipLinkEntityInvalidException(role).withAnonymityMessage("Role is not valid.");
-		}
+
+		validateRoleSpec(sourceRole);
+		validateRoleSpec(targetRole);
 	}
 
 	@Override
@@ -104,75 +111,74 @@ public class DefaultRelationshipValidationSupport implements RelationshipValidat
 
 	@Override
 	public void validateLink(RelationshipLink relationshipLink, LinkDescriptor linkDescriptor) {
-		List<RelationshipRoleSpec> roles = linkDescriptor.getEntities();
-		String linkId = relationshipLink.getId();
-		boolean relationshipModelNotMatch = Optional.of(relationshipLink)
-			.map(RelationshipLink::getRelationshipModel)
-			.filter(e -> e.equals(linkDescriptor.getRelationshipModel()))
-			.isEmpty();
+		String linkRelationshipModel = relationshipLink.getRelationshipModel();
+		String expectedRelationshipModel = linkDescriptor.getRelationshipModel();
 
-		if (relationshipModelNotMatch) {
-
-			throw new RelationshipModelMismatchException(linkId, relationshipLink.getRelationshipModel(),
-				linkDescriptor.getRelationshipModel());
+		if (linkRelationshipModel == null || !linkRelationshipModel.equals(expectedRelationshipModel)) {
+			throw new RelationshipModelMismatchException(relationshipLink.getId(), linkRelationshipModel, expectedRelationshipModel);
 		}
 
-		for (RelationshipRoleSpec roleSpec : roles) {
-			relationshipLink.getRoles().values().stream()
-				.filter(en -> Objects.equals(en.getName(), roleSpec.getRole()))
-				.filter(en -> Objects.equals(en.getDocRef(), roleSpec.getDocRef()))
-				.findAny()
-				.orElseThrow(() -> new RelationshipRoleMismatchException(linkId, relationshipLink.getRoles(), roles, roleSpec).withAnonymityMessage("Validation of links failed."));
-		}
-
+		validateRolePresentInLink(relationshipLink, linkDescriptor, linkDescriptor.getSourceRole());
+		validateRolePresentInLink(relationshipLink, linkDescriptor, linkDescriptor.getTargetRole());
 	}
 
 	@Override
 	public void validateLink(LinkDescriptor linkDescriptor, DocumentReference linkDocRef) {
-		RelationshipModel model = modelLoader.loadModel(linkDescriptor.getRelationshipModel());
 		validateLinkCharacteristic(linkDescriptor);
-		validateRoles(linkDescriptor, model);
-		validateLinkDocument(linkDocRef, model);
+		RelationshipModel model = modelLoader.loadModel(linkDescriptor.getRelationshipModel());
+		validateRoleAgainstModel(linkDescriptor.getSourceRole(), model);
+		validateRoleAgainstModel(linkDescriptor.getTargetRole(), model);
+		validateLinkDocument(Objects.toString(linkDocRef, null), model);
+
+		if (StringUtils.isNotBlank(linkDocRef) && !aggregatedDocumentRepository.existsByDocumentReference(linkDocRef)) {
+			throw new NotFoundException(ExceptionKeys.RELATIONSHIP_LINK_NOT_FOUND_ERROR_KEY,
+				"Link documentation " + linkDocRef + " not found");
+		}
 	}
 
-	private void validateRoles(LinkDescriptor linkDescriptor, RelationshipModel relationshipModel) {
-		linkDescriptor.getEntities().forEach(r -> {
-			String relationshipModelName = relationshipModel.getHeader().getId();
-
-			if (!aggregatedDocumentRepository.existsByDocumentReference(r.getDocRef())) {
-				throw new RelationshipRoleDocumentNotFoundException(relationshipModelName, r)
-					.withAnonymityMessage("Validation of roles failed.");
-			}
-
-			Set<String> modelNameAndSubtypes = modelTypeService.findModelNameAndAllSubtypes(
-				relationshipModel.getContent().getEntityCharacteristics().stream()
-					.filter(characteristic -> Objects.equals(characteristic.getRole(), r.getRole()))
-					.map(EntityCharacteristics::getDocumentModel)
-					.findFirst()
-					.orElseThrow(() -> new RelationshipRoleNameNotFoundException(
-						relationshipModelName, r.getRole())
-						.withAnonymityMessage("Validation of roles failed."))
-			);
-
-			if (!modelNameAndSubtypes.contains(r.getDocRef().getDocumentModelName())) {
-				throw new RelationshipLinkDocumentModelMismatchException(
-					relationshipModelName, r.getDocRef(), modelNameAndSubtypes);
-			}
-		});
+	private static void validateRoleSpec(RelationshipRoleSpec relationshipRole) {
+		String role = relationshipRole.getRole();
+		if (StringUtils.isEmpty(role)) {
+			throw new RelationshipLinkEntityInvalidException();
+		}
+		if (relationshipRole.getDocRef() == null) {
+			throw new RelationshipLinkEntityInvalidException(role).withAnonymityMessage("Role is not valid.");
+		}
 	}
 
-	private void validateLinkDocument(DocumentReference linkDocRef, RelationshipModel model) {
-		if (StringUtils.isBlank(model.getContent().getLinkDocumentModel()) && StringUtils.isNotBlank(linkDocRef)) {
-			throw new RelationshipLinkDocumentNotAllowedException(linkDocRef.getDocumentModelName());
+	private static void validateRolePresentInLink(RelationshipLink relationshipLink, LinkDescriptor linkDescriptor,
+		RelationshipRoleSpec roleSpec) {
+		boolean roleMatches = relationshipLink.getRoles().values().stream()
+			.anyMatch(role -> Objects.equals(role.getName(), roleSpec.getRole())
+				&& Objects.equals(role.getDocRef(), roleSpec.getDocRef()));
+
+		if (!roleMatches) {
+			List<RelationshipRoleSpec> requestedRoles = List.of(linkDescriptor.getSourceRole(), linkDescriptor.getTargetRole());
+			throw new RelationshipRoleMismatchException(relationshipLink.getId(), relationshipLink.getRoles(), requestedRoles, roleSpec)
+				.withAnonymityMessage("Validation of links failed.");
 		}
-		if (StringUtils.isNotBlank(model.getContent().getLinkDocumentModel()) && StringUtils.isBlank(linkDocRef)) {
-			throw new RelationshipLinkDocumentMissingException(model.getContent().getLinkDocumentModel());
+	}
+
+	private void validateRoleAgainstModel(RelationshipRoleSpec role, RelationshipModel relationshipModel) {
+		String relationshipModelName = relationshipModel.getHeader().getId();
+
+		if (!aggregatedDocumentRepository.existsByDocumentReference(role.getDocRef())) {
+			throw new RelationshipRoleDocumentNotFoundException(relationshipModelName, role)
+				.withAnonymityMessage("Validation of roles failed.");
 		}
-		if (StringUtils.isNotBlank(linkDocRef)) {
-			if (!aggregatedDocumentRepository.existsByDocumentReference(linkDocRef)) {
-				throw new NotFoundException(ExceptionKeys.RELATIONSHIP_LINK_NOT_FOUND_ERROR_KEY,
-					"Link documentation " + linkDocRef + " not found");
-			}
+
+		String expectedDocumentModel = relationshipModel.getContent().getEntityCharacteristics().stream()
+			.filter(characteristic -> Objects.equals(characteristic.getRole(), role.getRole()))
+			.map(EntityCharacteristics::getDocumentModel)
+			.findFirst()
+			.orElseThrow(() -> new RelationshipRoleNameNotFoundException(relationshipModelName, role.getRole())
+				.withAnonymityMessage("Validation of roles failed."));
+
+		Set<String> modelNameAndSubtypes = modelTypeService.findModelNameAndAllSubtypes(expectedDocumentModel);
+
+		if (!modelNameAndSubtypes.contains(role.getDocRef().getDocumentModelName())) {
+			throw new RelationshipLinkDocumentModelMismatchException(
+				relationshipModelName, role.getDocRef(), modelNameAndSubtypes);
 		}
 	}
 }

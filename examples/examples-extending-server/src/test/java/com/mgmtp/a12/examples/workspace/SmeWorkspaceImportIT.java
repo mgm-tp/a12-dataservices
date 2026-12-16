@@ -46,6 +46,9 @@ import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.persistence.internal.DefaultDocumentRepository;
+import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.internal.service.DataServicesSmeWorkspaceConverter;
 import com.mgmtp.a12.dataservices.internal.service.SmeWorkspaceImportService;
 import com.mgmtp.a12.dataservices.wcf.WorkspaceFactory;
@@ -67,6 +70,7 @@ import static com.mgmtp.a12.dataservices.constants.SmeWorkspaceConstants.WORKSPA
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
+import static org.testng.Assert.expectThrows;
 
 /**
  * Integration tests for the SME Workspace import pipeline.
@@ -98,6 +102,7 @@ public class SmeWorkspaceImportIT extends AbstractITBase {
 	private static final String EXTERNAL_PATH = "settings.json";
 
 	private static final String CONTRACT_CDM_MODEL_NAME = "ContractCDM";
+	private static final String IMPORTED_DOCUMENT_ID = "imported-document-id";
 
 	@Autowired private SmeWorkspaceImportService smeWorkspaceImportService;
 	@Autowired private DefaultDocumentRepository defaultDocumentRepository;
@@ -224,6 +229,56 @@ public class SmeWorkspaceImportIT extends AbstractITBase {
 
 		List<DocumentReference> refs = defaultDocumentRepository.findAllDocRefsForModel(BUSINESS_PARTNER_DOCUMENT_MODEL_NAME);
 		assertEquals(refs.size(), 1, "Exactly one BusinessPartner document must be imported even in DS export format, because WorkspaceStructureConverter is disabled");
+	}
+
+	/**
+	 * Verifies that a second import of the same archive fails, because the Document Id from the archive is already in use.
+	 *
+	 * The Document from the first import stays the only stored Document.
+	 */
+	@Test(description = "Should fail the import with the Document Id message when a Document Id from the archive is in use")
+	public void shouldFailImportWhenDocumentIdFromArchiveIsInUse() throws IOException {
+		testEnvironmentCleaner.cleanUpTestEnvironment(dataSource, cacheManager);
+		try {
+			// Given
+			List<DocumentReference> importedDocRefs = List.of(new DocumentReference(BUSINESS_PARTNER_DOCUMENT_MODEL_NAME, IMPORTED_DOCUMENT_ID));
+			byte[] archive = createBusinessPartnerArchive();
+			smeWorkspaceImportService.importData(new ByteArrayInputStream(archive));
+			assertEquals(defaultDocumentRepository.findAllDocRefsForModel(BUSINESS_PARTNER_DOCUMENT_MODEL_NAME), importedDocRefs);
+
+			// When
+			IntegrityException exception = expectThrows(IntegrityException.class,
+				() -> smeWorkspaceImportService.importData(new ByteArrayInputStream(archive)));
+
+			// Then
+			assertEquals(exception.getCode(), ExceptionCodes.INTEGRITY_EXCEPTION_CODE);
+			assertEquals(exception.getMessage(), ExceptionMessages.DOCUMENT_ID_IN_USE_MESSAGE.formatted(IMPORTED_DOCUMENT_ID));
+			assertEquals(defaultDocumentRepository.findAllDocRefsForModel(BUSINESS_PARTNER_DOCUMENT_MODEL_NAME), importedDocRefs);
+		} finally {
+			testEnvironmentCleaner.cleanUpTestEnvironment(dataSource, cacheManager);
+		}
+	}
+
+	private byte[] createBusinessPartnerArchive() throws IOException {
+		DefaultResourceLoader loader = new DefaultResourceLoader();
+		ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+
+		try (GzipCompressorOutputStream gzOut = new GzipCompressorOutputStream(buffer);
+			TarArchiveOutputStream tar = new TarArchiveOutputStream(gzOut)) {
+
+			writeTarEntry(tar, DATA_DIR + "/" + MODELS_DIR + "/" + BUSINESS_PARTNER_DOCUMENT_MODEL_NAME + JSON_EXTENSION,
+				loader.getResource("classpath:" + MODEL_PATH + "document/" + BUSINESS_PARTNER_DOCUMENT_MODEL_NAME + JSON_EXTENSION).getContentAsByteArray());
+			writeTarEntry(tar, DATA_DIR + "/" + DOCUMENTS_DIR + "/" + BUSINESS_PARTNER_DOCUMENT_MODEL_NAME + "/" + IMPORTED_DOCUMENT_ID + JSON_EXTENSION,
+				("{\"" + BUSINESS_PARTNER_ROLE + "\":{\"id\":\"Tester\",\"name\":\"Tester\"}}").getBytes());
+			writeTarEntry(tar, "auth/" + USERS_FILE,
+				loader.getResource("classpath:workspace/auth/users.yaml").getContentAsByteArray());
+			writeTarEntry(tar, "auth/" + ROLES_FILE,
+				loader.getResource("classpath:workspace/auth/roles.yaml").getContentAsByteArray());
+
+			tar.finish();
+			gzOut.finish();
+		}
+		return buffer.toByteArray();
 	}
 
 	private static void writeTarEntry(TarArchiveOutputStream tar, String entryName, byte[] content) throws IOException {

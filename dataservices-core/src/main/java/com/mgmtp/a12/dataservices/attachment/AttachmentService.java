@@ -48,7 +48,7 @@ import java.util.Optional;
 @OnlyForUsage public interface AttachmentService {
 
 	/**
-	 * Saves an attachment that is passed as InputStream.
+	 * Saves an attachment that is passed as InputStream. The server generates the attachment id.
 	 *
 	 * @param is The input stream that contains the attachment; must not be null.
 	 * @param filename A file name that can be used by clients; must not be null.
@@ -56,9 +56,29 @@ import java.util.Optional;
 	 * @param pathToField Currently not used.
 	 * @param annotations The list of annotations for this attachment; must not be null.
 	 * @return The attachment header containing the attachment metadata.
+	 * @deprecated Use {@link #createAttachment(String, InputStream, String, String, String, List)} with a `null` attachment id.
 	 */
+	@Deprecated(since = "39.1.2")
 	@Transactional
 	AttachmentHeader createAttachment(@NonNull InputStream is, @NonNull String filename, @NonNull String documentModelName, @NonNull String pathToField, @NonNull List<AttachmentAnnotation> annotations);
+
+	/**
+	 * Saves an attachment that is passed as InputStream under an attachment id that the caller supplies.
+	 * A supplied attachment id requires the `Attachment Id Provisioning` permission.
+	 * An attachment is immutable, so a supplied attachment id that the server already holds fails and replaces nothing.
+	 *
+	 * @param attachmentId The attachment id to store the attachment under; `null` lets the server generate it.
+	 * @param is The input stream that contains the attachment; must not be null.
+	 * @param filename A file name that can be used by clients; must not be null.
+	 * @param documentModelName The document model for which read permission is required to save the attachment; must not be null.
+	 * @param pathToField Currently not used.
+	 * @param annotations The list of annotations for this attachment; must not be null.
+	 * @return The attachment header containing the attachment metadata.
+	 * @throws com.mgmtp.a12.dataservices.exception.IntegrityException If the supplied attachment id is already in use.
+	 */
+	@Transactional
+	AttachmentHeader createAttachment(String attachmentId, @NonNull InputStream is, @NonNull String filename, @NonNull String documentModelName,
+		@NonNull String pathToField, @NonNull List<AttachmentAnnotation> annotations);
 
 	/**
 	 * Loads the attachment URL for downloading the attachment with the passed attachment id that is referenced by the document specified by the passed docRef.

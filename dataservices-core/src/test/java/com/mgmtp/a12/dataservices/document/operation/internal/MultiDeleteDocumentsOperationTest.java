@@ -32,28 +32,47 @@
 package com.mgmtp.a12.dataservices.document.operation.internal;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.testng.MockitoTestNGListener;
-import org.testng.annotations.Listeners;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
+import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
+import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.document.DocumentService;
 
-@Listeners(MockitoTestNGListener.class)
+import static org.mockito.Mockito.mock;
+import static org.testng.Assert.assertThrows;
+
 public class MultiDeleteDocumentsOperationTest {
 
-	@InjectMocks MultiDeleteDocumentsOperation multiDeleteDocumentsOperation;
+	private MultiDeleteDocumentsOperation multiDeleteDocumentsOperation;
+	private DocumentService documentService;
+	private DataServicesCoreProperties dataServicesCoreProperties;
 
-	@Mock private DocumentService documentService;
-	@Mock Anonymizer anonymizer;
+	@BeforeMethod public void setUp() {
+		documentService = mock(DocumentService.class);
+		Anonymizer anonymizer = mock(Anonymizer.class);
+		dataServicesCoreProperties = new DataServicesCoreProperties();
+		multiDeleteDocumentsOperation = new MultiDeleteDocumentsOperation(documentService, anonymizer, dataServicesCoreProperties);
+	}
 
-	@Test public void multiDeleteDocuments_success() {
+	@Test(description = "Should delete the documents when the collection is within the limit")
+	public void shouldDeleteDocumentsWhenCollectionIsWithinLimit() {
 		multiDeleteDocumentsOperation.rpc(List.of());
 
 		Mockito.verify(documentService, Mockito.times(1)).deleteAll(List.of());
+	}
+
+	@Test(description = "Should refuse the call when the collection exceeds the multi delete limit")
+	public void shouldRefuseCallWhenCollectionExceedsLimit() {
+		dataServicesCoreProperties.getDocuments().getMultiDelete().setLimit(2);
+		List<String> docRefs = IntStream.range(0, 3).mapToObj("Contract/%d"::formatted).toList();
+
+		assertThrows(InvalidInputException.class, () -> multiDeleteDocumentsOperation.rpc(docRefs));
+
+		Mockito.verifyNoInteractions(documentService);
 	}
 }

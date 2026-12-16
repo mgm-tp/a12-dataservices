@@ -36,6 +36,7 @@ import java.util.List;
 
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -85,7 +86,7 @@ public class ModifyLinkOperationIT extends AbstractListITBase {
 				docRef1,
 				RoleConstants.PARTNER_ROLE,
 				docRef2,
-				OffsetBasedPageRequest.unpaged()
+				OffsetBasedPageRequest.firstPage(100, Sort.unsorted())
 			).getContent();
 		LinkDescriptor
 			linkDescriptor = createLinkDescriptor(RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL, RoleConstants.CONTRACT_ROLE, docRef1, RoleConstants.PARTNER_ROLE, docRef2);
@@ -100,7 +101,7 @@ public class ModifyLinkOperationIT extends AbstractListITBase {
 				docRef1,
 				RoleConstants.PARTNER_ROLE,
 				docRef2,
-				OffsetBasedPageRequest.unpaged()
+				OffsetBasedPageRequest.firstPage(100, Sort.unsorted())
 			).getContent();
 		StringWriter sw = new StringWriter();
 		DataServicesDocument document = documentService.load(entities.getFirst().getLinkDocumentDocRef())

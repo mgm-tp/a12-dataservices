@@ -45,9 +45,15 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @DataServicesApplication
+// Do not change the order of the packages below. This `@ComponentScan` has no `AutoConfigurationExcludeFilter`, so Spring
+// scans the Data Services configuration classes in package order. The example packages must come first. Otherwise an
+// override profile fails with "required a single bean, but 2 were found". The *OverrideIT tests guard this order.
+// In the example packages, do not use `@ConditionalOnBean` for beans that Data Services owns. Spring registers them
+// later, so the condition never matches.
+// TODO A12S-7244: define one convention for `@Configuration` vs auto-configuration in Data Services
 @ComponentScan(basePackages = {
+	"com.mgmtp.a12.examples",
 	DataServicesCoreProperties.DS_PACKAGE_PREFIX,
-	"com.mgmtp.a12.examples"
 })
 @ComponentScan(basePackages = "com.mgmtp.a12.rmc", excludeFilters = {
 	@ComponentScan.Filter(pattern = "com\\.mgmtp\\.a12\\.rmc\\.workspacestructure\\.WorkspaceStructureConverter", type = FilterType.REGEX),
@@ -55,6 +61,7 @@ import lombok.extern.slf4j.Slf4j;
 	@ComponentScan.Filter(pattern = "com\\.mgmtp\\.a12\\.rmc\\.metadata\\.MetadataConverter", type = FilterType.REGEX)
 })
 // Disable the converters for RMC models, as they are not needed in this example application.
+// TODO A12-19083: find better way for enable/disable converter.
 public class ExampleExtendingServerApplication {
 	/**
 	 * Starts the example server application with custom configuration.

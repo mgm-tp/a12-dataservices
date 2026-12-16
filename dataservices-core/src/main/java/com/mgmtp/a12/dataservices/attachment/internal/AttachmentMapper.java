@@ -67,10 +67,35 @@ import com.mgmtp.a12.dataservices.reference.GenericReference;
 	@Mapping(target = "annotations", expression = "java(getAnnotations(e))")
 	public abstract AttachmentHeader toAttachmentHeader(AttachmentHeaderEntity e);
 
+	/**
+	 * Maps a header without touching the `annotations` collection. The resulting `annotations` are always empty,
+	 * so only use it where annotations are irrelevant and the entity was loaded without them.
+	 *
+	 * @param e The attachment header entity to map.
+	 * @return The mapped attachment header with empty `annotations`.
+	 */
+	@Mapping(target = "attachmentId", source = "id")
+	@Mapping(target = "filename", source = "fileName")
+	@Mapping(target = "references", expression = "java(getReferences(e))")
+	@Mapping(target = "annotations", expression = "java(java.util.List.of())")
+	public abstract AttachmentHeader toAttachmentHeaderWithoutAnnotations(AttachmentHeaderEntity e);
+
+	/**
+	 * Maps the header without its `references` and `annotations` collections, which stay empty.
+	 * Avoids initializing the lazy collections of the entity.
+	 */
+	@Mapping(target = "attachmentId", source = "id")
+	@Mapping(target = "filename", source = "fileName")
+	@Mapping(target = "references", expression = "java(java.util.List.of())")
+	@Mapping(target = "annotations", expression = "java(java.util.List.of())")
+	public abstract AttachmentHeader toAttachmentHeaderWithoutCollections(AttachmentHeaderEntity e);
+
+
 	@Mapping(target = "id", source = "attachmentId")
 	@Mapping(target = "fileName", source = "filename")
 	@Mapping(target = "references", expression = "java(getReferenceEntities(header))")
 	@Mapping(target = "annotations", expression = "java(getAnnotationEntities(header))")
+	@Mapping(target = "persisted", ignore = true)
 	public abstract AttachmentHeaderEntity toAttachmentHeaderEntity(AttachmentHeader header);
 
 	@NotNull public static AttachmentAnnotation toAttachmentAnnotation(AttachmentAnnotationEntity a) {
@@ -103,7 +128,14 @@ import com.mgmtp.a12.dataservices.reference.GenericReference;
 	}
 
 	protected List<AttachmentAnnotationEntity> getAnnotationEntities(AttachmentHeader header) {
-		return Optional.ofNullable(header.getAnnotations())
+		return buildAttachmentAnnotationEntities(header.getAnnotations());
+	}
+
+	/**
+	 * Builds a new entity for every annotation. A `null` list gives an empty result.
+	 */
+	public List<AttachmentAnnotationEntity> buildAttachmentAnnotationEntities(List<AttachmentAnnotation> annotations) {
+		return Optional.ofNullable(annotations)
 			.stream()
 			.flatMap(List::stream)
 			.map(a -> AttachmentAnnotationEntity.builder()

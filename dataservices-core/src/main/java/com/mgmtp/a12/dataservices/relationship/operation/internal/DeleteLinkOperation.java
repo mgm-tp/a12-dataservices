@@ -68,6 +68,11 @@ public class DeleteLinkOperation {
 	 *
 	 * `relationshipLinkSpec.getLinkDescriptor().getRelationshipModel()` will not be evaluated for authorization until a valid link id is provided in `relationshipLinkSpec`.
 	 *
+	 * The `linkDescriptor` in `relationshipLinkSpec` is required.
+	 * The operation makes sure that the link matches the `linkDescriptor` before it deletes the link.
+	 * If the `linkDescriptor` is missing and the link exists, the validation of the link descriptor fails.
+	 * A request that contains only the link `id` is therefore not valid.
+	 *
 	 * @param relationshipLinkSpec the specification containing all link information
 	 */
 	@Transactional

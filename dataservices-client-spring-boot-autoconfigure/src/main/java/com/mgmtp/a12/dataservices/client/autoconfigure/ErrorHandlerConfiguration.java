@@ -48,6 +48,7 @@ public class ErrorHandlerConfiguration {
 	 *
 	 * Defined here to avoid a circular dependency between Data Services and UAA auto-configuration.
 	 *
+	 * @param objectMapper The {@link ObjectMapper} to use for deserializing error responses.
 	 * @return A new {@link com.mgmtp.a12.dataservices.client.exception.DataServicesErrorHandler}.
 	 */
 	@Bean

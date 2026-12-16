@@ -48,4 +48,12 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 	 * @throws AccessDeniedException If the user does not have upload permission.
 	 */
 	void checkUploadPermission(AttachmentHeader header);
+
+	/**
+	 * Checks whether the current user has permission to supply the attachment identifier of the provided attachment.
+	 *
+	 * @param header The attachment header being evaluated; may be `null`.
+	 * @throws AccessDeniedException If the user does not have the `Attachment Id Provisioning` permission.
+	 */
+	void checkIdProvisioningPermission(AttachmentHeader header);
 }

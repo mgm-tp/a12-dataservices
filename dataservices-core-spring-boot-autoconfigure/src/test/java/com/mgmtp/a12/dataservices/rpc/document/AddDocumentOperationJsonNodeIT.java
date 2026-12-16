@@ -37,6 +37,7 @@ import org.testng.Assert;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import com.mgmtp.a12.dataservices.AbstractSpringContextIT;
@@ -46,6 +47,10 @@ import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentReferenceResult;
 import com.mgmtp.a12.dataservices.document.DocumentService;
 import com.mgmtp.a12.dataservices.document.operation.internal.AddDocumentOperation;
+import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
+import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
+import com.mgmtp.a12.dataservices.rpc.JsonRpc2Response;
 
 /**
  * Integration tests to verify end-to-end document creation using JsonNode-based deserialization.
@@ -222,5 +227,35 @@ public class AddDocumentOperationJsonNodeIT extends AbstractSpringContextIT {
 
 		// Cleanup: Delete the test document
 		documentService.delete(docRef);
+	}
+
+	/**
+	 * Verifies the JSON-RPC response of `ADD_DOCUMENT` when the generated Document Id is already in use.
+	 *
+	 * The response contains the code `-32001` and the message `++Document with id '<documentId>' already exists.++` as
+	 * description. The response does not contain the Document Reference of the stored Document.
+	 */
+	@Test(description = "Should return an integrity error with the Document Id message when the Document Id is in use")
+	public void shouldReturnIntegrityErrorWhenDocumentIdIsInUse() throws Exception {
+		// Given
+		DocumentReference storedDocRef = documentFunctions.createDocumentFromFileAndGetDocRef(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL,
+			PathConstants.DOCUMENTS_PATH + "BusinessPartner-1.json");
+		String request = """
+			[{"jsonrpc":"2.0","id":"addDocument","method":"ADD_DOCUMENT","params":{"document":{"BusinessPartnerRoot":{"Name":"Duck","Industry":"Medicin"}},"documentModelName":"%s"}}]
+			""".formatted(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL);
+		fixedDocumentIdGenerator.useDocumentId(storedDocRef.getDocumentId());
+
+		// When
+		JsonRpc2Response response = sendRpcRequest(request).getFirst();
+
+		// Then
+		Assert.assertFalse(response.isSuccess());
+		Assert.assertEquals(response.getError().getCode(), ExceptionCodes.INTEGRITY_EXCEPTION_CODE);
+		JsonNode errorData = response.getError().getData();
+		Assert.assertEquals(errorData.at("/description/key").asText(), ExceptionKeys.DOCUMENT_INTEGRITY_ERROR_KEY);
+		Assert.assertEquals(errorData.at("/description/default").asText(), ExceptionMessages.DOCUMENT_ID_IN_USE_MESSAGE.formatted(storedDocRef.getDocumentId()));
+		Assert.assertEquals(errorData.at("/title/key").asText(), ExceptionKeys.ADD_DOCUMENT_ERROR_KEY);
+		Assert.assertFalse(errorData.toString().contains(storedDocRef.toString()),
+			"The response must not contain the Document Reference of the stored Document");
 	}
 }

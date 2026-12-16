@@ -76,11 +76,12 @@ export namespace Relationship {
 	export interface LinkDescriptor {
 		readonly relationshipModel: string;
 		readonly entities: LinkEntitySpec[];
+		readonly sourceRole?: LinkEntitySpec;
+		readonly targetRole?: LinkEntitySpec;
 		readonly predecessorLinkRef?: string | null;
-		/* position will be ignored if predecessorLinkRef is not null
-		 * if position is also null, then in server-side we consider TOP as its default value
-		 */
+		readonly targetPredecessorLinkRef?: string | null;
 		readonly position?: LinkPosition | null;
+		readonly targetPosition?: LinkPosition | null;
 	}
 
 	export namespace LinkDescriptor {
@@ -91,6 +92,8 @@ export namespace Relationship {
 				isString(obj.relationshipModel) &&
 				"entities" in obj &&
 				isArray(obj.entities, LinkEntitySpec.isInstance) &&
+				isOptionalFieldOfType(obj, "sourceRole", LinkEntitySpec.isInstance) &&
+				isOptionalFieldOfType(obj, "targetRole", LinkEntitySpec.isInstance) &&
 				isOptionalFieldOfType(
 					obj,
 					"predecessorLinkRef",
@@ -98,7 +101,17 @@ export namespace Relationship {
 				) &&
 				isOptionalFieldOfType(
 					obj,
+					"targetPredecessorLinkRef",
+					value => isNull(value) || isString(value)
+				) &&
+				isOptionalFieldOfType(
+					obj,
 					"position",
+					value => isNull(value) || LinkPosition.isInstance(value)
+				) &&
+				isOptionalFieldOfType(
+					obj,
+					"targetPosition",
 					value => isNull(value) || LinkPosition.isInstance(value)
 				)
 			);
@@ -108,12 +121,13 @@ export namespace Relationship {
 	export interface LinkDescriptorResponse {
 		readonly relationshipModel: string;
 		readonly entities: LinkEntitySpecResponse[];
+		readonly sourceRole?: LinkEntitySpecResponse;
+		readonly targetRole?: LinkEntitySpecResponse;
 		readonly linkDocumentDocRef?: string;
 		readonly predecessorLinkRef?: string | null;
-		/* position will be ignored if predecessorLinkRef is not null
-		 * if position is also null, then in server-side we consider TOP as its default value
-		 */
+		readonly targetPredecessorLinkRef?: string | null;
 		readonly position?: LinkPosition | null;
+		readonly targetPosition?: LinkPosition | null;
 	}
 
 	export namespace LinkDescriptorResponse {
@@ -124,6 +138,8 @@ export namespace Relationship {
 				isString(obj.relationshipModel) &&
 				"entities" in obj &&
 				isArray(obj.entities, LinkEntitySpecResponse.isInstance) &&
+				isOptionalFieldOfType(obj, "sourceRole", LinkEntitySpecResponse.isInstance) &&
+				isOptionalFieldOfType(obj, "targetRole", LinkEntitySpecResponse.isInstance) &&
 				isOptionalFieldOfType(obj, "linkDocumentDocRef", isString) &&
 				isOptionalFieldOfType(
 					obj,
@@ -132,7 +148,17 @@ export namespace Relationship {
 				) &&
 				isOptionalFieldOfType(
 					obj,
+					"targetPredecessorLinkRef",
+					value => isNull(value) || isString(value)
+				) &&
+				isOptionalFieldOfType(
+					obj,
 					"position",
+					value => isNull(value) || LinkPosition.isInstance(value)
+				) &&
+				isOptionalFieldOfType(
+					obj,
+					"targetPosition",
 					value => isNull(value) || LinkPosition.isInstance(value)
 				)
 			);

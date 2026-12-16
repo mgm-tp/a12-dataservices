@@ -1,0 +1,26 @@
+{
+	"jsonrpc": "2.0",
+	"id": "ReplaceLinkDocument",
+	"method": "REPLACE_LINK_DOCUMENT",
+	"params": {
+		"linkRef": {
+			"linkDescriptor": {
+				"relationshipModel": "ContractBusinessPartner",
+				"sourceRole": {
+					"role": "Contract",
+					"docRef": "Contract/1"
+				},
+				"targetRole": {
+					"role": "Partner",
+					"docRef": "BusinessPartner/2"
+				}
+			},
+			"id": "3"
+		},
+		"linkDocument": {
+			"CoInsuredRoot": {
+				"Name": "Replacement"
+			}
+		}
+	}
+}

@@ -47,6 +47,7 @@ import com.mgmtp.a12.dataservices.query.annotation.QueryAggregationFunction;
 import com.mgmtp.a12.dataservices.query.annotation.QueryOperator;
 import com.mgmtp.a12.dataservices.query.constraint.ILogicOperator;
 import com.mgmtp.a12.dataservices.query.constraint.internal.UnknownOperator;
+import com.mgmtp.a12.dataservices.query.constraint.matching.HasOperator;
 import com.mgmtp.a12.dataservices.query.fields.aggregation.IAggregationFunction;
 import com.mgmtp.a12.dataservices.query.fields.aggregation.internal.UnknownFunction;
 import com.mgmtp.a12.dataservices.query.topology.QueryRoot;
@@ -61,13 +62,25 @@ import tools.jackson.databind.node.StringNode;
  */
 @Slf4j @RequiredArgsConstructor
 class QueryCustomDefinitionProvider implements CustomDefinitionProviderV2 {
+
+	private static final String HAS_OPERATOR_DESCRIPTION =
+		"Matches documents that are linked through the given relationship model. The operator is not recursive: it always matches over exactly one " +
+		"level of the relationship, also for a self-referencing relationship model. Every further level must be expressed by nesting another 'has' " +
+		"operator into 'constraint'.";
+
+	private static final String HAS_OPERATOR_MAX_DEPTH_DESCRIPTION =
+		"Not implemented for the 'has' operator: the value is neither validated nor evaluated during query execution and has no effect on the " +
+		"result. It is never mandatory, not even for a self-referencing relationship model, and it will be removed in the next breaking release. " +
+		"Recursive traversal is supported only in the 'links' section of a projection.";
+
 	private final Set<StringNode> availableProjections;
 	private final ThreadLocal<Set<Class<?>>> generationGuard;
 
 	/**
 	 * Provides a custom JSON Schema definition for known query-related types.
 	 * Adds fixed-property constraints for {@link ILogicOperator} and {@link IAggregationFunction} implementations,
-	 * an enum for {@link QueryRoot} projections, and mutual exclusivity constraints for {@link Order} and {@link RelationshipOrder}.
+	 * an enum for {@link QueryRoot} projections, mutual exclusivity constraints for {@link Order} and {@link RelationshipOrder},
+	 * and descriptions for {@link HasOperator} and its unimplemented `maxDepth` property.
 	 *
 	 * @param declaredType the declared type being processed; never null.
 	 * @param ctx the schema generation context providing helpers and type resolution; never null.
@@ -193,9 +206,23 @@ class QueryCustomDefinitionProvider implements CustomDefinitionProviderV2 {
 				.withObject(propertyName)
 				.put("const", constValue);
 			def.withArray("required").add(propertyName);
+			if (HasOperator.class.equals(erased)) {
+				addHasOperatorDescriptions(def);
+			}
 			return new CustomDefinition(def, false);
 		} finally {
 			guard.remove(erased);
+		}
+	}
+
+	private void addHasOperatorDescriptions(ObjectNode def) {
+		def.put("description", HAS_OPERATOR_DESCRIPTION);
+		ObjectNode properties = def.withObject("properties");
+		if (properties.has("maxDepth")) {
+			properties.withObject("maxDepth").put("description", HAS_OPERATOR_MAX_DEPTH_DESCRIPTION);
+			log.debug("Added non-recursiveness description for the has operator");
+		} else {
+			log.warn("Property maxDepth is missing in the schema of the has operator, its description was not added");
 		}
 	}
 }

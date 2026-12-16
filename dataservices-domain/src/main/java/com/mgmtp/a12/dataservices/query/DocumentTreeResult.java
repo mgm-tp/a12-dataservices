@@ -121,6 +121,7 @@ public class DocumentTreeResult {
 
 	/**
 	 * Document model name of the document.
+	 * @return the document model name of the document.
 	 */
 	public String getDocumentModelName() {
 		return docRef.getDocumentModelName();

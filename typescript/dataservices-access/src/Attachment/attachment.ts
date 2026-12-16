@@ -181,6 +181,7 @@ export namespace AttachmentUploadV2 {
 		readonly documentModelName: string;
 		readonly pathToField: string;
 		readonly content: ArrayBuffer;
+		readonly attachmentId?: string;
 	}
 
 	export namespace Request {
@@ -188,17 +189,29 @@ export namespace AttachmentUploadV2 {
 		 * Constructs the REST request payload for uploading an attachment.
 		 *
 		 * This function creates a POST request where the attachment metadata
-		 * (fileName, documentModelName, and pathToField) is passed as URL query parameters.
+		 * (fileName, documentModelName, pathToField, and the optional attachmentId)
+		 * is passed as URL query parameters.
 		 * Note that all parameter values are automatically URL-encoded using
 		 * `encodeURIComponent()` to ensure path validity and safety.
+		 *
+		 * The server generates the attachment id if `attachmentId` is absent.
+		 * A supplied attachment id that the server already holds fails with HTTP 409.
 		 *
 		 * @param request The source object containing the attachment's metadata and content.
 		 * @returns A `RestRequestPayload` object configured for the attachment upload via POST.
 		 */
 		export function build(request: Request): RestRequestPayload {
+			const queryParameters = [
+				`filename=${encodeURIComponent(request.fileName)}`,
+				`documentModelName=${encodeURIComponent(request.documentModelName)}`,
+				`pathToField=${encodeURIComponent(request.pathToField)}`
+			];
+			if (request.attachmentId !== undefined) {
+				queryParameters.push(`attachmentId=${encodeURIComponent(request.attachmentId)}`);
+			}
 			return {
 				method: "POST",
-				relativeUrl: `/v2/attachment?filename=${encodeURIComponent(request.fileName)}&documentModelName=${encodeURIComponent(request.documentModelName)}&pathToField=${encodeURIComponent(request.pathToField)}`,
+				relativeUrl: `/v2/attachment?${queryParameters.join("&")}`,
 				body: request.content,
 				customHeaders: [["Accept", "application/json"]],
 				needUrlEncoded: false

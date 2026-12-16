@@ -16,7 +16,21 @@ displayName: mgmtp.a12.dataservices.documents.persistTransientFields.enabled dep
 description: >
   mgmtp.a12.dataservices.documents.persistTransientFields.enabled deprecated
 recipeList:
-  # Semantics are inverted: persistTransientFields=true maps to skipTransientFields=false and vice versa.
+  # The replacement property has inverted semantics: persistTransientFields=true means
+  # skipTransientFields=false and vice versa. Invert the value before renaming the key.
+  # The intermediate sentinel value prevents the two swaps from cancelling each other out.
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: mgmtp.a12.dataservices.documents.persistTransientFields.enabled
+      oldValue: "true"
+      newValue: "__a12_invert_pending__"
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: mgmtp.a12.dataservices.documents.persistTransientFields.enabled
+      oldValue: "false"
+      newValue: "true"
+  - org.openrewrite.properties.ChangePropertyValue:
+      propertyKey: mgmtp.a12.dataservices.documents.persistTransientFields.enabled
+      oldValue: "__a12_invert_pending__"
+      newValue: "false"
   - org.openrewrite.properties.ChangePropertyKey:
       oldPropertyKey: mgmtp.a12.dataservices.documents.persistTransientFields.enabled
       newPropertyKey: mgmtp.a12.kernel.document.serialization.skipTransientFields.enabled

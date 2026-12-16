@@ -35,8 +35,6 @@ export type * from "./ResponseTypings.js";
 export * from "./TypeGuards.js";
 
 /**
- * @experimental
- *
  * Provides a type-safe way to dispatch dataservices requests and access their responses.
  */
 export const Dispatcher = {

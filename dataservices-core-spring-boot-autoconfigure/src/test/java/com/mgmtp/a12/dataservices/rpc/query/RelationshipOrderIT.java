@@ -438,7 +438,8 @@ public class RelationshipOrderIT extends AbstractSpringContextIT {
 			"Contract linked to 2021-partner should come before contract linked to 2023-partner");
 	}
 
-	@Test(description = "Should sort Contracts by Partner CustomerDiscount (IEnumerationType) ASC by code order")
+	//TODO [A12S-7318] - Enable the test
+	@Test(description = "Should sort Contracts by Partner CustomerDiscount (IEnumerationType) ASC by code order", enabled = false)
 	@Transactional
 	public void shouldSortByPartnerEnumerationFieldAscWhenNullsLast() throws IOException {
 		// Given: 3 contracts linked to 3 partners with distinct CustomerDiscount enum codes

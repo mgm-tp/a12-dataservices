@@ -133,4 +133,51 @@ public class EmbeddedPostgresProperties {
 	 * @see java.time.Duration
 	 */
 	private Duration pgStartupWait = Duration.ofSeconds(30);
+
+	/**
+	 * Settings of the `HikariCP` connection pool that wraps the embedded `Postgres` datasource.
+	 */
+	private ConnectionPool pool = new ConnectionPool();
+
+	/**
+	 * Connection pool settings of an embedded `Postgres` datasource.
+	 */
+	@Data
+	public static class ConnectionPool {
+
+		/**
+		 * Maximum number of connections the pool keeps, including idle and in-use ones.
+		 *
+		 * @default `10`
+		 */
+		private int maximumPoolSize = 10;
+
+		/**
+		 * Minimum number of idle connections the pool maintains. A value of `-1` keeps the pool at `maximumPoolSize`.
+		 *
+		 * @default `-1`
+		 */
+		private int minimumIdle = -1;
+
+		/**
+		 * Maximum time to wait for a connection from the pool before failing.
+		 *
+		 * @default 30 seconds
+		 */
+		private Duration connectionTimeout = Duration.ofSeconds(30);
+
+		/**
+		 * Maximum time an idle connection stays in the pool. Only applies while `minimumIdle` is below `maximumPoolSize`.
+		 *
+		 * @default 10 minutes
+		 */
+		private Duration idleTimeout = Duration.ofMinutes(10);
+
+		/**
+		 * Maximum lifetime of a connection in the pool. An in-use connection is never retired.
+		 *
+		 * @default 30 minutes
+		 */
+		private Duration maxLifetime = Duration.ofMinutes(30);
+	}
 }

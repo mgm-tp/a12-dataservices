@@ -34,6 +34,7 @@ package com.mgmtp.a12.contentstore.service.internal;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -109,7 +110,7 @@ public class DefaultContentStoreServiceTest extends AbstractContentStoreTest {
 		ticketId = UUID.randomUUID().toString();
 	}
 
-	@Test public void testRequestContentUrl_shouldReturnValidUrl_whenGivenValidPrivateContent() {
+	@Test public void testRequestContentUrl_shouldReturnValidUrl_whenGivenValidPrivateContent() throws IOException {
 		String thisContentId = UUID.randomUUID().toString();
 		String thisTicketId = UUID.randomUUID().toString();
 
@@ -133,6 +134,28 @@ public class DefaultContentStoreServiceTest extends AbstractContentStoreTest {
 		Assert.assertEquals(contentAfterRequestEventArgumentCaptor.getValue().getTicketInfoEntity(), ticketInfoEntity);
 		Assert.assertNotNull(contentAfterRequestEventArgumentCaptor.getValue().getContentStream().getContentType());
 		Assert.assertEquals(contentAfterRequestEventArgumentCaptor.getValue().getContentStream().getContentType(), PERSISTENT_TYPE_PRIVATE);
+
+		Mockito.verify(contentService, Mockito.never()).findBinaryContentById(thisContentId);
+		try (InputStream is = contentAfterRequestEventArgumentCaptor.getValue().getContentStream().getContentSupplier().get()) {
+			Assert.assertEquals(new String(is.readAllBytes(), StandardCharsets.UTF_8), CONTENT);
+		}
+		Mockito.verify(contentService, Mockito.times(1)).findBinaryContentById(thisContentId);
+	}
+
+	@Test public void testRequestContentUrl_shouldThrowFromSupplier_whenBinaryContentMissing() {
+		ContentHeaderEntity contentHeaderEntity = new ContentHeaderEntity(contentId, PERSISTENT_TYPE_PRIVATE, MediaType.TEXT_PLAIN.toString());
+		Mockito.when(contentService.findHeaderById(contentId)).thenReturn(Optional.of(contentHeaderEntity));
+		Mockito.when(contentService.findBinaryContentById(contentId)).thenReturn(Optional.empty());
+		mockValidTicket(contentId, ticketId, TICKET_DURATION);
+
+		Assert.assertTrue(StringUtils.isNotBlank(contentStoreService.requestContentUrl(contentId, TICKET_DURATION)));
+
+		ArgumentCaptor<ContentAfterRequestEvent> eventCaptor = ArgumentCaptor.forClass(ContentAfterRequestEvent.class);
+		Mockito.verify(eventPublisher, Mockito.times(1)).publishEvent(eventCaptor.capture());
+
+		NotFoundException exception = Assert.expectThrows(NotFoundException.class,
+			() -> eventCaptor.getValue().getContentStream().getContentSupplier().get());
+		Assert.assertEquals(exception.getMessage(), Constants.CANNOT_FIND_CONTENT_BY_ID_PATTERN.formatted(contentId));
 	}
 
 	@Test public void testRequestContentUrl_shouldThrowException_whenGivenPublicContent() {

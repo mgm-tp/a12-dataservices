@@ -128,6 +128,8 @@ import lombok.extern.slf4j.Slf4j;
 	 * non-empty database produces undefined results because link rank values from the archive are restored as-is and
 	 * may conflict with existing rank values in the database. A model-only archive is not subject to this restriction.
 	 *
+	 * If a Document Id from the archive is already in use, the import fails with an {@link InvalidInputException}. Then the transaction rolls back.
+	 *
 	 * Besides the database import, every regular file found below `resources/fonts` and `resources/static-images` in the archive is copied into the
 	 * correspondingly configured resource directory by {@link DataServicesSmeWorkspaceConverter}, preserving relative sub-paths. This filesystem
 	 * write is not transactional and is not rolled back if a later step of the same import fails.

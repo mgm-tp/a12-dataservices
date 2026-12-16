@@ -41,9 +41,13 @@ import com.googlecode.jsonrpc4j.JsonRpcParam;
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
 import com.mgmtp.a12.dataservices.common.exception.ErrorDetail;
 import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
+import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentService;
+import com.mgmtp.a12.dataservices.document.events.DocumentsAfterDeleteEvent;
+import com.mgmtp.a12.dataservices.document.events.DocumentsBeforeDeleteEvent;
 import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
+import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.rpc.internal.RpcDocRefParser;
@@ -62,7 +66,9 @@ import lombok.extern.slf4j.Slf4j;
  * not provide fine-grained control for selecting the appropriate document repository through the {@link com.mgmtp.a12.dataservices.document.persistence.IDocumentRepository#supports(DocumentV2)} method. Instead, it is required
  * to use {@link com.mgmtp.a12.dataservices.document.persistence.IDocumentRepository#supports(String, Optional)}.
  *
- *
+ * The operation fires the following events during document deletion: `DocumentsBeforeDeleteEvent`, `DocumentsAfterDeleteEvent`.
+ * The multi delete limit and the delete permissions are evaluated before `DocumentsBeforeDeleteEvent` is published,
+ * so a Server Event Listener that adds document references to the payload is responsible for both.
  *
  * @see com.mgmtp.a12.dataservices.document.operation.internal.DeleteDocumentOperation
  * @see com.mgmtp.a12.dataservices.document.persistence.IDocumentRepository
@@ -71,17 +77,27 @@ import lombok.extern.slf4j.Slf4j;
 @RemoteOperation(name = CoreOperationConstants.MULTI_DELETE_DOCUMENTS_OPERATION, group = CoreOperationConstants.DOCUMENT_OPERATIONS_GROUP)
 public class MultiDeleteDocumentsOperation extends AbstractDocumentOperation {
 
-	public MultiDeleteDocumentsOperation(DocumentService documentService, Anonymizer anonymizer) {
+	private final DataServicesCoreProperties dataServicesCoreProperties;
+
+	public MultiDeleteDocumentsOperation(DocumentService documentService, Anonymizer anonymizer, DataServicesCoreProperties dataServicesCoreProperties) {
 		super(documentService, anonymizer);
+		this.dataServicesCoreProperties = dataServicesCoreProperties;
 	}
 
 	/**
 	 *
 	 * @param documentReferences A collection of document references to be deleted.
+	 * @event {@link DocumentsBeforeDeleteEvent}
+	 * @event {@link DocumentsAfterDeleteEvent}
 	 */
 	@Transactional public void rpc(@JsonRpcParam("docRefs") Collection<String> documentReferences) {
 		if (documentReferences == null) {
 			throw new InvalidInputException(ErrorDetail.RPC_ERROR_EXCEPTION_CODE, ExceptionKeys.INVALID_INPUT_ERROR_KEY, "docRefs is marked non-null but is null");
+		}
+		int limit = dataServicesCoreProperties.getDocuments().getMultiDelete().getLimit();
+		if (documentReferences.size() > limit) {
+			throw new InvalidInputException(ExceptionCodes.HARD_LIMIT_EXCEEDED_EXCEPTION_CODE, ExceptionKeys.HARD_LIMIT_EXCEEDED_ERROR_KEY,
+				"Number of documents to be deleted [%d] is higher than maximum allowed [%d]".formatted(documentReferences.size(), limit));
 		}
 		Collection<DocumentReference> docRefs = documentReferences.stream()
 			.map(RpcDocRefParser::parseDocRef)

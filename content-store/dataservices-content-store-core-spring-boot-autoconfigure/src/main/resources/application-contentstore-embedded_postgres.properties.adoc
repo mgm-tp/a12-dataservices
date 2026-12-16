@@ -11,6 +11,9 @@ Set `spring.datasources.contentstore.embedded-postgres.override-working-director
 
 IMPORTANT: This embedded postgres profile should be used only for development or testing purpose only. Persistent data might be lost after restarting server.
 
+The datasource of the embedded Postgres is wrapped in a HikariCP connection pool, so transactions reuse open connections instead of opening a new one each.
+The pool is closed before the embedded Postgres is stopped. Its defaults are the HikariCP ones and can be adjusted with the `spring.datasources.contentstore.embedded-postgres.pool.*` properties.
+
 == Additional Possible Configuration:
 
 [source,properties]
@@ -20,6 +23,11 @@ spring.datasources.contentstore.embedded-postgres.port=5439
 spring.datasources.contentstore.embedded-postgres.connect-config.autosave=always
 spring.datasources.contentstore.embedded-postgres.locale-c-type=en_US.UTF-8
 spring.datasources.contentstore.embedded-postgres.override-working-directory=file:./postgres-bin
+spring.datasources.contentstore.embedded-postgres.pool.maximum-pool-size=10
+spring.datasources.contentstore.embedded-postgres.pool.minimum-idle=-1
+spring.datasources.contentstore.embedded-postgres.pool.connection-timeout=30s
+spring.datasources.contentstore.embedded-postgres.pool.idle-timeout=10m
+spring.datasources.contentstore.embedded-postgres.pool.max-lifetime=30m
 ----
 
 For more `connect-config` configuration, please refer to `org.postgresql.PGProperty` or the Postgres official documentation.

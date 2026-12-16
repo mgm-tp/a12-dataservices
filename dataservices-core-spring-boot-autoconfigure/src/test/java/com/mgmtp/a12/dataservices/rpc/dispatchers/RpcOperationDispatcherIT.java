@@ -43,6 +43,7 @@ import java.util.Set;
 import org.apache.commons.io.FileUtils;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
@@ -59,13 +60,16 @@ import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.document.operation.internal.AddDocumentOperation;
 import com.mgmtp.a12.dataservices.document.persistence.DocumentComputationStrategy;
 import com.mgmtp.a12.dataservices.document.persistence.DocumentValidationStrategy;
+import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
 import com.mgmtp.a12.dataservices.relationship.OffsetBasedPageRequest;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.AddLinkOperation;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
 import com.mgmtp.a12.dataservices.rpc.JsonRpc2Response;
 import com.mgmtp.a12.dataservices.rpc.JsonRpc2ResponseError;
+import com.mgmtp.a12.dataservices.rpc.OperationError;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
 import tools.jackson.databind.JsonNode;
@@ -84,6 +88,7 @@ public class RpcOperationDispatcherIT extends AbstractDispatcherClass {
 	public static final String OPERATIONS_FIELD = "operations";
 	public static final String VALIDATION_ENABLED_BY_DEFAULT_FIELD = "validationEnabledByDefault";
 
+	private static final String FIXED_DOCUMENT_ID = "fixed-document-id-1";
 	private static final String PROPERTY_CLAIM_MODEL = "PropertyClaim";
 	private static final String INSURANCE_CLAIM_SUPER_MODEL_PATH = "/models/document/InsuranceClaimSuper.json";
 	private static final String PROPERTY_CLAIM_MODEL_PATH = "/models/document/PropertyClaim.json";
@@ -180,7 +185,7 @@ public class RpcOperationDispatcherIT extends AbstractDispatcherClass {
 			new DocumentReference(new JSONObject(dispatcherResults.getFirst().getResult().toString()).get("docRef").toString());
 		List<? extends RelationshipLink> linksOfNewlyCreatedDocument = relationshipLinkRepository.findAllByRoleDocRef(
 			List.of(resultAddDocument),
-			OffsetBasedPageRequest.unpaged()
+			OffsetBasedPageRequest.firstPage(100, Sort.unsorted())
 		).getContent();
 
 		Assert.assertEquals(linksOfNewlyCreatedDocument.size(), 1);
@@ -378,5 +383,30 @@ public class RpcOperationDispatcherIT extends AbstractDispatcherClass {
 		Assert.assertFalse(extraDetails.isMissingNode());
 		Assert.assertEquals(extraDetails.path("constraintName").asText(), "uniqueByClaimNumber");
 		Assert.assertEquals(extraDetails.path("modelName").asText(), "InsuranceClaimSuper");
+	}
+
+	@Test(description = "Should roll back the Batch Request and report the Document Id when the second ADD_DOCUMENT uses the same Document Id")
+	public void shouldRollBackBatchRequestWhenSecondAddDocumentUsesSameDocumentId() throws IOException {
+		// Given
+		String request = """
+			[
+				{"jsonrpc":"2.0","id":"addFirst","method":"ADD_DOCUMENT","params":{"document":{"Product":{"name":"Shiny Shoe"}},"documentModelName":"%1$s"}},
+				{"jsonrpc":"2.0","id":"addSecond","method":"ADD_DOCUMENT","params":{"document":{"Product":{"name":"Shiny Shoe"}},"documentModelName":"%1$s"}}
+			]
+			""".formatted(DocumentModelConstants.PRODUCT_MODEL_NAME);
+		fixedDocumentIdGenerator.useDocumentId(FIXED_DOCUMENT_ID);
+
+		// When
+		JsonRpc2Response response = sendRpcRequest(request).get(1);
+
+		// Then
+		Assert.assertFalse(response.isSuccess());
+		Assert.assertEquals(response.getError().getCode(), ExceptionCodes.INTEGRITY_EXCEPTION_CODE);
+		OperationError operationError = createOperationError(response);
+		Assert.assertEquals(operationError.getLongMessage().getKey(), ExceptionKeys.DOCUMENT_INTEGRITY_ERROR_KEY);
+		Assert.assertEquals(operationError.getLongMessage().getDefaultMessage(), ExceptionMessages.DOCUMENT_ID_IN_USE_MESSAGE.formatted(FIXED_DOCUMENT_ID));
+		Assert.assertEquals(operationError.getShortMessage().getKey(), ExceptionKeys.ADD_DOCUMENT_ERROR_KEY);
+		Assert.assertTrue(documentService.load(new DocumentReference(DocumentModelConstants.PRODUCT_MODEL_NAME, FIXED_DOCUMENT_ID)).isEmpty(),
+			"The rollback of the Batch Request must also remove the first create");
 	}
 }

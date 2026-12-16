@@ -97,14 +97,24 @@ import static com.mgmtp.a12.contentstore.utils.Constants.PERSISTENT_TYPE_PUBLIC;
 		log.debug("Requesting download URL for content with id {}, available for {} seconds", contentId, duration);
 		TicketInfoEntity ticketInfoEntity = contentService.findHeaderById(contentId)
 			.filter(c -> Constants.PERSISTENT_TYPE_PRIVATE.equalsIgnoreCase(c.getPersistentType()))
-				.flatMap(contentEntity -> contentService.findBinaryContentById(contentId))
-				.map(content -> publishContentAfterRequestEvent(() -> new ByteArrayInputStream(content),
+			.map(contentEntity -> publishContentAfterRequestEvent(() -> openBinaryContent(contentId),
 				ticketService.createTicket(contentId, getTicketDuration(duration)),
 				PERSISTENT_TYPE_PRIVATE)
 			)
 			.orElseThrow(() -> new NotFoundException(ExceptionKeys.CONTENT_NOT_FOUND_ERROR_KEY,
 			Constants.CANNOT_FIND_CONTENT_BY_ID_PATTERN.formatted(contentId)));
 		return UrlUtils.renderContentUrl(contentStoreProperties, ticketInfoEntity.getTicketId());
+	}
+
+	/**
+	 * Reads the binary content lazily, so requesting a URL does not pull the whole blob into memory unless a listener consumes it.
+	 */
+	private InputStream openBinaryContent(String contentId) {
+		return contentService.findBinaryContentById(contentId)
+			.map(ByteArrayInputStream::new)
+			.map(InputStream.class::cast)
+			.orElseThrow(() -> new NotFoundException(ExceptionKeys.CONTENT_NOT_FOUND_ERROR_KEY,
+			Constants.CANNOT_FIND_CONTENT_BY_ID_PATTERN.formatted(contentId)));
 	}
 
 	@Override public Optional<String> findPublicContentUrl(@NonNull String contentId) {

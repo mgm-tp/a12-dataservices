@@ -37,6 +37,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import org.springframework.transaction.annotation.Transactional;
+
 import com.mgmtp.a12.dataservices.document.persistence.DocumentComputationStrategy;
 import com.mgmtp.a12.dataservices.document.persistence.DocumentValidationStrategy;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
@@ -216,6 +218,8 @@ import lombok.NonNull;
 	DataServicesDocument update(@NonNull DocumentReference documentReference, @NonNull List<DocumentPart> documentParts, Locale locale,
 		@NonNull DocumentValidationStrategy validationStrategy, @NonNull DocumentComputationStrategy computationStrategy);
 
+	@Transactional DeleteByModelsResult deleteAllByModels(@NonNull Collection<String> documentModelNames);
+
 	/**
 	 *
 	 * Secure load of a document.
@@ -243,6 +247,15 @@ import lombok.NonNull;
 	 *
 	 * This method is executed within a JPA transaction. Thus, if an error occurs during execution,
 	 * all changes are rolled back in the database.
+	 *
+	 * The method accepts a collection of any size and applies no limit on it. The caller owns that limit.
+	 *
+	 * The delete permissions are evaluated on the passed collection before
+	 * {@link com.mgmtp.a12.dataservices.document.events.DocumentsBeforeDeleteEvent} is published. A Server Event
+	 * Listener that adds document references to the payload has them deleted without a permission check, and is responsible for it.
+	 *
+	 * After the deletion, {@link com.mgmtp.a12.dataservices.document.events.DocumentsAfterDeleteEvent} is published
+	 * with the document references that have actually been deleted.
 	 *
 	 * @param documentReferences Document references to be deleted.
 	 */

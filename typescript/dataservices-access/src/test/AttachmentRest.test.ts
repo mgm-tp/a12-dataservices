@@ -93,6 +93,51 @@ suite("Attachment Rest Tests", () => {
 			strictEqual(requestPayload.customHeaders?.[0][0], "Accept");
 			strictEqual(requestPayload.customHeaders?.[0][1], "application/json");
 		});
+
+		test("AttachmentUploadV2::Request::build with supplied attachment id", () => {
+			const requestPayload = AttachmentUploadV2.Request.build({
+				fileName: "test.txt",
+				documentModelName: "TestModel",
+				pathToField: "/field/path",
+				content: new ArrayBuffer(8),
+				attachmentId: "id/1"
+			});
+
+			strictEqual(
+				requestPayload.relativeUrl,
+				"/v2/attachment?filename=test.txt&documentModelName=TestModel&pathToField=%2Ffield%2Fpath&attachmentId=id%2F1"
+			);
+		});
+
+		test("AttachmentUploadV2::Request::build omits an undefined attachment id", () => {
+			const requestPayload = AttachmentUploadV2.Request.build({
+				fileName: "test.txt",
+				documentModelName: "TestModel",
+				pathToField: "/field/path",
+				content: new ArrayBuffer(8),
+				attachmentId: undefined
+			});
+
+			strictEqual(
+				requestPayload.relativeUrl,
+				"/v2/attachment?filename=test.txt&documentModelName=TestModel&pathToField=%2Ffield%2Fpath"
+			);
+		});
+
+		test("AttachmentUploadV2::Request::build keeps an empty attachment id", () => {
+			const requestPayload = AttachmentUploadV2.Request.build({
+				fileName: "test.txt",
+				documentModelName: "TestModel",
+				pathToField: "/field/path",
+				content: new ArrayBuffer(8),
+				attachmentId: ""
+			});
+
+			strictEqual(
+				requestPayload.relativeUrl,
+				"/v2/attachment?filename=test.txt&documentModelName=TestModel&pathToField=%2Ffield%2Fpath&attachmentId="
+			);
+		});
 	});
 
 	suite("Attachment Download Request", () => {

@@ -33,6 +33,7 @@ package com.mgmtp.a12.dataservices.relationship.spec;
 
 import java.io.Serializable;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 
 import lombok.Data;
@@ -58,6 +59,7 @@ public class RelationshipRoleSpec implements Serializable {
 	 * @param role role name within the relationship; must not be null.
 	 * @param documentReference reference of the document that fulfills the role; must not be null.
 	 */
+	@JsonCreator(mode = JsonCreator.Mode.DISABLED)
 	public RelationshipRoleSpec(@NonNull String role, @NonNull DocumentReference documentReference) {
 		this.role = role;
 		this.docRef = documentReference;

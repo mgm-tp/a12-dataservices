@@ -170,6 +170,7 @@ public class DataServicesCoreProperties {
 				 *
 				 * This property specifies which model types should be deleted. To delete all models, use "*".
 				 * Only model definitions are removed; the underlying data remains. Links and documents without a model become inaccessible via the API.
+				 * The data that enforces the Document Unique Constraints of the documents also remains, so the constraints apply again after the models are re-imported.
 				 * Models must be re-added to access data via API. Otherwise, the data will be accessible only in the database. In case no model type is
 				 * provided, no deleting is done.
 				 *
@@ -289,6 +290,39 @@ public class DataServicesCoreProperties {
 			 * @default `true`
 			 */
 			private boolean enabled = true;
+
+			private OrphanedRelationshipLinks orphanedRelationshipLinks = new OrphanedRelationshipLinks();
+
+			/**
+			 * Configures the repair of relationship links that an earlier version of the document delete cascade left behind.
+			 */
+			@Data
+			public static class OrphanedRelationshipLinks {
+
+				/**
+				 * A switch that allows the repair of orphaned relationship links to be performed during the DS initialization.
+				 *
+				 * Possible values:
+				 *
+				 * - `DISABLED`: No orphaned relationship link is looked for and none is deleted.
+				 * - `DETECT_ONLY`: Looks for orphaned relationship links and reports each of them in the log. Nothing is deleted.
+				 * - `REPAIR`: Looks for orphaned relationship links and deletes them, together with their `RELATIONSHIP_ROLE` and
+				 *   `RELATIONSHIP_ORDER` rows and their own link document. The deleted rows cannot be recovered other than by
+				 *   restoring a database backup.
+				 *
+				 * Detection is a separate mode because the queries walk the whole `RELATIONSHIP_LINK` table and can therefore run
+				 * long on a large database, delaying server initialization accordingly, and because what Data Services reports as
+				 * an orphaned link may be data a project still considers meaningful. `DETECT_ONLY` makes it possible to see what
+				 * `REPAIR` would delete before anything is deleted.
+				 *
+				 * @default `DISABLED`
+				 */
+				private Mode mode = Mode.DISABLED;
+
+				public enum Mode {
+					DISABLED, DETECT_ONLY, REPAIR
+				}
+			}
 		}
 
 		@Data
@@ -1429,8 +1463,11 @@ public class DataServicesCoreProperties {
 			 * - Multi-field constraints (e.g. `simple_search`) are rewritten the same way; fields crossing different
 			 * relationship groups (or staying in the root model) are combined with `or`, since these operators match
 			 * if any of their fields matches.
+			 * - A path that enters the `relationship` group of a CDM relationship group points to a link document
+			 * field. Such a constraint is rewritten into the `linkDocumentConstraint` of the `has` operator.
 			 * - Sort entries whose path crosses a CDM relationship group are transparently rewritten into
-			 * the equivalent `RelationshipOrder` form.
+			 * the equivalent `RelationshipOrder` form. A sort entry on a link document field stays unchanged, because
+			 * the Query API has no link document order.
 			 *
 			 * @default `false`
 			 */

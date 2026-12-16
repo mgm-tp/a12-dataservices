@@ -126,7 +126,7 @@ public abstract class AbstractLinkIT extends AbstractSpringContextIT {
 				RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL,
 				sourceRole,
 				sourceEntityDocRef,
-				OffsetBasedPageRequest.unpaged(Sort.by(RelationshipSortConstants.ID_FIELD_NAME))
+				OffsetBasedPageRequest.firstPage(100, Sort.by(RelationshipSortConstants.ID_FIELD_NAME))
 			).getContent().size(),
 			count
 		);

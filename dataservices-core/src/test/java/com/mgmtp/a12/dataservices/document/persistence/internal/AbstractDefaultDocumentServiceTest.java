@@ -57,13 +57,15 @@ import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.internal.attachment.AttachmentSupport;
 import com.mgmtp.a12.dataservices.document.internal.kernel.KernelDocumentService;
 import com.mgmtp.a12.dataservices.document.persistence.IDocumentRepository;
-import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintValidator;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniquenessCriteriaServiceDispatcher;
 import com.mgmtp.a12.dataservices.model.document.persistence.DocumentModelLoader;
 import com.mgmtp.a12.dataservices.model.metadata.DocumentMetadataConstants;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.entity.ModelHeaderEntity;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.repository.ModelHeaderJpaRepository;
 import com.mgmtp.a12.dataservices.query.QueryService;
 import com.mgmtp.a12.dataservices.query.indexing.internal.DocumentSearchIndexBehaviour;
+import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.jsonb.DocumentSearchJpaRepository;
+import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.searchtable.DocumentFieldsJpaRepository;
 import com.mgmtp.a12.dataservices.relationship.internal.DefaultRelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.persistence.RelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.utils.internal.DocumentModelUtils;
@@ -99,10 +101,12 @@ public abstract class AbstractDefaultDocumentServiceTest extends AbstractDataSer
 	@Spy protected DataServicesCoreProperties dataServicesCoreProperties = Mockito.spy(new DataServicesCoreProperties());
 
 	@Mock protected SecurityContext securityContext;
-	@Mock protected UniqueConstraintValidator uniqueConstraintValidator;
 	@Mock protected DocumentSearchIndexBehaviour documentSearchIndexBehaviour;
 	protected Optional<DocumentSearchIndexBehaviour> indexBehavior;
 	@Mock protected QueryService queryService;
+	@Mock protected DocumentFieldsJpaRepository documentFieldsJpaRepository;
+	@Mock protected DocumentSearchJpaRepository documentSearchJpaRepository;
+	@Mock protected UniquenessCriteriaServiceDispatcher uniquenessCriteriaServiceDispatcher;
 
 	protected final List<DocumentReference> documentReferences =
 		List.of(
@@ -136,7 +140,7 @@ public abstract class AbstractDefaultDocumentServiceTest extends AbstractDataSer
 		documentRepositories.clear();
 		Mockito.reset(documentRepository, eventPublisher,
 			modelPermissionEvaluator, documentUtils, documentModelUtils, modelHeaderRepository, dataServicesDocumentFactory, documentSearchIndexBehaviour,
-			documentModelServiceFactory, uniqueConstraintValidator, documentModelLoader, documentModelResolver);
+			documentModelServiceFactory, uniquenessCriteriaServiceDispatcher, documentModelLoader, documentModelResolver);
 	}
 
 	protected void compareDocumentV2(DocumentV2 oldDoc, DocumentV2 updatedDoc) {

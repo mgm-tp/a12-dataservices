@@ -37,20 +37,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.collections4.CollectionUtils;
+import org.springframework.data.domain.Persistable;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.validation.constraints.NotNull;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
@@ -59,7 +65,7 @@ import lombok.Setter;
  */
 @Table(name = "ATTACHMENT_HEADER")
 @Data @NoArgsConstructor @AllArgsConstructor(access = AccessLevel.PRIVATE) @Builder(toBuilder = true)
-@Entity public class AttachmentHeaderEntity implements Serializable {
+@Entity public class AttachmentHeaderEntity implements Serializable, Persistable<String> {
 
 	@Id private String id;
 	@Column private String thumbnailBigId;
@@ -72,6 +78,19 @@ import lombok.Setter;
 	@NotNull @Column private String mimeType;
 	@Column(name = "ATTACHMENT_SIZE") private Long size;
 	@Column(name = "TYPE_OF_THE_CONTENT") private String typeOfTheContent;
+
+	@Transient @Getter(AccessLevel.NONE) @Setter(AccessLevel.NONE) private boolean persisted;
+
+	/**
+	 * Returns `true` if the entity is not yet stored or loaded, so that Spring Data `save` runs `persist` and not `merge`.
+	 */
+	@Override public boolean isNew() {
+		return !persisted;
+	}
+
+	@PostLoad @PostPersist void markPersisted() {
+		persisted = true;
+	}
 
 	@Setter(AccessLevel.NONE)
 	@OneToMany(mappedBy = "attachmentHeader")

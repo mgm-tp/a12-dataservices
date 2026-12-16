@@ -293,8 +293,8 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 		Mockito.verifyNoMoreInteractions(eventPublisher);
 	}
 
-	@Test(description = "Should invoke uniqueConstraintValidator.update with the correct docRef after a successful update")
-	public void shouldInvokeUniqueConstraintUpdateAfterSuccessfulUpdate() {
+	@Test(description = "Should enforce the Document Unique Constraints with the correct docRef after a successful update")
+	public void shouldEnforceUniqueConstraintsAfterSuccessfulUpdate() {
 		Locale locale = Locale.GERMANY;
 		DocumentReference docRef = new DocumentReference(testModelName, "testDocumentId");
 		DocumentV2 oldKernelDocument =
@@ -311,8 +311,8 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 		defaultDocumentService.update(docRef, updateKernelDocument, locale);
 
 		ArgumentCaptor<DocumentReference> docRefCaptor = ArgumentCaptor.forClass(DocumentReference.class);
-		Mockito.verify(uniqueConstraintValidator, Mockito.times(1))
-			.update(Mockito.any(DocumentV2.class), docRefCaptor.capture(), Mockito.any(Locale.class));
+		Mockito.verify(uniquenessCriteriaServiceDispatcher, Mockito.times(1))
+			.update(Mockito.any(DocumentV2.class), docRefCaptor.capture(), Mockito.eq(locale));
 		Assert.assertEquals(docRefCaptor.getValue(), docRef);
 	}
 
@@ -331,11 +331,13 @@ public class DefaultDocumentServiceUpdatingTest extends AbstractDefaultDocumentS
 		Mockito.when(kernelDocumentService.computeDocument(Mockito.any(DocumentV2.class), Mockito.eq(locale)))
 			.then(AdditionalAnswers.returnsFirstArg());
 		Mockito.doThrow(new UniqueConstraintViolationException("c1", testModelName))
-			.when(uniqueConstraintValidator).update(Mockito.any(DocumentV2.class), Mockito.any(DocumentReference.class), Mockito.any());
+			.when(uniquenessCriteriaServiceDispatcher)
+			.update(Mockito.any(DocumentV2.class), Mockito.any(DocumentReference.class), Mockito.nullable(Locale.class));
 
 		Assert.assertThrows(UniqueConstraintViolationException.class, () -> defaultDocumentService.update(docRef, updateKernelDocument, locale));
 
-		Mockito.verify(uniqueConstraintValidator, Mockito.times(1)).update(Mockito.any(), Mockito.any(), Mockito.any());
+		Mockito.verify(uniquenessCriteriaServiceDispatcher, Mockito.times(1))
+			.update(Mockito.any(), Mockito.any(), Mockito.nullable(Locale.class));
 		Mockito.verify(documentRepository, Mockito.never()).update(Mockito.any());
 	}
 

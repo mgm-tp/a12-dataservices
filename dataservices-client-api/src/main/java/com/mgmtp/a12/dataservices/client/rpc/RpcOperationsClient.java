@@ -33,6 +33,7 @@ package com.mgmtp.a12.dataservices.client.rpc;
 
 import java.util.List;
 
+import com.mgmtp.a12.dataservices.client.exception.JsonRpcResponseErrorException;
 import com.mgmtp.a12.dataservices.rpc.JsonRpc2Request;
 import com.mgmtp.a12.dataservices.rpc.JsonRpc2Response;
 import com.mgmtp.a12.model.utils.OnlyForUsage;
@@ -62,5 +63,39 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 	 */
 	default List<JsonRpc2Response> invoke(String requestId, List<JsonRpc2Request> request) {
 		return invoke(request);
+	}
+
+	/**
+	 * Processes an RPC request like {@link #invoke(List)} and fails instead of returning responses that carry an error.
+	 *
+	 * Use this method whenever the caller treats the request as a unit of work. {@link #invoke(List)} returns the raw
+	 * responses, which hides a failure of the request as a whole: when All-or-Nothing Semantics roll a Batch Request
+	 * back because of a validation running after the last Operation, the responses of the individual Operations still
+	 * report success and only an additional response without an Operation Id carries the error.
+	 *
+	 * @param request A collection of JSON-RPC 2.0 methods (aka operations) to be executed in sequence. Must not be `null`.
+	 * @return A collection of {@link JsonRpc2Response} objects corresponding to the supplied request. Never `null`.
+	 * @throws JsonRpcResponseErrorException if at least one response carries an error.
+	 */
+	default List<JsonRpc2Response> invokeChecked(List<JsonRpc2Request> request) {
+		return invokeChecked(null, request);
+	}
+
+	/**
+	 * Processes an RPC request like {@link #invoke(String, List)} and fails instead of returning responses that carry
+	 * an error, as described on {@link #invokeChecked(List)}.
+	 *
+	 * @param requestId The unique identifier for the request used to ensure exactly-once processing or tracing. May be `null`.
+	 * @param request A collection of JSON-RPC 2.0 methods to be executed in sequence. Must not be `null`.
+	 * @return A collection of {@link JsonRpc2Response} objects corresponding to the supplied request. Never `null`.
+	 * @throws JsonRpcResponseErrorException if at least one response carries an error.
+	 */
+	default List<JsonRpc2Response> invokeChecked(String requestId, List<JsonRpc2Request> request) {
+		List<JsonRpc2Response> responses = invoke(requestId, request);
+		List<JsonRpc2Response> errorResponses = JsonRpc2Response.getErrorResponses(responses);
+		if (!errorResponses.isEmpty()) {
+			throw JsonRpcResponseErrorException.of(errorResponses);
+		}
+		return responses;
 	}
 }

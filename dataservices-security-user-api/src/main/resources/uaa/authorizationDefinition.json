@@ -95,6 +95,13 @@
 			]
 		},
 		{
+			"name": "User Has Attachment Id Provisioning Access",
+			"description": "Check that current user has access right to upload an attachment under a supplied attachment identifier.",
+			"rules": [
+				"hasAccessRight('ATTACHMENT_ID_PROVISIONING')"
+			]
+		},
+		{
 			"name": "User Has Export List CDD Access",
 			"description": "Check that current user has access right to export list CDD.",
 			"rules": [
@@ -238,6 +245,16 @@
 			],
 			"scopes": [
 				"Attachment Upload"
+			]
+		},
+		{
+			"name": "Check provisioned attachment id",
+			"description": "You can define permission rules for an upload that supplies the attachment identifier. com.mgmtp.a12.dataservices.attachment.AttachmentHeader is referenced as #resource.",
+			"policy-refs": [
+				"User Has Attachment Id Provisioning Access"
+			],
+			"scopes": [
+				"Attachment Id Provisioning"
 			]
 		},
 		{

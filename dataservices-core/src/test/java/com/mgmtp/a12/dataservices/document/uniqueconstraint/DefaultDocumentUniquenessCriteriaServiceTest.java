@@ -36,16 +36,19 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.testng.MockitoTestNGListener;
@@ -58,7 +61,8 @@ import org.testng.annotations.Test;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.internal.entity.DocumentUniqueConstraintEntity;
 import com.mgmtp.a12.dataservices.document.persistence.internal.DocumentUniqueConstraintJpaRepository;
-import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintValidator;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintResolver;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.DefaultDocumentUniquenessCriteriaService;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.exception.UniqueConstraintViolationException;
 import com.mgmtp.a12.dataservices.model.document.persistence.DocumentModelReadRepository;
@@ -72,7 +76,7 @@ import com.mgmtp.a12.kernel.md.model.api.ILocalizedTextMap;
 import com.mgmtp.a12.model.header.Header;
 
 /**
- * Unit tests for `UniqueConstraintValidator`.
+ * Unit tests for `DefaultDocumentUniquenessCriteriaService`.
  *
  * Tests are organized by method:
  * - `computeHash` — hash determinism, sensitivity to value and order
@@ -80,14 +84,13 @@ import com.mgmtp.a12.model.header.Header;
  * - `insert` — tracking entry persistence, topmost model resolution, duplicate detection
  * - `update` — no-op when values unchanged, delete+re-insert when changed
  * - `deleteByDocRef` — delegation to repository
- * - `deleteByModelName` — always deletes tracking rows stored under the given model name
+ * - `deleteByModel`, `deleteByModelAndConstraintNames` — delegation to repository by topmost model name
  * - `checkAllConstraints` — checks all constraints against a DocumentV2 document
  */
 @Listeners(MockitoTestNGListener.class)
-public class UniqueConstraintValidatorTest {
+public class DefaultDocumentUniquenessCriteriaServiceTest {
 
-	@InjectMocks
-	private UniqueConstraintValidator validator;
+	private DefaultDocumentUniquenessCriteriaService validator;
 
 	@Mock
 	private DocumentUniqueConstraintJpaRepository repository;
@@ -99,6 +102,7 @@ public class UniqueConstraintValidatorTest {
 	@BeforeMethod
 	public void setUp() {
 		Mockito.reset(repository, documentModelReadRepository, uniqueConstraintHelper);
+		validator = new DefaultDocumentUniquenessCriteriaService(repository, new UniqueConstraintResolver(documentModelReadRepository, uniqueConstraintHelper));
 	}
 
 	// -------------------------------------------------------------------------
@@ -323,21 +327,29 @@ public class UniqueConstraintValidatorTest {
 	}
 
 	// -------------------------------------------------------------------------
-	// deleteByModelName
+	// deleteByModel / deleteByModelAndConstraintNames
 	// -------------------------------------------------------------------------
 
-	@Test(description = "Should delete tracking entries by model name for any deleted model")
-	public void shouldDeleteTrackingEntriesForDeletedModel() {
+	@Test(description = "Should delete the tracking entries stored under the topmost model name")
+	public void shouldDeleteTrackingEntriesWhenDeletingByModel() {
 		validator.deleteByModel("MyModel");
 
 		verify(repository).deleteByModelName("MyModel");
 	}
 
-	@Test(description = "Should delete tracking entries for a child model (cleans up its own constraint rows)")
-	public void shouldDeleteTrackingEntriesForDeletedChildModel() {
-		validator.deleteByModel("ChildModel");
+	@Test(description = "Should delete only the tracking entries of the given constraints under the topmost model name")
+	public void shouldDeleteTrackingEntriesOfConstraintsWhenDeletingByModelAndConstraintNames() {
+		validator.deleteByModelAndConstraintNames("MyModel", List.of("uniqueName", "uniqueEmail"));
 
-		verify(repository).deleteByModelName("ChildModel");
+		verify(repository).deleteByModelNameAndConstraintNameIn("MyModel", List.of("uniqueName", "uniqueEmail"));
+		verify(repository, never()).deleteByModelName(any());
+	}
+
+	@Test(description = "Should not call the repository when the list of constraint names is empty")
+	public void shouldDeleteNothingWhenConstraintNamesAreEmpty() {
+		validator.deleteByModelAndConstraintNames("MyModel", List.of());
+
+		verify(repository, never()).deleteByModelNameAndConstraintNameIn(any(), any());
 	}
 
 	// -------------------------------------------------------------------------
@@ -363,21 +375,38 @@ public class UniqueConstraintValidatorTest {
 	/** Stubs model constraints and topmost model resolution for a flat model (no supertype). */
 	private void setupModel(String modelId, List<IDocumentUniquenessCriterion> criteria) {
 		stubModel(modelId, criteria);
-		Mockito.lenient().when(uniqueConstraintHelper.findTopmostModelName(eq(modelId), any())).thenReturn(modelId);
+		stubTopmost(modelId, modelId);
 	}
 
 	/** Stubs model constraints and topmost model resolution for a child model with a parent. */
 	private void setupModelWithParent(String childModelId, String parentModelId,
 		List<IDocumentUniquenessCriterion> criteria) {
 		stubModel(childModelId, criteria);
-		when(uniqueConstraintHelper.findTopmostModelName(eq(childModelId), any())).thenReturn(parentModelId);
+		stubTopmost(childModelId, parentModelId);
+	}
+
+	/** Resolves every requested constraint of `modelId` to `topmostModelId`. */
+	@SuppressWarnings("unchecked")
+	private void stubTopmost(String modelId, String topmostModelId) {
+		Mockito.lenient().when(uniqueConstraintHelper.findTopmostModelNames(eq(modelId), any()))
+			.thenAnswer(inv -> ((Collection<String>) inv.getArgument(1)).stream()
+				.collect(Collectors.toMap(name -> name, name -> topmostModelId, (a, b) -> a, LinkedHashMap::new)));
+	}
+
+	/** Stubs the batched conflict lookup to return the given entities regardless of arguments. */
+	private void stubConflicts(DocumentUniqueConstraintEntity... entities) {
+		when(repository.findByModelNameInAndConstraintNameInAndFieldValuesHashIn(any(), any(), any()))
+			.thenReturn(List.of(entities));
 	}
 
 	private void stubModel(String modelId, List<IDocumentUniquenessCriterion> criteria) {
 		IDocumentModelContent content = mock(IDocumentModelContent.class);
 		when(content.getDocumentUniquenessCriteria()).thenReturn(criteria);
+		Header header = mock(Header.class);
+		Mockito.lenient().when(header.getLocales()).thenReturn(List.of());
 		IDocumentModel documentModel = mock(IDocumentModel.class);
 		when(documentModel.getContent()).thenReturn(content);
+		Mockito.lenient().when(documentModel.getHeader()).thenReturn(header);
 		when(documentModelReadRepository.readModel(modelId)).thenReturn(documentModel);
 	}
 
@@ -401,13 +430,13 @@ public class UniqueConstraintValidatorTest {
 		when(documentModel.getContent()).thenReturn(content);
 		when(documentModel.getHeader()).thenReturn(header);
 		when(documentModelReadRepository.readModel(modelId)).thenReturn(documentModel);
-		Mockito.lenient().when(uniqueConstraintHelper.findTopmostModelName(eq(modelId), any())).thenReturn(modelId);
+		stubTopmost(modelId, modelId);
 	}
 
 	@Test(description = "Should return empty list when the model has no uniqueness criteria")
 	public void shouldReturnEmptyListWhenNoCriteriaForCheckAll() {
 		// Given
-		stubModelWithLocales("PersonModel", List.of(), List.of(Locale.ENGLISH));
+		stubModel("PersonModel", List.of());
 		DocumentV2 document = mock(DocumentV2.class);
 
 		// When
@@ -416,6 +445,8 @@ public class UniqueConstraintValidatorTest {
 		// Then
 		Assert.assertNotNull(results);
 		Assert.assertTrue(results.isEmpty());
+		verify(uniqueConstraintHelper, never()).findTopmostModelNames(any(), any());
+		verify(repository, never()).findByModelNameInAndConstraintNameInAndFieldValuesHashIn(any(), any(), any());
 	}
 
 	@Test(description = "Should return empty list when no document hash matches any constraint entry")
@@ -427,9 +458,7 @@ public class UniqueConstraintValidatorTest {
 		DocumentV2 document = mock(DocumentV2.class);
 		when(document.fieldValue("/PersonRoot/firstName")).thenReturn("Alice");
 
-		when(repository.findByModelNameAndConstraintNameAndFieldValuesHash(
-			eq("PersonModel"), eq("UniquePersonName"), any()))
-			.thenReturn(List.of());
+		stubConflicts();
 
 		// When
 		List<CheckUniquenessResult> results = validator.checkAllConstraints("PersonModel", document, null);
@@ -448,10 +477,8 @@ public class UniqueConstraintValidatorTest {
 		DocumentV2 document = mock(DocumentV2.class);
 		when(document.fieldValue("/PersonRoot/firstName")).thenReturn("Alice");
 
-		DocumentUniqueConstraintEntity conflictEntity = entity("doc-002", "PersonModel", "UniquePersonName", "some-hash");
-		when(repository.findByModelNameAndConstraintNameAndFieldValuesHash(
-			eq("PersonModel"), eq("UniquePersonName"), any()))
-			.thenReturn(List.of(conflictEntity));
+		String hash = validator.computeHash(document, List.of("/PersonRoot/firstName"));
+		stubConflicts(entity("doc-002", "PersonModel", "UniquePersonName", hash));
 
 		// When
 		List<CheckUniquenessResult> results = validator.checkAllConstraints("PersonModel", document, null);
@@ -477,14 +504,11 @@ public class UniqueConstraintValidatorTest {
 		when(document.fieldValue("/PersonRoot/firstName")).thenReturn("Alice");
 		when(document.fieldValue("/PersonRoot/email")).thenReturn("alice@example.com");
 
-		DocumentUniqueConstraintEntity conflict1 = entity("doc-002", "PersonModel", "UniqueFirstName", "hash1");
-		DocumentUniqueConstraintEntity conflict2 = entity("doc-003", "PersonModel", "UniqueEmail", "hash2");
-		when(repository.findByModelNameAndConstraintNameAndFieldValuesHash(
-			eq("PersonModel"), eq("UniqueFirstName"), any()))
-			.thenReturn(List.of(conflict1));
-		when(repository.findByModelNameAndConstraintNameAndFieldValuesHash(
-			eq("PersonModel"), eq("UniqueEmail"), any()))
-			.thenReturn(List.of(conflict2));
+		String firstNameHash = validator.computeHash(document, List.of("/PersonRoot/firstName"));
+		String emailHash = validator.computeHash(document, List.of("/PersonRoot/email"));
+		stubConflicts(
+			entity("doc-002", "PersonModel", "UniqueFirstName", firstNameHash),
+			entity("doc-003", "PersonModel", "UniqueEmail", emailHash));
 
 		// When
 		List<CheckUniquenessResult> results = validator.checkAllConstraints("PersonModel", document, null);
@@ -493,8 +517,58 @@ public class UniqueConstraintValidatorTest {
 		Assert.assertEquals(results.size(), 2);
 		Assert.assertEquals(results.get(0).modelName(), "PersonModel");
 		Assert.assertEquals(results.get(0).constraintName(), "UniqueFirstName");
+		Assert.assertEquals(results.get(0).conflictingDocRef().toString(), "PersonModel/doc-002");
 		Assert.assertEquals(results.get(1).modelName(), "PersonModel");
 		Assert.assertEquals(results.get(1).constraintName(), "UniqueEmail");
+		Assert.assertEquals(results.get(1).conflictingDocRef().toString(), "PersonModel/doc-003");
+	}
+
+	@Test(description = "Should look up conflicts for all constraints in a single repository query")
+	public void shouldQueryRepositoryOnceForAllConstraints() {
+		// Given — two constraints on the same model
+		IDocumentUniquenessCriterion criterion1 = buildConstraint("UniqueFirstName", "/PersonRoot/firstName");
+		IDocumentUniquenessCriterion criterion2 = buildConstraint("UniqueEmail", "/PersonRoot/email");
+		stubModelWithLocales("PersonModel", List.of(criterion1, criterion2), List.of(Locale.ENGLISH));
+
+		DocumentV2 document = mock(DocumentV2.class);
+		when(document.fieldValue("/PersonRoot/firstName")).thenReturn("Alice");
+		when(document.fieldValue("/PersonRoot/email")).thenReturn("alice@example.com");
+		stubConflicts();
+
+		// When
+		validator.checkAllConstraints("PersonModel", document, null);
+
+		// Then — one batched query carrying both constraint names and both hashes
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<Collection<String>> constraintNames = ArgumentCaptor.forClass(Collection.class);
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<Collection<String>> hashes = ArgumentCaptor.forClass(Collection.class);
+		verify(repository, times(1)).findByModelNameInAndConstraintNameInAndFieldValuesHashIn(
+			eq(new LinkedHashSet<>(List.of("PersonModel"))), constraintNames.capture(), hashes.capture());
+		Assert.assertEquals(new LinkedHashSet<>(constraintNames.getValue()), new LinkedHashSet<>(List.of("UniqueFirstName", "UniqueEmail")));
+		Assert.assertEquals(hashes.getValue().size(), 2);
+		verify(uniqueConstraintHelper, times(1)).findTopmostModelNames(eq("PersonModel"), any());
+	}
+
+	@Test(description = "Should ignore rows that only match the IN lists cross-wise but not the exact constraint triple")
+	public void shouldIgnoreCrossMatchedRowsFromBatchedQuery() {
+		// Given — two constraints; the repository returns a row for UniqueEmail carrying the firstName hash
+		IDocumentUniquenessCriterion criterion1 = buildConstraint("UniqueFirstName", "/PersonRoot/firstName");
+		IDocumentUniquenessCriterion criterion2 = buildConstraint("UniqueEmail", "/PersonRoot/email");
+		stubModelWithLocales("PersonModel", List.of(criterion1, criterion2), List.of(Locale.ENGLISH));
+
+		DocumentV2 document = mock(DocumentV2.class);
+		when(document.fieldValue("/PersonRoot/firstName")).thenReturn("Alice");
+		when(document.fieldValue("/PersonRoot/email")).thenReturn("alice@example.com");
+
+		String firstNameHash = validator.computeHash(document, List.of("/PersonRoot/firstName"));
+		stubConflicts(entity("doc-002", "PersonModel", "UniqueEmail", firstNameHash));
+
+		// When
+		List<CheckUniquenessResult> results = validator.checkAllConstraints("PersonModel", document, null);
+
+		// Then — no exact (model, constraint, hash) match, so no violation
+		Assert.assertTrue(results.isEmpty());
 	}
 
 	@Test(description = "Should exclude the self document when docRef is provided")
@@ -507,10 +581,8 @@ public class UniqueConstraintValidatorTest {
 		when(document.fieldValue("/PersonRoot/firstName")).thenReturn("Alice");
 
 		// The only conflicting entry is the document being updated (self)
-		DocumentUniqueConstraintEntity selfEntity = entity("doc-001", "PersonModel", "UniquePersonName", "some-hash");
-		when(repository.findByModelNameAndConstraintNameAndFieldValuesHash(
-			eq("PersonModel"), eq("UniquePersonName"), any()))
-			.thenReturn(List.of(selfEntity));
+		String hash = validator.computeHash(document, List.of("/PersonRoot/firstName"));
+		stubConflicts(entity("doc-001", "PersonModel", "UniquePersonName", hash));
 
 		// When — passing the same docRef as the conflicting entity
 		List<CheckUniquenessResult> results = validator.checkAllConstraints("PersonModel", document, new DocumentReference("PersonModel/doc-001"));
@@ -529,9 +601,7 @@ public class UniqueConstraintValidatorTest {
 		DocumentV2 document = mock(DocumentV2.class);
 		when(document.fieldValue("/PersonRoot/firstName")).thenReturn(null);
 
-		when(repository.findByModelNameAndConstraintNameAndFieldValuesHash(
-			eq("PersonModel"), eq("UniquePersonName"), any()))
-			.thenReturn(List.of());
+		stubConflicts();
 
 		// When — should not throw; missing field is treated as null
 		List<CheckUniquenessResult> results = validator.checkAllConstraints("PersonModel", document, null);
@@ -540,8 +610,8 @@ public class UniqueConstraintValidatorTest {
 		Assert.assertNotNull(results);
 		Assert.assertTrue(results.isEmpty());
 		// Verify the repository was called (null was hashed and passed through)
-		verify(repository).findByModelNameAndConstraintNameAndFieldValuesHash(
-			eq("PersonModel"), eq("UniquePersonName"), any());
+		verify(repository).findByModelNameInAndConstraintNameInAndFieldValuesHashIn(
+			eq(new LinkedHashSet<>(List.of("PersonModel"))), any(), any());
 	}
 
 	@Test(description = "Should resolve nested field path via DocumentV2.fieldValue")
@@ -553,10 +623,8 @@ public class UniqueConstraintValidatorTest {
 		DocumentV2 document = mock(DocumentV2.class);
 		when(document.fieldValue("/PersonRoot/address/city")).thenReturn("Munich");
 
-		DocumentUniqueConstraintEntity conflictEntity = entity("doc-002", "PersonModel", "UniqueCity", "some-hash");
-		when(repository.findByModelNameAndConstraintNameAndFieldValuesHash(
-			eq("PersonModel"), eq("UniqueCity"), any()))
-			.thenReturn(List.of(conflictEntity));
+		String hash = validator.computeHash(document, List.of("/PersonRoot/address/city"));
+		stubConflicts(entity("doc-002", "PersonModel", "UniqueCity", hash));
 
 		// When
 		List<CheckUniquenessResult> results = validator.checkAllConstraints("PersonModel", document, null);
@@ -581,15 +649,13 @@ public class UniqueConstraintValidatorTest {
 		when(childModel.getHeader()).thenReturn(header);
 		when(documentModelReadRepository.readModel("ChildModel")).thenReturn(childModel);
 		// Topmost for "UniquePersonName" in "ChildModel" is "ParentModel"
-		when(uniqueConstraintHelper.findTopmostModelName("ChildModel", "UniquePersonName")).thenReturn("ParentModel");
+		stubTopmost("ChildModel", "ParentModel");
 
 		DocumentV2 document = mock(DocumentV2.class);
 		when(document.fieldValue("/PersonRoot/firstName")).thenReturn("Alice");
 
-		DocumentUniqueConstraintEntity conflictEntity = entity("doc-002", "ParentModel", "UniquePersonName", "some-hash");
-		when(repository.findByModelNameAndConstraintNameAndFieldValuesHash(
-			eq("ParentModel"), eq("UniquePersonName"), any()))
-			.thenReturn(List.of(conflictEntity));
+		String hash = validator.computeHash(document, List.of("/PersonRoot/firstName"));
+		stubConflicts(entity("doc-002", "ParentModel", "UniquePersonName", hash));
 
 		// When — pass the child model name
 		List<CheckUniquenessResult> results = validator.checkAllConstraints("ChildModel", document, null);
@@ -599,8 +665,8 @@ public class UniqueConstraintValidatorTest {
 		Assert.assertEquals(results.get(0).modelName(), "ParentModel");
 		Assert.assertEquals(results.get(0).constraintName(), "UniquePersonName");
 		Assert.assertEquals(results.get(0).conflictingDocRef().toString(), "ParentModel/doc-002");
-		// Verify the repository was called with the parent model name (topmost)
-		verify(repository).findByModelNameAndConstraintNameAndFieldValuesHash(
-			eq("ParentModel"), eq("UniquePersonName"), any());
+		// Verify the repository was queried with the parent model name (topmost)
+		verify(repository).findByModelNameInAndConstraintNameInAndFieldValuesHashIn(
+			eq(new LinkedHashSet<>(List.of("ParentModel"))), eq(new LinkedHashSet<>(List.of("UniquePersonName"))), any());
 	}
 }

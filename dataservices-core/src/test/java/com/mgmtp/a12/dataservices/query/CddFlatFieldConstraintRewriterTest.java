@@ -70,10 +70,18 @@ import static org.testng.Assert.assertTrue;
  * cdm.targetDocumentModel=Address
  * - ContractCoInsuredPartner — cdm.relationship=ContractCoInsuredPartner, cdm.targetRole=Partner,
  * cdm.targetDocumentModel=BusinessPartnerSuper
+ * - - relationship — link document group of ContractCoInsuredPartner, holds CoInsuredAdditionalFields
  *
  * BusinessPartnerSuper (models/document/BusinessPartnerSuper.json):
  *
  * - BusinessPartnerRoot — direct group (Name, Industry, …)
+ *
+ * CoInsuredAdditionalFields (models/document/CoInsuredAdditionalFields.json):
+ *
+ * - CoInsuredRoot — direct group (Name, Role, Percentage, …)
+ *
+ * These tests cover the Query API constructs the rewriter builds. The path traversal itself is covered by
+ * {@link com.mgmtp.a12.dataservices.query.internal.CdmFlatPathResolverTest}.
  */
 public class CddFlatFieldConstraintRewriterTest {
 
@@ -165,17 +173,6 @@ public class CddFlatFieldConstraintRewriterTest {
 						.build())
 					.build()
 			},
-			// two levels of relationship crossing: ContractCDM → BusinessPartner → Address (via PartnerAddresses)
-			{
-				ExactMatchOperator.<String>builder().field("/ContractBusinessPartner/PartnerAddresses/AddressRoot/Country").value("Vietnam").build(),
-				HasOperator.builder()
-					.relationshipModel("ContractBusinessPartner").targetRole("Partner")
-					.constraint(HasOperator.builder()
-						.relationshipModel("PartnerAddresses").targetRole("Address")
-						.constraint(ExactMatchOperator.<String>builder().field("/AddressRoot/Country").value("Vietnam").build())
-						.build())
-					.build()
-			},
 			// simple_search: direct field only — no relationship crossing, rewriter adds leading slash only
 			{
 				SimpleSearchOperator.builder().fields(List.of("/ContractRoot/ContractName")).value("Policy-123").build(),
@@ -228,6 +225,58 @@ public class CddFlatFieldConstraintRewriterTest {
 							.constraint(SimpleSearchOperator.builder().fields(List.of("/BusinessPartnerRoot/Name")).value("ACME").build())
 							.build()))
 					.build()
+			},
+			// link document field: the path enters the 'relationship' group and becomes a linkDocumentConstraint
+			{
+				ExactMatchOperator.<String>builder().field("/ContractCoInsuredPartner/relationship/CoInsuredRoot/Name").value("Smith").build(),
+				HasOperator.builder()
+					.relationshipModel("ContractCoInsuredPartner").targetRole("Partner")
+					.linkDocumentConstraint(ExactMatchOperator.<String>builder().field("/CoInsuredRoot/Name").value("Smith").build())
+					.build()
+			},
+			// AND of a target document field and a link document field of the same relationship
+			{
+				AndOperator.builder()
+					.operands(List.of(
+						ExactMatchOperator.<String>builder().field("/ContractCoInsuredPartner/BusinessPartnerRoot/Name").value("ACME").build(),
+						ExactMatchOperator.<String>builder().field("/ContractCoInsuredPartner/relationship/CoInsuredRoot/Role").value("Owner").build()))
+					.build(),
+				AndOperator.builder()
+					.operands(List.of(
+						HasOperator.builder().relationshipModel("ContractCoInsuredPartner").targetRole("Partner")
+							.constraint(ExactMatchOperator.<String>builder().field("/BusinessPartnerRoot/Name").value("ACME").build()).build(),
+						HasOperator.builder().relationshipModel("ContractCoInsuredPartner").targetRole("Partner")
+							.linkDocumentConstraint(ExactMatchOperator.<String>builder().field("/CoInsuredRoot/Role").value("Owner").build()).build()))
+					.build()
+			},
+			// simple_search: two link document fields of the same relationship are merged into one linkDocumentConstraint
+			{
+				SimpleSearchOperator.builder()
+					.fields(List.of("/ContractCoInsuredPartner/relationship/CoInsuredRoot/Name",
+						"/ContractCoInsuredPartner/relationship/CoInsuredRoot/Role"))
+					.value("ACME").build(),
+				HasOperator.builder()
+					.relationshipModel("ContractCoInsuredPartner").targetRole("Partner")
+					.linkDocumentConstraint(SimpleSearchOperator.builder()
+						.fields(List.of("/CoInsuredRoot/Name", "/CoInsuredRoot/Role"))
+						.value("ACME").build())
+					.build()
+			},
+			// simple_search: a target document field and a link document field of the same relationship are combined with OR
+			{
+				SimpleSearchOperator.builder()
+					.fields(List.of("/ContractCoInsuredPartner/BusinessPartnerRoot/Name",
+						"/ContractCoInsuredPartner/relationship/CoInsuredRoot/Name"))
+					.value("ACME").build(),
+				OrOperator.builder()
+					.operands(List.of(
+						HasOperator.builder().relationshipModel("ContractCoInsuredPartner").targetRole("Partner")
+							.constraint(SimpleSearchOperator.builder().fields(List.of("/BusinessPartnerRoot/Name")).value("ACME").build())
+							.build(),
+						HasOperator.builder().relationshipModel("ContractCoInsuredPartner").targetRole("Partner")
+							.linkDocumentConstraint(SimpleSearchOperator.builder().fields(List.of("/CoInsuredRoot/Name")).value("ACME").build())
+							.build()))
+					.build()
 			}
 		};
 	}
@@ -240,6 +289,28 @@ public class CddFlatFieldConstraintRewriterTest {
 		rewriter.rewriteFlatCddQuery(event);
 
 		assertEquals(event.getQuery().getConstraint(), expected);
+	}
+
+	@Test(description = "Should keep a blank field of a field-aware operator as the client sent it")
+	public void shouldNotRewriteBlankFieldOfFieldAwareOperator() {
+		ExactMatchOperator<String> constraint = ExactMatchOperator.<String>builder().field("").value("ACME").build();
+		QueryBeforeOperationEvent event = cddQueryEvent(CDM_NAME, constraint);
+
+		rewriter.rewriteFlatCddQuery(event);
+
+		assertSame(event.getQuery().getConstraint(), constraint);
+		assertEquals(constraint.getField(), "");
+	}
+
+	@Test(description = "Should keep a blank entry of a fields-aware operator as the client sent it")
+	public void shouldNotRewriteBlankFieldOfFieldsAwareOperator() {
+		SimpleSearchOperator constraint = SimpleSearchOperator.builder().fields(List.of("")).value("ACME").build();
+		QueryBeforeOperationEvent event = cddQueryEvent(CDM_NAME, constraint);
+
+		rewriter.rewriteFlatCddQuery(event);
+
+		ILogicOperator result = event.getQuery().getConstraint();
+		assertEquals(((FieldsAwareOperator) result).getFields(), List.of(""));
 	}
 
 	@Test(description = "Should leave simple_search untouched when it has no fields specified")
@@ -392,6 +463,11 @@ public class CddFlatFieldConstraintRewriterTest {
 					new DirectFieldOrder("/BusinessPartnerRoot/Name", DirectFieldOrder.Direction.ASC))),
 				List.of(new RelationshipOrder("ContractBusinessPartner", "Partner",
 					new DirectFieldOrder("/BusinessPartnerRoot/Name", DirectFieldOrder.Direction.ASC)))
+			},
+			// link document sort path — the Query API has no link document order, therefore it stays unchanged
+			{
+				List.of(new DirectFieldOrder("/ContractCoInsuredPartner/relationship/CoInsuredRoot/Name", DirectFieldOrder.Direction.ASC)),
+				List.of(new DirectFieldOrder("/ContractCoInsuredPartner/relationship/CoInsuredRoot/Name", DirectFieldOrder.Direction.ASC))
 			}
 		};
 	}

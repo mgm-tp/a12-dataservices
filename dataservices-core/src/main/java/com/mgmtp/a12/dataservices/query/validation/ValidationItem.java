@@ -40,6 +40,9 @@ import org.apache.commons.lang3.builder.HashCodeBuilder;
  * Validation Item record. Represents a single validation result item, including the path to the validated element,
  * whether it is valid, and an optional message.
  *
+ * @param path The path to the validated element.
+ * @param valid Whether the validated element is valid.
+ * @param message An optional message providing additional information about the validation result.
  */
 public record ValidationItem(String[] path, boolean valid, String message) {
 

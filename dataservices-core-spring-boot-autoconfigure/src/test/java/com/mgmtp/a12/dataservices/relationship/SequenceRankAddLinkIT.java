@@ -76,7 +76,7 @@ public class SequenceRankAddLinkIT extends AbstractLinkIT {
 	public void shouldAddLargeNumberOfLinksWithConstantLatency() throws IOException {
 		// Given: sequence rank strategy is active, non-ordered ContractBusinessPartner relationship
 		dataServicesCoreProperties.getRelationships().getSequenceRank().setEnabled(true);
-		int linkCount = 50;
+		int linkCount = OffsetBasedPageRequest.DEFAULT_MAX_RESULTS + 1;
 
 		// When: links are added from many different contracts to the same partner
 		RelationshipLinkSpec lastResult = null;
@@ -96,7 +96,7 @@ public class SequenceRankAddLinkIT extends AbstractLinkIT {
 		int actualCount = relationshipLinkRepository.findByRelationshipModelNameAndSource(
 			RelationshipModelConstants.CONTRACT_BUSINESS_PARTNER_MODEL,
 			RoleConstants.PARTNER_ROLE, partner1DocRef,
-			OffsetBasedPageRequest.unpaged(Sort.by(RelationshipSortConstants.ID_FIELD_NAME))
+			OffsetBasedPageRequest.withMaxPageSize(Sort.by(RelationshipSortConstants.ID_FIELD_NAME))
 		).getContent().size();
 		Assert.assertEquals(actualCount, linkCount, "All links must be persisted");
 
@@ -161,7 +161,7 @@ public class SequenceRankAddLinkIT extends AbstractLinkIT {
 		int count = relationshipLinkRepository.findByRelationshipModelNameAndSource(
 			RelationshipModelConstants.CONTRACT_BUSINESS_PARTNER_MODEL,
 			RoleConstants.PARTNER_ROLE, partner1DocRef,
-			OffsetBasedPageRequest.unpaged(Sort.by(RelationshipSortConstants.ID_FIELD_NAME))
+			OffsetBasedPageRequest.firstPage(100, Sort.by(RelationshipSortConstants.ID_FIELD_NAME))
 		).getContent().size();
 		Assert.assertEquals(count, 2, "Both links must be persisted");
 

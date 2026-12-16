@@ -2,6 +2,6 @@ username: "LinkReader"
 password: "LinkReader"
 authorities:
   - "LinkRead"
-email: linkreader@mgm-tp.com
+email: linkreader@example.com
 firstname: Foo
 lastname: Bar

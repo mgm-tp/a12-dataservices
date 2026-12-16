@@ -221,7 +221,7 @@ public class RpcDeferredConstraintsIT extends AbstractSpringContextIT {
 			BUSINESS_PARTNER_ADDRESS_RM_UPPER_LIMIT,
 			RelationshipModelConstants.RoleConstants.ADDRESS_ROLE,
 			address1DocRef,
-			OffsetBasedPageRequest.unpaged()
+			OffsetBasedPageRequest.firstPage(100, Sort.unsorted())
 		).getContent();
 
 		RelationshipLink relationshipLinkEntity = existingLinkIds.getFirst();
@@ -289,8 +289,8 @@ public class RpcDeferredConstraintsIT extends AbstractSpringContextIT {
 				relationshipModelName,
 				role,
 				sourceEntityDocRef,
-				OffsetBasedPageRequest.unpaged(
-					Sort.by(RelationshipSortConstants.ID_FIELD_NAME)
+				OffsetBasedPageRequest.firstPage(
+					100, Sort.by(RelationshipSortConstants.ID_FIELD_NAME)
 				)
 			).getContent();
 		MatcherAssert.assertThat(relationshipModelAndDocRef.size(), Matchers.is(count));

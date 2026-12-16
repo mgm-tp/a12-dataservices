@@ -282,11 +282,12 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 	 * of {@link TransactionHandler}, and does not call {@link RelationshipLinkValidationListener#validateLinks()}, since link validation
 	 * is only meaningful within the transactional path.
 	 * Request-scoped state (link validator caches, {@link OperationContextHolder} and {@link LoadedDocumentReferencesContextHolder})
-	 * is always cleared, regardless of the outcome.
+	 * is opened on entry and always cleared, regardless of the outcome.
 	 * Operations reachable through this method are expected to manage their own transactions internally.
 	 */
 	public int handleRequestWithoutTransaction(InputStream input, OutputStream output) throws IOException {
 		AtomicReference<Throwable> caughtException = new AtomicReference<>();
+		LoadedDocumentReferencesContextHolder.open();
 		try {
 			int result = super.handleRequest(input, output);
 			if (result != 0) {
@@ -335,6 +336,7 @@ public class JsonRpcOperationDispatcher extends JsonRpcBasicServer implements Re
 
 	private int executeRequestInternal(InputStream input, OutputStream output) throws IOException {
 		AtomicReference<Throwable> caughtException = new AtomicReference<>();
+		LoadedDocumentReferencesContextHolder.open();
 		try {
 			int result = super.handleRequest(input, output);
 			if (result != 0) {

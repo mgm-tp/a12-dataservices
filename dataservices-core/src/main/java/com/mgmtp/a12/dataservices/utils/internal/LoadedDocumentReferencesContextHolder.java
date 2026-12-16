@@ -32,6 +32,7 @@
 package com.mgmtp.a12.dataservices.utils.internal;
 
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 
 import com.mgmtp.a12.dataservices.document.DocumentReference;
@@ -41,21 +42,34 @@ import com.mgmtp.a12.dataservices.query.DocumentTreeResult;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
+/**
+ * Collects the document references loaded while serving a single request, for operations of the same request.
+ * References are only kept between {@link #open()} and {@link #clear()}; writes outside an open scope are ignored.
+ */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class LoadedDocumentReferencesContextHolder {
 
-	private static final ThreadLocal<Set<DocumentReference>> LOADED_DOCUMENT_REFERENCES = ThreadLocal.withInitial(HashSet::new);
+	private static final ThreadLocal<Set<DocumentReference>> LOADED_DOCUMENT_REFERENCES = new ThreadLocal<>();
+
+	/**
+	 * Opens the collection scope for the current thread, discarding references of a previous scope.
+	 */
+	public static void open() {
+		LOADED_DOCUMENT_REFERENCES.set(new HashSet<>());
+	}
 
 	public static void addDocumentReference(DocumentReference documentReference) {
-		LOADED_DOCUMENT_REFERENCES.get().add(documentReference);
+		Set<DocumentReference> documentReferences = LOADED_DOCUMENT_REFERENCES.get();
+		if (documentReferences != null && documentReference != null) {
+			documentReferences.add(documentReference);
+		}
 	}
 
 	public static void addDocumentReference(DocumentSpec documentSpec) {addDocumentReference(documentSpec.getDocRef());}
 
 	/**
-	 * Adds all document references from the loaded root documents to the context.
-	 * Please note: For a CDD projection query this means that no references from linked documents are added.
-	 * The list `LOADED_DOCUMENT_REFERENCES` is used by the LoadThumbnailUrlOperation to provide thumbnail URLs for all attachments of the root documents.
+	 * Adds the document references of all loaded documents to the context.
+	 * Please note: For a CDD projection query no references from linked documents are added.
 	 *
 	 * @param documentTreeResults The document tree results from which to extract document references.
 	 */
@@ -63,10 +77,18 @@ public class LoadedDocumentReferencesContextHolder {
 		documentTreeResults.forEach(document -> addDocumentReference(document.getDocRef()));
 	}
 
+	/**
+	 * @return The references collected in the current scope; empty when no scope is open.
+	 */
 	public static Set<DocumentReference> getAllDocumentReferences() {
-		return LOADED_DOCUMENT_REFERENCES.get();
+		return Optional.ofNullable(LOADED_DOCUMENT_REFERENCES.get())
+			.map(Set::copyOf)
+			.orElseGet(Set::of);
 	}
 
+	/**
+	 * Closes the collection scope for the current thread.
+	 */
 	public static void clear() {
 		LOADED_DOCUMENT_REFERENCES.remove();
 	}

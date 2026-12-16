@@ -296,6 +296,7 @@ public class JsonRpcOperationDispatcherTest {
 
 			Mockito.verify(linkValidator, Mockito.times(1)).clearLinks();
 			operationContextHolder.verify(OperationContextHolder::clear, Mockito.times(1));
+			documentReferencesHolder.verify(LoadedDocumentReferencesContextHolder::open, Mockito.times(1));
 			documentReferencesHolder.verify(LoadedDocumentReferencesContextHolder::clear, Mockito.times(1));
 		}
 	}
@@ -317,6 +318,53 @@ public class JsonRpcOperationDispatcherTest {
 
 			Mockito.verify(linkValidator, Mockito.times(1)).clearLinks();
 			operationContextHolder.verify(OperationContextHolder::clear, Mockito.times(1));
+			documentReferencesHolder.verify(LoadedDocumentReferencesContextHolder::open, Mockito.times(1));
+			documentReferencesHolder.verify(LoadedDocumentReferencesContextHolder::clear, Mockito.times(1));
+		}
+	}
+
+	/**
+	 * Verifies that the transactional path opens and clears the request-scoped state as well:
+	 * the link validator caches, {@link OperationContextHolder} and {@link LoadedDocumentReferencesContextHolder}.
+	 */
+	@Test(description = "Should always run cleanup when handleRequest succeeds")
+	public void shouldAlwaysRunCleanupWhenHandleRequestSucceeds() throws IOException {
+		Mockito.when(dataServicesCoreProperties.getJsonRpc()).thenReturn(jsonRpcProperties);
+		Mockito.when(jsonRpcProperties.getMaxMethodCallsPerRequest()).thenReturn(10);
+		executeTransactionBodyImmediately();
+		InputStream input = requestWithUnknownMethod("op-tx-1");
+		OutputStream output = new ByteArrayOutputStream();
+
+		try (MockedStatic<OperationContextHolder> operationContextHolder = Mockito.mockStatic(OperationContextHolder.class);
+			MockedStatic<LoadedDocumentReferencesContextHolder> documentReferencesHolder = Mockito.mockStatic(LoadedDocumentReferencesContextHolder.class)) {
+
+			prepareJsonRpcOperationDispatcher().handleRequest(input, output);
+
+			Mockito.verify(linkValidator, Mockito.times(1)).clearLinks();
+			operationContextHolder.verify(OperationContextHolder::clear, Mockito.times(1));
+			documentReferencesHolder.verify(LoadedDocumentReferencesContextHolder::open, Mockito.times(1));
+			documentReferencesHolder.verify(LoadedDocumentReferencesContextHolder::clear, Mockito.times(1));
+		}
+	}
+
+	/**
+	 * Verifies that the same cleanup runs on the transactional path even when the underlying call throws, so that
+	 * a failed request cannot leave an open {@link LoadedDocumentReferencesContextHolder} scope behind.
+	 */
+	@Test(description = "Should always run cleanup when handleRequest throws")
+	public void shouldAlwaysRunCleanupWhenHandleRequestThrows() {
+		executeTransactionBodyImmediately();
+		OutputStream output = new ByteArrayOutputStream();
+		InputStream failingInput = failingInputStream();
+
+		try (MockedStatic<OperationContextHolder> operationContextHolder = Mockito.mockStatic(OperationContextHolder.class);
+			MockedStatic<LoadedDocumentReferencesContextHolder> documentReferencesHolder = Mockito.mockStatic(LoadedDocumentReferencesContextHolder.class)) {
+
+			assertThrows(JacksonIOException.class, () -> prepareJsonRpcOperationDispatcher().handleRequest(failingInput, output));
+
+			Mockito.verify(linkValidator, Mockito.times(1)).clearLinks();
+			operationContextHolder.verify(OperationContextHolder::clear, Mockito.times(1));
+			documentReferencesHolder.verify(LoadedDocumentReferencesContextHolder::open, Mockito.times(1));
 			documentReferencesHolder.verify(LoadedDocumentReferencesContextHolder::clear, Mockito.times(1));
 		}
 	}
@@ -425,6 +473,14 @@ public class JsonRpcOperationDispatcherTest {
 			{"id":"%s","method":"nonExistentOp","params":[]}
 			""".formatted(operationId);
 		return new ByteArrayInputStream(jsonRpcRequest.getBytes(StandardCharsets.UTF_8));
+	}
+
+	// Makes the mocked TransactionHandler run the body inline, so executeRequestInternal is actually invoked.
+	private void executeTransactionBodyImmediately() {
+		Mockito.doAnswer(invocation -> {
+			invocation.getArgument(0, Runnable.class).run();
+			return null;
+		}).when(transactionHandler).runMethodInDefaultTransaction(Mockito.any());
 	}
 
 	private InputStream failingInputStream() {

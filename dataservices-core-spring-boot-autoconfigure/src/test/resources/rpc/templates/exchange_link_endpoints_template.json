@@ -1,0 +1,22 @@
+[
+  {
+    "jsonrpc": "2.0",
+    "id": "exchangeLinkEndpoints",
+    "method": "EXCHANGE_LINK_ENDPOINTS",
+    "params": {
+      "linkDescriptor": {
+        "relationshipModel": "%s",
+        "sourceRole": {
+          "role": "%s",
+          "docRef": "%s"
+        },
+        "targetRole": {
+          "role": "%s",
+          "docRef": "%s"
+        },
+        "targetPredecessorLinkRef": "%s"
+      },
+      "linkRef": "%s"
+    }
+  }
+]

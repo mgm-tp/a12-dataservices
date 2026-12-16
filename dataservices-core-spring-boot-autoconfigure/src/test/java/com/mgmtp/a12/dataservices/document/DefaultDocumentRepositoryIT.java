@@ -35,6 +35,9 @@ import java.time.Instant;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.testng.Assert;
 import org.testng.annotations.BeforeMethod;
@@ -48,21 +51,28 @@ import com.mgmtp.a12.dataservices.constants.PathConstants;
 import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocumentFactory;
 import com.mgmtp.a12.dataservices.document.internal.DefaultDocumentIdGenerator;
 import com.mgmtp.a12.dataservices.document.internal.MetadataUtils;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.utils.internal.KernelUtils;
 import com.mgmtp.a12.kernel.md.document.apiV2.DocumentPointer;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertThrows;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.expectThrows;
 
 public class DefaultDocumentRepositoryIT extends AbstractSpringContextIT {
+	/** The length of the `id` column of the `document` table. */
+	private static final int DOCUMENT_ID_COLUMN_LENGTH = 100;
+
 	private DataServicesDocument docAddress;
 	@Autowired private DefaultDocumentIdGenerator documentIdGenerator;
 	@Autowired private DefaultDataServicesDocumentFactory dataServicesDocumentFactory;
 	@Autowired private MetadataUtils metadataUtils;
+	@Autowired private PlatformTransactionManager transactionManager;
 
 	@BeforeMethod public void init() throws Exception {
 		super.cleanUpTestEnvironment();
@@ -140,6 +150,110 @@ public class DefaultDocumentRepositoryIT extends AbstractSpringContextIT {
 		assertTrue(documentRepository.findByDocumentReference(docAddress.getMetadata().getDocRef()).isPresent());
 		documentRepository.delete(docAddress.getMetadata().getDocRef());
 		Assert.assertFalse(documentRepository.findByDocumentReference(docAddress.getMetadata().getDocRef()).isPresent());
+	}
+
+	@Test(description = "Should report existence when the document is stored")
+	public void shouldReportExistenceWhenDocumentStored() {
+		documentRepository.create(docAddress);
+		assertTrue(documentRepository.existsByDocumentReference(docAddress.getMetadata().getDocRef()));
+	}
+
+	@Test(description = "Should report absence when no document with the given id exists")
+	public void shouldReportAbsenceWhenDocumentIdUnknown() {
+		documentRepository.create(docAddress);
+		DocumentReference unknownDocRef = new DocumentReference(docAddress.getMetadata().getDocRef().getDocumentModelName(), "unknownDocumentId");
+		Assert.assertFalse(documentRepository.existsByDocumentReference(unknownDocRef));
+	}
+
+	@Test(description = "Should report absence when the document id exists under a different model")
+	public void shouldReportAbsenceWhenModelNameDoesNotMatch() {
+		documentRepository.create(docAddress);
+		DocumentReference foreignModelDocRef = new DocumentReference(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL,
+			docAddress.getMetadata().getDocRef().getDocumentId());
+		Assert.assertFalse(documentRepository.existsByDocumentReference(foreignModelDocRef));
+	}
+
+	@Test(description = "Should throw IntegrityException and keep the stored Document when the Document Id is committed by another transaction")
+	public void shouldThrowIntegrityExceptionWhenDocumentIdIsCommitted() {
+		// Given
+		TransactionTemplate transactionTemplate = newTransactionTemplate();
+		DocumentReference docRef = docAddress.getMetadata().getDocRef();
+		transactionTemplate.executeWithoutResult(status -> documentRepository.create(docAddress));
+		String storedBefore = loadStoredJson(docRef);
+		DataServicesDocument duplicate = createDocumentWithSameDocRefAndOtherContent();
+
+		// When
+		IntegrityException exception = expectThrows(IntegrityException.class,
+			() -> transactionTemplate.executeWithoutResult(status -> documentRepository.create(duplicate)));
+
+		// Then
+		assertDocumentIdInUse(exception, docRef.getDocumentId());
+		assertEquals(loadStoredJson(docRef), storedBefore);
+	}
+
+	@Test(description = "Should throw IntegrityException and roll back both creates when one transaction creates the same Document Id twice")
+	public void shouldThrowIntegrityExceptionWhenDocumentIdIsCreatedTwiceInOneTransaction() {
+		// Given
+		TransactionTemplate transactionTemplate = newTransactionTemplate();
+		DocumentReference docRef = docAddress.getMetadata().getDocRef();
+		DataServicesDocument duplicate = createDocumentWithSameDocRefAndOtherContent();
+
+		// When
+		IntegrityException exception = expectThrows(IntegrityException.class, () -> transactionTemplate.executeWithoutResult(status -> {
+			documentRepository.create(docAddress);
+			documentRepository.create(duplicate);
+		}));
+
+		// Then
+		assertDocumentIdInUse(exception, docRef.getDocumentId());
+		assertFalse(documentRepository.existsByDocumentReference(docRef), "The failed transaction must roll back the first create");
+	}
+
+	@Test(description = "Should insert the Document so that the same transaction can read it when the Document Id is free")
+	public void shouldInsertDocumentWhenDocumentIdIsFree() {
+		// Given
+		DocumentReference docRef = docAddress.getMetadata().getDocRef();
+
+		// When / Then
+		newTransactionTemplate().executeWithoutResult(status -> {
+			documentRepository.create(docAddress);
+
+			assertTrue(documentRepository.findByDocumentReference(docRef).isPresent(), "The same transaction must read the new Document");
+		});
+		assertTrue(documentRepository.findByDocumentReference(docRef).isPresent(), "The committed Document must be stored");
+	}
+
+	@Test(description = "Should throw the original exception and not the Document Id message when the Document Id is longer than the id column")
+	public void shouldNotReportDocumentIdInUseWhenDocumentIdIsTooLong() throws Exception {
+		// Given
+		String tooLongDocumentId = "x".repeat(DOCUMENT_ID_COLUMN_LENGTH + 1);
+		DocumentV2 kernelDocument = documentFunctions.getKernelDocumentFromFile(
+			DocumentModelConstants.ADDRESS_DOCUMENT_MODEL, PathConstants.DOCUMENTS_PATH + "Address.json");
+		kernelDocument = metadataUtils.createDocumentMetadata(kernelDocument,
+			new DocumentReference(DocumentModelConstants.ADDRESS_DOCUMENT_MODEL, tooLongDocumentId), "tester", Instant.now(), null);
+		DataServicesDocument documentWithTooLongId = dataServicesDocumentFactory.newDataServicesDocument(kernelDocument);
+
+		// When
+		Exception exception = expectThrows(Exception.class,
+			() -> newTransactionTemplate().executeWithoutResult(status -> documentRepository.create(documentWithTooLongId)));
+
+		// Then
+		assertFalse(exception instanceof IntegrityException, "Unexpected Document Id message for a too long Document Id: " + exception);
+	}
+
+	private String loadStoredJson(DocumentReference docRef) {
+		return documentFunctions.convertDocumentToJson(documentRepository.findByDocumentReference(docRef).orElseThrow());
+	}
+
+	private TransactionTemplate newTransactionTemplate() {
+		TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+		transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+		return transactionTemplate;
+	}
+
+	private DataServicesDocument createDocumentWithSameDocRefAndOtherContent() {
+		DocumentV2 changedDocument = modifyDocument(docAddress.getKernelDocument(), constructPart("/AddressRoot/Location", new int[] { 1, 1 }, "otherLocation"));
+		return dataServicesDocumentFactory.newDataServicesDocument(changedDocument);
 	}
 
 	private DataServicesDocument createMockDataServicesDocument(DocumentV2 document, String modelName) {

@@ -47,6 +47,8 @@ public interface DocumentJpaRepository extends JpaRepository<DocumentEntity, Str
 
 	String QUERY_DOC_BY_MODEL_NAME = "SELECT d.id FROM DocumentEntity d WHERE d.modelName = :modelName";
 
+	String QUERY_DOC_EXISTS_BY_ID_AND_MODEL_NAME = "SELECT COUNT(d.id) > 0 FROM DocumentEntity d WHERE d.id = :id AND d.modelName = :modelName";
+
 	@Query(value = QUERY_DOC_BY_MODEL_NAME) List<String> findIdByModelName(@Param("modelName") String modelName);
 
 	@Query(value = QUERY_DOC_BY_MODEL_NAME) List<String> findIdByModelName(@Param("modelName") String modelName, Pageable pageable);
@@ -54,6 +56,8 @@ public interface DocumentJpaRepository extends JpaRepository<DocumentEntity, Str
 	List<DocumentEntity> findByModelName(String modelName);
 
 	List<DocumentEntity> findByIdInOrderById(List<String> ids);
+
+	@Query(value = QUERY_DOC_EXISTS_BY_ID_AND_MODEL_NAME) boolean existsByIdAndModelName(@Param("id") String id, @Param("modelName") String modelName);
 
 	void deleteByModelNameAndId(String modelName, String id);
 

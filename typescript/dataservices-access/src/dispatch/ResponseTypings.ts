@@ -29,14 +29,12 @@
  * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
  * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
  */
-import type {
-	LoadAttachmentUrlJsonRpc2,
-	LoadThumbnailUrlsJsonRpc2
-} from "../Attachment/attachment.js";
+import type { LoadAttachmentUrlJsonRpc2, LoadThumbnailUrlsJsonRpc2 } from "../Attachment/index.js";
 import type {
 	AddDocumentJsonRpc2Response,
 	CopyDocumentJsonRpc2Response,
 	CheckUniquenessJsonRpc2Response,
+	DeleteByModelsJsonRpc2Response,
 	DocumentJsonRpc2Request,
 	GetDocumentJsonRpc2Response,
 	ModifyJsonRpc2Response,
@@ -96,6 +94,10 @@ export type SupportedMethodMap = {
 		Req: DocumentJsonRpc2Request.MultiDeleteJsonRpc2Request;
 		Res: JsonRpc2Response;
 	};
+	DELETE_BY_MODELS: {
+		Req: DocumentJsonRpc2Request.DeleteByModelsJsonRpc2Request;
+		Res: DeleteByModelsJsonRpc2Response;
+	};
 	COPY_DOCUMENT: {
 		Req: DocumentJsonRpc2Request.CopyJsonRpc2Request;
 		Res: CopyDocumentJsonRpc2Response;
@@ -129,6 +131,14 @@ export type SupportedMethodMap = {
 	RELINK_DOCUMENT: {
 		Req: RelationshipJsonRpc2request.RelinkDocumentJsonRpc2request;
 		Res: JsonRpc2ResponseOK;
+	};
+	REPLACE_LINK_DOCUMENT: {
+		Req: RelationshipJsonRpc2request.ReplaceLinkDocumentJsonRpc2request;
+		Res: JsonRpc2ResponseOK;
+	};
+	EXCHANGE_LINK_ENDPOINTS: {
+		Req: RelationshipJsonRpc2request.ExchangeLinkEndpointsJsonRpc2request;
+		Res: RelationshipJsonRpc2response.ExchangeLinkEndpointsJsonRpc2Response;
 	};
 
 	// Model-related methods

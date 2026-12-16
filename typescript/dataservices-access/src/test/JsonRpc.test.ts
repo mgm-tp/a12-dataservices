@@ -362,6 +362,26 @@ suite("JsonRpc2Test", () => {
 				);
 			});
 
+			test("Multiple Responses - Error appended to successful responses", () => {
+				const rollbackError = {
+					jsonrpc: "2.0",
+					id: null,
+					error: {
+						code: -1,
+						message: "JSON-RPC Request failed and rollback was performed",
+						data: {}
+					}
+				};
+				strictEqual(
+					JsonRpc2Response.hasErrors([
+						positiveResponse,
+						positiveResponse,
+						rollbackError
+					] as JsonRpc2Response[]),
+					true
+				);
+			});
+
 			test("Multiple Responses - All errors", () => {
 				strictEqual(
 					JsonRpc2Response.hasErrors([negativeResponse, negativeResponse] as JsonRpc2Response[]),

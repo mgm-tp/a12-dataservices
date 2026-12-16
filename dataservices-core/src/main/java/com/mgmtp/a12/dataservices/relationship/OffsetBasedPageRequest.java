@@ -68,6 +68,40 @@ public class OffsetBasedPageRequest extends PageRequest {
 		return new OffsetBasedPageRequest(offset, limit, sort);
 	}
 
+	/**
+	 * Creates a page request for the first page of results, with an explicit page size and no offset.
+	 *
+	 * @param limit Page size (maximum number of items per page); must be > 0.
+	 * @param sort Sort definition to apply; use {@link Sort#unsorted()} for none.
+	 * @return An {@link OffsetBasedPageRequest} with offset 0 and page size `limit`.
+	 * @throws IllegalArgumentException if `limit` is not greater than zero.
+	 */
+	public static OffsetBasedPageRequest firstPage(int limit, Sort sort) {
+		if (limit <= 0) {
+			throw new IllegalArgumentException("Limit must be greater than zero!");
+		}
+		return new OffsetBasedPageRequest(NO_OFFSET, limit, sort);
+	}
+
+	/**
+	 * Creates a page request that returns every matching result, with the given sorting.
+	 *
+	 * @param sort Sort definition to apply; must not be null.
+	 * @return An {@link OffsetBasedPageRequest} with offset 0, page size `Integer.MAX_VALUE` and the given sort.
+	 */
+	public static OffsetBasedPageRequest withMaxPageSize(Sort sort) {
+		return firstPage(Integer.MAX_VALUE, sort);
+	}
+
+	/**
+	 * Creates an unsorted page request that returns every matching result.
+	 *
+	 * @return An {@link OffsetBasedPageRequest} with offset 0, page size `Integer.MAX_VALUE` and no sorting.
+	 */
+	public static OffsetBasedPageRequest withMaxPageSize() {
+		return withMaxPageSize(Sort.unsorted());
+	}
+
 	@Override public int getPageNumber() {
 		return (int) (offset / getPageSize());
 	}
@@ -77,7 +111,7 @@ public class OffsetBasedPageRequest extends PageRequest {
 	}
 
 	@Override public boolean hasPrevious() {
-		return offset > getPageSize();
+		return offset > NO_OFFSET;
 	}
 
 	@Override public @NonNull OffsetBasedPageRequest next() {
@@ -85,7 +119,7 @@ public class OffsetBasedPageRequest extends PageRequest {
 	}
 
 	@Override public @NonNull OffsetBasedPageRequest previous() {
-		return getOffset() > getPageSize() ? this : new OffsetBasedPageRequest(getOffset() - getPageSize(), getPageSize(), getSort());
+		return hasPrevious() ? new OffsetBasedPageRequest(Math.max(NO_OFFSET, offset - getPageSize()), getPageSize(), getSort()) : this;
 	}
 
 	@Override public @NonNull OffsetBasedPageRequest first() {
@@ -105,22 +139,38 @@ public class OffsetBasedPageRequest extends PageRequest {
 	}
 
 	/**
-	 * Creates an unpaged request with default maximum limit and no sorting.
+	 * Creates a page request with no sorting, capped at `DEFAULT_MAX_RESULTS` (100) results.
 	 *
-	 * @return An {@link OffsetBasedPageRequest} with offset 0 and default limit.
+	 * Despite the name, this does not return an unbounded result set - it still caps the page size
+	 * at `DEFAULT_MAX_RESULTS`.
+	 *
+	 * @return An {@link OffsetBasedPageRequest} with offset 0 and page size `DEFAULT_MAX_RESULTS`.
+	 * @deprecated Misleading name - this caps the page size at `DEFAULT_MAX_RESULTS` (100) rather than
+	 * returning every result. Use {@link #firstPage(int, Sort)} with `DEFAULT_MAX_RESULTS` (e.g.
+	 * `firstPage(100, Sort.unsorted())`) to keep this exact behaviour, or {@link #withMaxPageSize()} if
+	 * "all rows" was the actual intent.
 	 */
+	@Deprecated(since = "39.2.0")
 	public static OffsetBasedPageRequest unpaged() {
-		return new OffsetBasedPageRequest(NO_OFFSET, DEFAULT_MAX_RESULTS, Sort.unsorted());
+		return firstPage(DEFAULT_MAX_RESULTS, Sort.unsorted());
 	}
 
 	/**
-	 * Creates an unpaged request with default maximum limit and the given sorting.
+	 * Creates a page request with the given sorting, capped at `DEFAULT_MAX_RESULTS` (100) results.
+	 *
+	 * Despite the name, this does not return an unbounded result set - it still caps the page size
+	 * at `DEFAULT_MAX_RESULTS`.
 	 *
 	 * @param sort Sort definition to apply; must not be null.
-	 * @return An {@link OffsetBasedPageRequest} with default limit and the given sort.
+	 * @return An {@link OffsetBasedPageRequest} with offset 0, page size `DEFAULT_MAX_RESULTS` and the given sort.
+	 * @deprecated Misleading name - this caps the page size at `DEFAULT_MAX_RESULTS` (100) rather than
+	 * returning every result. Use {@link #firstPage(int, Sort)} with `DEFAULT_MAX_RESULTS` (e.g.
+	 * `firstPage(100, sort)`) to keep this exact behaviour, or {@link #withMaxPageSize(Sort)} if "all rows"
+	 * was the actual intent.
 	 */
+	@Deprecated(since = "39.2.0")
 	public static OffsetBasedPageRequest unpaged(Sort sort) {
-		return new OffsetBasedPageRequest(NO_OFFSET, DEFAULT_MAX_RESULTS, sort);
+		return firstPage(DEFAULT_MAX_RESULTS, sort);
 	}
 }
 

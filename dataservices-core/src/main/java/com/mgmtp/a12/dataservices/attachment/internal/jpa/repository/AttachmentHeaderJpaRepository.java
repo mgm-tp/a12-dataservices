@@ -33,7 +33,9 @@ package com.mgmtp.a12.dataservices.attachment.internal.jpa.repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -41,6 +43,15 @@ import org.springframework.data.repository.query.Param;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentHeaderEntity;
 
 public interface AttachmentHeaderJpaRepository extends JpaRepository<AttachmentHeaderEntity, String> {
+
+	/**
+	 * Loads a header together with its `references` in a single query. The `annotations` collection stays uninitialized.
+	 *
+	 * @param attachmentId The attachment identifier.
+	 * @return An {@link Optional} containing the entity if found; otherwise empty.
+	 */
+	@EntityGraph(attributePaths = "references")
+	Optional<AttachmentHeaderEntity> findWithReferencesById(String attachmentId);
 
 	@Query("SELECT attachment FROM AttachmentHeaderEntity attachment LEFT JOIN AttachmentReferenceEntity reference on attachment.id = reference.attachmentHeader.id "
 		+ "LEFT JOIN DirtyAttachmentEntity dirty on attachment.id = dirty.attachmentId "

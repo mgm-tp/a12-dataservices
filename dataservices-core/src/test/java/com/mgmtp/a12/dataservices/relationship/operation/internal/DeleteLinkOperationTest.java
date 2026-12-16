@@ -47,6 +47,7 @@ import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipInvalidLinkException;
+import com.mgmtp.a12.dataservices.relationship.exception.RelationshipValidationException;
 import com.mgmtp.a12.dataservices.relationship.internal.DataServicesRelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
@@ -54,6 +55,7 @@ import com.mgmtp.a12.dataservices.relationship.spec.RelationshipRoleSpec;
 import com.mgmtp.a12.dataservices.relationship.validation.RelationshipValidationSupport;
 import com.mgmtp.a12.dataservices.rpc.RpcException;
 
+import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 
 /**
@@ -144,6 +146,31 @@ public class DeleteLinkOperationTest {
 			fail("Expected an RpcException to be thrown");
 		} catch (RpcException e) {
 			// expected
+		}
+
+		Mockito.verify(relationshipLinkService, Mockito.never()).delete(Mockito.any());
+	}
+
+	/**
+	 * Verifies that a request with only a link id passes the missing link descriptor to the validation support and does not delete the link
+	 * when the validation support rejects it.
+	 */
+	@Test(description = "Should pass the missing link descriptor to the validation support and not delete the link when the validation support rejects it")
+	public void shouldNotDeleteLinkWhenValidationSupportRejectsMissingLinkDescriptor() {
+		// Given
+		RelationshipLinkSpec relationshipLinkSpec = new RelationshipLinkSpec(null, "link-id");
+		RelationshipLink linkToDelete = mockRelationshipLink("link-id");
+
+		Mockito.when(relationshipLinkService.load("link-id")).thenReturn(linkToDelete);
+		Mockito.doThrow(new RelationshipValidationException("error.link_validation", "Missing Link Descriptor", "The link descriptor is required."))
+			.when(relationshipValidationSupport).validateLinkCharacteristic(null);
+
+		// When / Then
+		try {
+			deleteLinkOperation.rpc(relationshipLinkSpec);
+			fail("Expected an RpcException to be thrown");
+		} catch (RpcException e) {
+			assertTrue(e.getOperationError().getLongMessage().getDefaultMessage().contains("link descriptor"));
 		}
 
 		Mockito.verify(relationshipLinkService, Mockito.never()).delete(Mockito.any());

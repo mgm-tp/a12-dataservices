@@ -49,23 +49,25 @@ import org.springframework.security.access.AccessDeniedException;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.JsonNodeFactory;
 import com.mgmtp.a12.dataservices.TestHeader;
 import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
+import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
+import com.mgmtp.a12.dataservices.document.DeleteByModelsResult;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterDeleteEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterLoadEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeDeleteEvent;
+import com.mgmtp.a12.dataservices.document.events.DocumentsAfterDeleteEvent;
+import com.mgmtp.a12.dataservices.document.events.DocumentsBeforeDeleteEvent;
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentAfterRepositoryDeleteEvent;
-import com.mgmtp.a12.dataservices.document.events.internal.DocumentsAfterDeleteEvent;
-import com.mgmtp.a12.dataservices.document.events.internal.DocumentsBeforeDeleteEvent;
 import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocument;
+import com.mgmtp.a12.dataservices.model.ModelConstants;
 import com.mgmtp.a12.dataservices.model.metadata.DocumentMetadataConstants;
 import com.mgmtp.a12.dataservices.model.persistence.internal.jpa.entity.ModelHeaderEntity;
 import com.mgmtp.a12.dataservices.query.DocumentTreeResult;
 import com.mgmtp.a12.dataservices.query.QueryPage;
+import com.mgmtp.a12.dataservices.query.topology.QueryRoot;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.jsonb.DocumentSearchJpaRepository;
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.searchtable.DocumentFieldsJpaRepository;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
@@ -73,6 +75,7 @@ import com.mgmtp.a12.model.header.Header;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
@@ -87,24 +90,49 @@ public class OtherDefaultDocumentServiceTest extends AbstractDefaultDocumentServ
 	@Mock DocumentFieldsJpaRepository documentFieldsJpaRepository;
 	@Mock DocumentSearchJpaRepository documentSearchJpaRepository;
 
-	@Test
+	@Test(description = "Should load the document from the repository when the access check query returns a result")
 	public void testDocumentLoad_success() {
 		DocumentReference docRef = new DocumentReference(testModelName, "1");
 		DocumentV2 kernelDocument = metadataUtils.createDocumentMetadata(DocumentV2.empty(testModelName), docRef, "admin", Instant.now(), null);
 		DefaultDataServicesDocument dataServicesDocument = createDataServicesDocument(docRef, kernelDocument);
-		DocumentTreeResult documentTreeResult = new DocumentTreeResult();
-		JsonNode node = JsonNodeFactory.instance.objectNode();
-		documentTreeResult.setDocument(node);
-		QueryPage<Object> queryResult = QueryPage.of(List.of(documentTreeResult), 1, 0, 10, null);
+		QueryPage<Object> queryResult = QueryPage.of(List.of(new DocumentTreeResult()), 1, 0, 10, null);
 
 		doReturn(queryResult).when(queryService).query(any(), any());
-		doReturn(kernelDocument).when(documentSupport).convertJSONToDocument(ArgumentMatchers.anyString(), ArgumentMatchers.any(java.io.Reader.class));
-		doReturn(dataServicesDocument).when(dataServicesDocumentFactory).newDataServicesDocument(kernelDocument);
+		doReturn(Optional.of(dataServicesDocument)).when(documentRepository).findByDocumentReference(docRef);
 
-		defaultDocumentService.load(docRef);
+		Optional<DataServicesDocument> loaded = defaultDocumentService.load(docRef);
 
-		verify(queryService, times(1)).query(any(), any());
+		Assert.assertSame(loaded.orElseThrow(), dataServicesDocument);
+		ArgumentCaptor<QueryRoot> queryCaptor = ArgumentCaptor.forClass(QueryRoot.class);
+		verify(queryService, times(1)).query(queryCaptor.capture(), any());
+		Assert.assertEquals(queryCaptor.getValue().getTargetDocumentModel(), testModelName);
+		Assert.assertEquals(queryCaptor.getValue().getFields(), List.of(DocumentMetadataConstants.DOCREF_METADATA_PATH));
+		verify(documentRepository, times(1)).findByDocumentReference(docRef);
 		verify(eventPublisher, times(1)).publishEvent(any(DocumentAfterLoadEvent.class));
+	}
+
+	@Test(description = "Should not touch the repository when the access check query returns no result")
+	public void shouldNotTouchRepositoryWhenAccessCheckQueryReturnsNoResult() {
+		DocumentReference docRef = new DocumentReference(testModelName, "1");
+
+		doReturn(QueryPage.of(List.of(), 0, 0, 10, null)).when(queryService).query(any(), any());
+
+		Assert.assertTrue(defaultDocumentService.load(docRef).isEmpty());
+		verifyNoInteractions(documentRepository);
+		verify(eventPublisher, times(0)).publishEvent(any(DocumentAfterLoadEvent.class));
+	}
+
+	@Test(description = "Should return empty and publish no event when the access check query finds the docRef but the repository holds no document")
+	public void shouldReturnEmptyWhenAccessCheckQuerySucceedsButRepositoryHoldsNoDocument() {
+		DocumentReference docRef = new DocumentReference(testModelName, "1");
+		QueryPage<Object> queryResult = QueryPage.of(List.of(new DocumentTreeResult()), 1, 0, 10, null);
+
+		doReturn(queryResult).when(queryService).query(any(), any());
+		doReturn(Optional.empty()).when(documentRepository).findByDocumentReference(docRef);
+
+		Assert.assertTrue(defaultDocumentService.load(docRef).isEmpty());
+		verify(documentRepository, times(1)).findByDocumentReference(docRef);
+		verify(eventPublisher, times(0)).publishEvent(any(DocumentAfterLoadEvent.class));
 	}
 
 	@Test
@@ -184,8 +212,8 @@ public class OtherDefaultDocumentServiceTest extends AbstractDefaultDocumentServ
 		verifyNoInteractions(eventPublisher, attachmentHandler);
 	}
 
-	@Test(description = "Should invoke uniqueConstraintValidator.deleteByDocRef with the correct docRef after a successful delete")
-	public void shouldInvokeUniqueConstraintDeleteByDocRefAfterSuccessfulDelete() {
+	@Test(description = "Should release the uniqueness state of the correct docRef after a successful delete")
+	public void shouldReleaseUniquenessStateAfterSuccessfulDelete() {
 		DocumentReference docRef = new DocumentReference(testModelName, "1");
 		DocumentV2 kernelDocument = metadataUtils.createDocumentMetadata(DocumentV2.empty(testModelName), docRef, "admin", Instant.now(), null);
 		DataServicesDocument dataServicesDocument = createDataServicesDocument(docRef, kernelDocument);
@@ -195,16 +223,16 @@ public class OtherDefaultDocumentServiceTest extends AbstractDefaultDocumentServ
 
 		defaultDocumentService.delete(docRef);
 
-		verify(uniqueConstraintValidator, times(1)).deleteByDocRef(eq(docRef));
+		verify(uniquenessCriteriaServiceDispatcher, times(1)).deleteByDocRef(eq(docRef));
 	}
 
-	@Test(description = "Should not invoke uniqueConstraintValidator.deleteByDocRef when the document does not exist")
-	public void shouldNotInvokeUniqueConstraintDeleteByDocRefWhenDocumentNotFound() {
+	@Test(description = "Should not release any uniqueness state when the document does not exist")
+	public void shouldNotReleaseUniquenessStateWhenDocumentNotFound() {
 		when(documentRepository.findByDocumentReference(any())).thenReturn(Optional.empty());
 
 		defaultDocumentService.delete(new DocumentReference(testModelName, "1"));
 
-		verifyNoInteractions(uniqueConstraintValidator);
+		verifyNoInteractions(uniquenessCriteriaServiceDispatcher);
 	}
 
 	@Test
@@ -240,7 +268,9 @@ public class OtherDefaultDocumentServiceTest extends AbstractDefaultDocumentServ
 		);
 		assertTrue(deleteAllModelNameCaptor.getAllValues().containsAll(models));
 
-		verify(attachmentHandler, times(1)).deleteAttachmentsForDocuments(documentReferences);
+		// The attachments are deleted in the same per-model batch as the documents.
+		verify(attachmentHandler, times(1)).deleteAttachmentsForDocuments(List.of(documentReferences.get(0)));
+		verify(attachmentHandler, times(1)).deleteAttachmentsForDocuments(List.of(documentReferences.get(1)));
 
 		ArgumentCaptor<DocumentsBeforeDeleteEvent> documentsBeforeDeleteEventArgumentCaptor =
 			ArgumentCaptor.forClass(DocumentsBeforeDeleteEvent.class);
@@ -257,16 +287,6 @@ public class OtherDefaultDocumentServiceTest extends AbstractDefaultDocumentServ
 			.publishEvent(documentsAfterDeleteEventArgumentCaptor.capture());
 
 		assertTrue(documentsAfterDeleteEventArgumentCaptor.getValue().getDocumentReferences().containsAll(documentReferences));
-	}
-
-	@Test
-	public void testDeleteAll_maxNumberExceeded() {
-		dataServicesCoreProperties.getDocuments().getMultiDelete().setLimit(1);
-
-		assertThrows(InvalidInputException.class, () -> defaultDocumentService.deleteAll(documentReferences));
-
-		verifyNoInteractions(documentRepository, documentPermissionEvaluator, modelPermissionEvaluator, defaultRelationshipLinkService,
-			documentRepository);
 	}
 
 	@Test
@@ -297,31 +317,138 @@ public class OtherDefaultDocumentServiceTest extends AbstractDefaultDocumentServ
 		verify(documentRepository, times(0)).deleteAll(any(), Mockito.anyCollection());
 	}
 
-	/**
-	 * Tests that the exception message includes both the requested document count and the configured limit
-	 * when deleteAll is called with more documents than the configured limit.
-	 */
-	@Test(description = "Should include requested count and limit in exception message when deleteAll exceeds limit")
-	public void shouldIncludeRequestedCountAndLimitInMessageWhenDeleteAllExceedsLimit() {
-		// Given: multiDelete limit = 2, documentReferences with 5 entries
-		dataServicesCoreProperties.getDocuments().getMultiDelete().setLimit(2);
-		List<DocumentReference> fiveRefs = List.of(
-			new DocumentReference("Model1", "1"),
-			new DocumentReference("Model2", "2"),
-			new DocumentReference("Model3", "3"),
-			new DocumentReference("Model4", "4"),
-			new DocumentReference("Model5", "5")
-		);
+	@Test(description = "Should delete every document of the named models when the models exist")
+	public void shouldDeleteEveryDocumentOfNamedModelsWhenModelsExist() {
+		String firstModel = documentReferences.get(0).getDocumentModelName();
+		String secondModel = documentReferences.get(1).getDocumentModelName();
+		when(modelHeaderRepository.findAllByIdIn(any())).thenReturn(List.of(documentModelHeader(firstModel), documentModelHeader(secondModel)));
+		when(documentRepository.findAllDocRefsForModel(firstModel)).thenReturn(List.of(documentReferences.get(0)));
+		when(documentRepository.findAllDocRefsForModel(secondModel)).thenReturn(List.of(documentReferences.get(1)));
+		when(documentRepository.supports(any(), any())).thenReturn(true);
 
-		// When / Then: catch InvalidInputException, assert getLongMessage() contains "5" and "2"
+		DeleteByModelsResult result = defaultDocumentService.deleteAllByModels(List.of(firstModel, secondModel));
+
+		Assert.assertEquals(result.deletedCount(), 2);
+		Assert.assertEquals(result.docRefsByModel().get(firstModel), List.of(documentReferences.get(0)));
+		Assert.assertEquals(result.docRefsByModel().get(secondModel), List.of(documentReferences.get(1)));
+		verify(documentRepository, times(1)).deleteAll(eq(firstModel), eq(List.of(documentReferences.get(0))));
+		verify(documentRepository, times(1)).deleteAll(eq(secondModel), eq(List.of(documentReferences.get(1))));
+
+		ArgumentCaptor<DocumentsBeforeDeleteEvent> beforeDeleteEventCaptor = ArgumentCaptor.forClass(DocumentsBeforeDeleteEvent.class);
+		verify(eventPublisher, times(1)).publishEvent(beforeDeleteEventCaptor.capture());
+		assertTrue(beforeDeleteEventCaptor.getValue().getDocumentReferences().containsAll(documentReferences));
+		verify(eventPublisher, times(0)).publishEvent(any(DocumentBeforeDeleteEvent.class));
+	}
+
+	@Test(description = "Should report an empty list for a named model that holds no document")
+	public void shouldReportEmptyListWhenNamedModelHoldsNoDocument() {
+		String modelName = documentReferences.get(0).getDocumentModelName();
+		when(modelHeaderRepository.findAllByIdIn(any())).thenReturn(List.of(documentModelHeader(modelName)));
+		when(documentRepository.findAllDocRefsForModel(modelName)).thenReturn(List.of());
+
+		DeleteByModelsResult result = defaultDocumentService.deleteAllByModels(List.of(modelName));
+
+		Assert.assertEquals(result.deletedCount(), 0);
+		Assert.assertEquals(result.docRefsByModel().get(modelName), List.of());
+		verify(modelPermissionEvaluator, Mockito.atLeastOnce()).checkModelReadPermission(any(Header.class));
+		verify(documentRepository, times(0)).deleteAll(any(), Mockito.anyCollection());
+	}
+
+	@Test(description = "Should refuse the call when a named model does not exist")
+	public void shouldRefuseCallWhenNamedModelDoesNotExist() {
+		when(modelHeaderRepository.findAllByIdIn(any())).thenReturn(List.of());
+
+		assertThrows(NotFoundException.class, () -> defaultDocumentService.deleteAllByModels(List.of("UnknownModel")));
+
+		verifyNoInteractions(documentRepository, documentPermissionEvaluator, modelPermissionEvaluator);
+	}
+
+	@Test(description = "Should refuse the call when a named model is not a document model")
+	public void shouldRefuseCallWhenNamedModelIsNotDocumentModel() {
+		TestHeader relationshipHeader = new TestHeader();
+		relationshipHeader.setId("ContractPartner");
+		relationshipHeader.setModelType("relationship");
+		when(modelHeaderRepository.findAllByIdIn(any())).thenReturn(List.of(relationshipHeader));
+
+		assertThrows(NotFoundException.class, () -> defaultDocumentService.deleteAllByModels(List.of("ContractPartner")));
+
+		verifyNoInteractions(documentRepository, documentPermissionEvaluator, modelPermissionEvaluator);
+	}
+
+	@Test(description = "Should refuse the call when the list of model names is empty")
+	public void shouldRefuseCallWhenListOfModelNamesIsEmpty() {
+		assertThrows(InvalidInputException.class, () -> defaultDocumentService.deleteAllByModels(List.of()));
+
+		verifyNoInteractions(documentRepository, documentPermissionEvaluator, modelPermissionEvaluator, modelHeaderRepository);
+	}
+
+	@Test(description = "Should refuse the call when cascade delete of links is disabled for a named model")
+	public void shouldRefuseCallWhenCascadeDeleteOfLinksIsDisabledForNamedModel() {
+		String modelName = documentReferences.get(0).getDocumentModelName();
+		dataServicesCoreProperties.getDocuments().getDelete().getCascadeLinks().setDisabledForModels(List.of(modelName));
 		try {
-			defaultDocumentService.deleteAll(fiveRefs);
-			Assert.fail("Expected InvalidInputException to be thrown");
-		} catch (InvalidInputException e) {
-			String message = e.getLongMessage().getDefaultMessage();
-			Assert.assertTrue(message.contains("5"), "Message should contain requested count '5': " + message);
-			Assert.assertTrue(message.contains("2"), "Message should contain configured limit '2': " + message);
+			assertThrows(InvalidInputException.class, () -> defaultDocumentService.deleteAllByModels(List.of(modelName)));
+		} finally {
+			dataServicesCoreProperties.getDocuments().getDelete().getCascadeLinks().setDisabledForModels(null);
 		}
+
+		verifyNoInteractions(documentRepository, documentPermissionEvaluator, modelPermissionEvaluator, modelHeaderRepository);
+	}
+
+	private static TestHeader documentModelHeader(String modelName) {
+		TestHeader header = new TestHeader();
+		header.setId(modelName);
+		header.setModelType(ModelConstants.DOCUMENT_MODEL_TYPE);
+		return header;
+	}
+
+	@Test(description = "Should delete only the remaining documents when a listener removes a reference from the before delete event")
+	public void shouldDeleteOnlyRemainingDocumentsWhenListenerModifiesBeforeDeleteEvent() {
+		DocumentReference keptDocumentReference = documentReferences.get(0);
+		dataServicesCoreProperties.getDocuments().getMultiDelete().setLimit(100);
+		when(documentRepository.supports(any(), any())).thenReturn(true);
+		when(modelHeaderRepository.findAllByIdIn(any())).thenReturn(List.of(new TestHeader()));
+
+		doAnswer(invocation -> {
+			if (invocation.getArgument(0) instanceof DocumentsBeforeDeleteEvent beforeDeleteEvent) {
+				beforeDeleteEvent.getDocumentReferences().retainAll(List.of(keptDocumentReference));
+			}
+			return null;
+		}).when(eventPublisher).publishEvent(any(Object.class));
+
+		defaultDocumentService.deleteAll(documentReferences);
+
+		verify(documentRepository, times(1))
+			.deleteAll(eq(keptDocumentReference.getDocumentModelName()), eq(List.of(keptDocumentReference)));
+		verify(attachmentHandler, times(1)).deleteAttachmentsForDocuments(List.of(keptDocumentReference));
+
+		ArgumentCaptor<DocumentsAfterDeleteEvent> afterDeleteEventCaptor = ArgumentCaptor.captor();
+		verify(eventPublisher, times(1)).publishEvent(afterDeleteEventCaptor.capture());
+		Assert.assertEquals(afterDeleteEventCaptor.getValue().getDocumentReferences(), List.of(keptDocumentReference));
+
+		// Permissions are evaluated once, before the event; the listener owns the security of its modifications.
+		verify(modelHeaderRepository, times(1)).findAllByIdIn(any());
+	}
+
+	@Test(description = "Should expose a modifiable payload even when deleteAll is called with an immutable collection")
+	public void shouldExposeModifiablePayloadWhenDeleteAllCalledWithImmutableCollection() {
+		dataServicesCoreProperties.getDocuments().getMultiDelete().setLimit(100);
+		when(documentRepository.supports(any(), any())).thenReturn(true);
+		when(modelHeaderRepository.findAllByIdIn(any())).thenReturn(List.of(new TestHeader()));
+
+		defaultDocumentService.deleteAll(documentReferences);
+
+		ArgumentCaptor<DocumentsBeforeDeleteEvent> beforeDeleteEventCaptor = ArgumentCaptor.captor();
+		verify(eventPublisher, times(1)).publishEvent(beforeDeleteEventCaptor.capture());
+		Collection<DocumentReference> beforePayload = beforeDeleteEventCaptor.getValue().getDocumentReferences();
+		beforePayload.clear();
+		Assert.assertTrue(beforePayload.isEmpty());
+
+		ArgumentCaptor<DocumentsAfterDeleteEvent> afterDeleteEventCaptor = ArgumentCaptor.captor();
+		verify(eventPublisher, times(1)).publishEvent(afterDeleteEventCaptor.capture());
+		Collection<DocumentReference> afterPayload = afterDeleteEventCaptor.getValue().getDocumentReferences();
+		afterPayload.addAll(documentReferences);
+		Assert.assertEquals(afterPayload, documentReferences);
 	}
 
 	@Test void testLoadForModel_success() {

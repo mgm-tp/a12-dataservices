@@ -35,6 +35,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.MimeTypeUtils;
@@ -45,6 +46,7 @@ import org.testng.annotations.Test;
 import com.mgmtp.a12.dataservices.AbstractSpringContextIT;
 import com.mgmtp.a12.dataservices.attachment.AttachmentReferenceType;
 import com.mgmtp.a12.dataservices.attachment.TypeOfTheContent;
+import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentAnnotationEntity;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentHeaderEntity;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentReferenceEntity;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.DirtyAttachmentEntity;
@@ -110,6 +112,40 @@ public class AttachmentHeaderJpaRepositoryIT extends AbstractSpringContextIT {
 		Assert.assertNotNull(attachmentHeaderEntities);
 		Assert.assertTrue(attachmentHeaderEntities.stream().noneMatch(entity -> ATTACHMENT_ID_HAS_REFERENCE_AND_IS_DIRTY.equals(entity.getId())));
 		attachmentHeaderEntities.forEach(entity -> dirtyAttachmentJpaRepository.deleteById(entity.getId()));
+	}
+
+	@Test(description = "Should fetch references through the entity graph and leave annotations uninitialized")
+	public void shouldFetchReferencesButNotAnnotationsWhenHeaderExists() {
+		AttachmentHeaderEntity headerEntity = createAttachmentHeaderWithAnnotation(attachmentHasIdReference);
+		createAttachmentReference(attachmentHasIdReference, headerEntity);
+
+		AttachmentHeaderEntity loadedEntity = attachmentHeaderJpaRepository.findWithReferencesById(attachmentHasIdReference).orElseThrow();
+
+		Assert.assertTrue(Hibernate.isInitialized(loadedEntity.getReferences()));
+		Assert.assertEquals(loadedEntity.getReferences().size(), 1);
+		Assert.assertEquals(loadedEntity.getReferences().getFirst().getReference(), attachmentHasIdReference);
+		Assert.assertFalse(Hibernate.isInitialized(loadedEntity.getAnnotations()));
+	}
+
+	@Test(description = "Should fetch an empty reference collection when the header has no reference")
+	public void shouldFetchEmptyReferencesWhenHeaderHasNoReference() {
+		createAttachmentHeader(attachmentHasIdReference, Instant.now());
+
+		AttachmentHeaderEntity loadedEntity = attachmentHeaderJpaRepository.findWithReferencesById(attachmentHasIdReference).orElseThrow();
+
+		Assert.assertTrue(Hibernate.isInitialized(loadedEntity.getReferences()));
+		Assert.assertTrue(CollectionUtils.isEmpty(loadedEntity.getReferences()));
+	}
+
+	@Test(description = "Should return empty when no header exists for the given id")
+	public void shouldReturnEmptyWhenHeaderDoesNotExist() {
+		Assert.assertTrue(attachmentHeaderJpaRepository.findWithReferencesById(UUID.randomUUID().toString()).isEmpty());
+	}
+
+	private AttachmentHeaderEntity createAttachmentHeaderWithAnnotation(String attachmentId) {
+		AttachmentHeaderEntity headerEntity = createAttachmentHeader(attachmentId, Instant.now());
+		headerEntity.setAnnotations(List.of(AttachmentAnnotationEntity.builder().name("name").annotationValue("value").build()));
+		return attachmentHeaderJpaRepository.save(headerEntity);
 	}
 
 	private void createAttachmentReference(String reference, AttachmentHeaderEntity attachmentHeaderEntity) {

@@ -53,6 +53,7 @@ public class DocumentReferenceTests extends AbstractSerializationTest {
 			{ "" },
 			{ "/" },
 			{ "//////////////" },
+			{ " /DocumentId" },
 			{ "#{#addDocument.docRef}" }
 		};
 	}
@@ -78,6 +79,25 @@ public class DocumentReferenceTests extends AbstractSerializationTest {
 	@Test(dataProvider = "maliciousDocRefs", expectedExceptions = InvalidDocumentReferenceException.class)
 	public void maliciousDocumentReferences(String docRef) {
 		new DocumentReference(docRef);
+	}
+
+	@DataProvider
+	public static Object[][] singleCharacterModelNameDocRefs() {
+		return new Object[][] {
+			{ "A/DocumentId", "A", "DocumentId" },
+			{ "A/9c47ef2a-3754-4a51-9490-60355385d0f2", "A", "9c47ef2a-3754-4a51-9490-60355385d0f2" },
+			{ "_/1", "_", "1" }
+		};
+	}
+
+	@Test(
+		dataProvider = "singleCharacterModelNameDocRefs",
+		description = "Should accept docRef when document model name has a single character")
+	public void shouldAcceptDocRefWhenModelNameHasSingleCharacter(String docRef, String modelName, String documentId) {
+		DocumentReference documentReference = new DocumentReference(docRef);
+		assertEquals(documentReference.getDocumentModelName(), modelName);
+		assertEquals(documentReference.getDocumentId(), documentId);
+		assertEquals(documentReference, new DocumentReference(modelName, documentId));
 	}
 
 	@Test

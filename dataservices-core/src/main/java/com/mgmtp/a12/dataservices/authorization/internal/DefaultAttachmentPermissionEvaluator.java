@@ -43,19 +43,21 @@ import lombok.extern.slf4j.Slf4j;
 
 @RequiredArgsConstructor
 @Slf4j
-public class DefaultAttachmentPermissionEvaluator  implements AttachmentPermissionEvaluator  {
+public class DefaultAttachmentPermissionEvaluator implements AttachmentPermissionEvaluator {
 
 	private final AuthorizationService authorizationService;
 
-	/**
-	 * Check if current user has Attachment Upload permission.
-	 * @param header the attachment header.
-	 * @throws AccessDeniedException if user does not have Attachment Upload permission.
-	 */
-	public void checkUploadPermission(AttachmentHeader header) {
+	@Override public void checkUploadPermission(AttachmentHeader header) {
 		log.debug("Check attachment upload permission for attachment [{}]", header.getAttachmentId());
 		if (authorizationService.checkPermissions(header, AuthConstants.ATTACHMENT_UPLOAD_PERMISSION).isNotPassed()) {
 			throw new AccessDeniedException("Resource not safe for upload");
+		}
+	}
+
+	@Override public void checkIdProvisioningPermission(AttachmentHeader header) {
+		log.debug("Check attachment id provisioning permission for attachment [{}]", header.getAttachmentId());
+		if (authorizationService.checkPermissions(header, AuthConstants.ATTACHMENT_ID_PROVISIONING_PERMISSION).isNotPassed()) {
+			throw new AccessDeniedException("Attachment id is not safe to supply");
 		}
 	}
 }

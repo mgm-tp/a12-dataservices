@@ -66,6 +66,7 @@ import com.mgmtp.a12.dataservices.document.internal.kernel.KernelDocumentService
 import com.mgmtp.a12.dataservices.document.operation.internal.AddDocumentOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.CheckUniquenessOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.CopyDocumentOperation;
+import com.mgmtp.a12.dataservices.document.operation.internal.DeleteByModelsOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.DeleteDocumentOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.GetDocumentOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.ListValidationCodesOperation;
@@ -74,11 +75,14 @@ import com.mgmtp.a12.dataservices.document.operation.internal.ModifyDocumentOper
 import com.mgmtp.a12.dataservices.document.operation.internal.MultiDeleteDocumentsOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.PartialModifyDocumentOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.ValidateDocumentOperation;
+import com.mgmtp.a12.dataservices.document.persistence.internal.DefaultDocumentService;
 import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
-import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintValidator;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintResolver;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniquenessCriteriaServiceDispatcher;
 import com.mgmtp.a12.dataservices.export.internal.csv.CsvDocumentExporter;
 import com.mgmtp.a12.dataservices.export.internal.helper.ExportHelper;
 import com.mgmtp.a12.dataservices.initialization.internal.JsonRpcInitializer;
+import com.mgmtp.a12.dataservices.internal.TransactionHandler;
 import com.mgmtp.a12.dataservices.model.document.SecuredValidationCodeGenerator;
 import com.mgmtp.a12.dataservices.model.internal.DefaultModelService;
 import com.mgmtp.a12.dataservices.model.operation.internal.ListModelsOperation;
@@ -87,10 +91,11 @@ import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.internal.RelationshipLinkValidationListener;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.AddLinkOperation;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.DeleteLinkOperation;
+import com.mgmtp.a12.dataservices.relationship.operation.internal.ExchangeLinkEndpointsOperation;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.ModifyLinkOperation;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.RelinkDocumentOperation;
+import com.mgmtp.a12.dataservices.relationship.operation.internal.ReplaceLinkDocumentOperation;
 import com.mgmtp.a12.dataservices.relationship.validation.RelationshipValidationSupport;
-import com.mgmtp.a12.dataservices.internal.TransactionHandler;
 import com.mgmtp.a12.dataservices.rpc.internal.JsonRpcOperationDispatcher;
 import com.mgmtp.a12.kernel.md.document.api.services.DocumentDeserializationConfig;
 import com.mgmtp.a12.kernel.md.document.apiV2.services.IDocumentV2Serializer;
@@ -189,8 +194,9 @@ import tools.jackson.databind.ObjectMapper;
 	}
 
 	@Bean public CheckUniquenessOperation checkUniquenessOperation(DocumentService documentService, Anonymizer anonymizer,
-		UniqueConstraintValidator uniqueConstraintValidator, DocumentSupport documentSupport) {
-		return new CheckUniquenessOperation(documentService, anonymizer, uniqueConstraintValidator, documentSupport);
+		DocumentSupport documentSupport, UniquenessCriteriaServiceDispatcher uniquenessCriteriaServiceDispatcher,
+		UniqueConstraintResolver uniqueConstraintResolver) {
+		return new CheckUniquenessOperation(documentService, anonymizer, documentSupport, uniquenessCriteriaServiceDispatcher, uniqueConstraintResolver);
 	}
 
 	@Bean public PartialModifyDocumentOperation partialModifyDocumentOperation(DocumentService documentService, Anonymizer anonymizer) {
@@ -201,29 +207,26 @@ import tools.jackson.databind.ObjectMapper;
 		return new DeleteDocumentOperation(documentService, anonymizer);
 	}
 
-	@Bean public MultiDeleteDocumentsOperation multiDeleteDocumentsOperation(DocumentService documentService, Anonymizer anonymizer) {
-		return new MultiDeleteDocumentsOperation(documentService, anonymizer);
+	@Bean public MultiDeleteDocumentsOperation multiDeleteDocumentsOperation(DocumentService documentService, Anonymizer anonymizer,
+		DataServicesCoreProperties dataServicesCoreProperties) {
+		return new MultiDeleteDocumentsOperation(documentService, anonymizer, dataServicesCoreProperties);
 	}
 
-	@Bean public AddLinkOperation addLinkOperation(
-		RelationshipLinkService relationshipLinkService,
-		Anonymizer anonymizer
-	) {
+	@Bean public DeleteByModelsOperation deleteByModelsOperation(DefaultDocumentService documentService) {
+		return new DeleteByModelsOperation(documentService);
+	}
+
+	@Bean public AddLinkOperation addLinkOperation(RelationshipLinkService relationshipLinkService, Anonymizer anonymizer) {
 		return new AddLinkOperation(relationshipLinkService, anonymizer);
 	}
 
-	@Bean public DeleteLinkOperation deleteLinkOperation(
-		RelationshipLinkService relationshipLinkService,
-		Anonymizer anonymizer,
-		RelationshipValidationSupport relationshipValidationSupport
-	) {
+	@Bean
+	public DeleteLinkOperation deleteLinkOperation(RelationshipLinkService relationshipLinkService, Anonymizer anonymizer,
+		RelationshipValidationSupport relationshipValidationSupport) {
 		return new DeleteLinkOperation(relationshipLinkService, anonymizer, relationshipValidationSupport);
 	}
 
-	@Bean public RelinkDocumentOperation relinkDocumentOperation(
-		RelationshipLinkService relationshipLinkService,
-		Anonymizer anonymizer
-	) {
+	@Bean public RelinkDocumentOperation relinkDocumentOperation(RelationshipLinkService relationshipLinkService, Anonymizer anonymizer) {
 		return new RelinkDocumentOperation(relationshipLinkService, anonymizer);
 	}
 
@@ -234,6 +237,14 @@ import tools.jackson.databind.ObjectMapper;
 	@Bean public ListValidationCodesOperation listValidationCodesOperation(SecuredValidationCodeGenerator securedValidationCodeGenerator,
 		DataServicesCoreProperties dataServicesCoreProperties, ModelExistenceVerifier modelExistenceVerifier) {
 		return new ListValidationCodesOperation(securedValidationCodeGenerator, dataServicesCoreProperties, modelExistenceVerifier);
+	}
+
+	@Bean public ReplaceLinkDocumentOperation replaceLinkDocumentOperation(RelationshipLinkService relationshipLinkService, Anonymizer anonymizer) {
+		return new ReplaceLinkDocumentOperation(relationshipLinkService, anonymizer);
+	}
+
+	@Bean public ExchangeLinkEndpointsOperation exchangeLinkEndpointsOperation(RelationshipLinkService relationshipLinkService, Anonymizer anonymizer) {
+		return new ExchangeLinkEndpointsOperation(relationshipLinkService, anonymizer);
 	}
 
 	@Bean public ModifyLinkOperation modifyLinkOperation(RelationshipLinkService relationshipLinkService, Anonymizer anonymizer) {

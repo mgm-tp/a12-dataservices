@@ -2,6 +2,6 @@ username: "LinkWriter"
 password: "LinkWriter"
 authorities:
   - "LinkWrite"
-email: linkwriter@mgm-tp.com
+email: linkwriter@example.com
 firstname: Foo
 lastname: Bar

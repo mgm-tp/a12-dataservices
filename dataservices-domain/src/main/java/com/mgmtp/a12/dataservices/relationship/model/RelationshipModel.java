@@ -79,18 +79,28 @@ public class RelationshipModel implements Model, Serializable {
 	private RelationshipModelContent content;
 
 	/**
-	 * Finds the target entity characteristics given the source role name.
+	 * Returns the entity characteristics for the role opposite to the role of the given role name.
 	 *
-	 * @param sourceRole role name considered as source; case-insensitive; must not be null.
-	 * @return the {@link EntityCharacteristics} for the opposite (target) role.
+	 * @param roleName role name, the opposite of which should be returned; case-insensitive; must not be null.
+	 * @return the {@link EntityCharacteristics} for the opposite role.
 	 */
-	public EntityCharacteristics getTargetEntityCharacteristicsFromSourceRole(String sourceRole) {
-		boolean firstEntity = getContent().getEntityCharacteristics().getFirst().getRole().equalsIgnoreCase(sourceRole);
+	public EntityCharacteristics getOppositeRoleEntityCharacteristics(String roleName) {
+		boolean firstEntity = getContent().getEntityCharacteristics().getFirst().getRole().equalsIgnoreCase(roleName);
 		if (firstEntity) {
 			return getContent().getEntityCharacteristics().get(1);
 		} else {
 			return getContent().getEntityCharacteristics().getFirst();
 		}
+	}
+
+	/**
+	 * Returns the entity characteristics for the role opposite to the given source role name.
+	 *
+	 * @param sourceRole role name considered as source; case-insensitive; must not be null.
+	 * @return the {@link EntityCharacteristics} for the opposite (target) role.
+	 */
+	public EntityCharacteristics getTargetEntityCharacteristicsFromSourceRole(String sourceRole) {
+		return getOppositeRoleEntityCharacteristics(sourceRole);
 	}
 
 	/**

@@ -67,35 +67,36 @@ import java.lang.annotation.Target;
 public @interface MigrationStep {
 
 	/**
-	 * Migration step name.
+	 * @return Migration step name.
 	 */
 	String name();
 
 	/**
-	 * Services version for which the step is needed. Format is XX.XX.XX
+	 * @return Services version for which the step is needed. Format is XX.XX.XX.
 	 */
 	String version();
 
 	/**
-	 * Optional author name.
+	 * @return Author name.
 	 */
 	String author() default "";
 
 	String description() default "";
 
 	/**
-	 * Define if the step should run with each migration or only once.
+	 * @return `true` if the step should run with each migration. Default is `false`.
 	 */
 	boolean runAlways() default false;
 
 	/**
-	 * Define error handling in case of migration failure.
+	 * @return The error handling in case of migration failure. Default is `ErrorHandling.HALT`.
 	 */
 	ErrorHandling onFailure() default ErrorHandling.HALT;
 
 	/**
 	 * Annotated class name is a part of migration step identifier. Thus, moving class or changing its name will change the id which will cause migration step to be executed again.
 	 * To avoid above-mentioned problem you may use this optional parameter to use previous class name to match already executed migration steps.
+	 * @return The name of th executed class.
 	 */
 	String executedClassName() default "";
 }

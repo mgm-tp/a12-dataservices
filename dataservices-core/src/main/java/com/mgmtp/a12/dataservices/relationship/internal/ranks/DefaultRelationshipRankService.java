@@ -160,13 +160,13 @@ public class DefaultRelationshipRankService implements RelationshipRankService {
 	}
 
 	private RankRange findRangeForOrderRank(LinkDescriptor linkDescriptor) {
-		String predecessorLinkRef = linkDescriptor.getPredecessorLinkRef();
+		String predecessorLinkRef = linkDescriptor.getTargetPredecessorLinkRef();
 		LinkDirection direction = directionOf(linkDescriptor.getRelationshipModel(), linkDescriptor.getSourceRole());
 		if (StringUtils.isNotBlank(predecessorLinkRef)) {
 			return findLinksInBetween(direction, predecessorLinkRef);
-		} else if (BOTTOM.equals(linkDescriptor.getPosition())) {
+		} else if (BOTTOM.equals(linkDescriptor.getTargetPosition())) {
 			return RankRange.after(linkOrderRepository.findBoundaryRank(direction, DESC).orElse(null));
-		} else if (TOP.equals(linkDescriptor.getPosition())) {
+		} else if (TOP.equals(linkDescriptor.getTargetPosition())) {
 			return RankRange.before(linkOrderRepository.findBoundaryRank(direction, ASC).orElse(null));
 		} else {
 			throw new IllegalStateException();

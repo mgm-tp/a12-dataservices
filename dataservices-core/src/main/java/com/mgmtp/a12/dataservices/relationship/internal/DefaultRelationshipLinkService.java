@@ -33,6 +33,7 @@ package com.mgmtp.a12.dataservices.relationship.internal;
 
 import java.io.StringReader;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -42,6 +43,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
@@ -51,6 +53,7 @@ import com.mgmtp.a12.dataservices.document.DocumentService;
 import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
 import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.model.relationship.persistence.RelationshipModelLoader;
 import com.mgmtp.a12.dataservices.relationship.OffsetBasedPageRequest;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
@@ -60,21 +63,35 @@ import com.mgmtp.a12.dataservices.relationship.RelationshipRole;
 import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterCreateEvent;
 import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterDeleteEvent;
 import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterUpdateEvent;
-import com.mgmtp.a12.dataservices.relationship.factory.RelationshipLinkFactory;
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipValidationException;
+import com.mgmtp.a12.dataservices.relationship.factory.RelationshipLinkFactory;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.persistence.RelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.validation.RelationshipValidationSupport;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
+import jakarta.annotation.Nullable;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import static com.mgmtp.a12.dataservices.relationship.internal.RelationshipSortConstants.ID_FIELD_NAME;
+
 @Slf4j
 @RequiredArgsConstructor
 public class DefaultRelationshipLinkService implements RelationshipLinkService {
+
+	static final int CASCADE_DELETE_CHUNK_SIZE = 500;
+
+	/**
+	 * Number of relationship link ids {@link #deleteByRoleDocRefs} loads per iteration, initialised to
+	 * `CASCADE_DELETE_CHUNK_SIZE`.
+	 *
+	 * It is not loop state: the cascade reads it and never writes it, so the nested document delete
+	 * that re-enters {@link #deleteByRoleDocRefs} is unaffected.
+	 */
+	private int cascadeDeleteChunkSize = CASCADE_DELETE_CHUNK_SIZE;
 
 	private final RelationshipLinkRepository repository;
 	private final RelationshipLinkFactory relationshipLinkFactory;
@@ -112,7 +129,7 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 	}
 
 	@Transactional
-	@Override public RelationshipLink update(@NonNull String id, @NonNull LinkDescriptor linkDescriptor, String linkDocument) {
+	@Override public RelationshipLink replaceLinkDocument(@NonNull String id, @NonNull LinkDescriptor linkDescriptor, @Nullable String linkDocument) {
 		String relationshipModelName = linkDescriptor.getRelationshipModel();
 		RelationshipModel relationshipModel = modelLoader.loadModel(relationshipModelName);
 
@@ -144,7 +161,7 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 	}
 
 	@Transactional
-	@Override public RelationshipLink relink(@NonNull LinkDescriptor linkDescriptor, @NonNull String linkId) {
+	@Override public RelationshipLink exchangeLinkEndpoints(@NonNull LinkDescriptor linkDescriptor, @NonNull String linkId) {
 		RelationshipModel targetRelationshipModel = modelLoader.loadModel(linkDescriptor.getRelationshipModel());
 		RelationshipLink originalLink = load(linkId);
 
@@ -161,7 +178,6 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 			);
 		}
 
-		relationshipValidationSupport.validateLinkCharacteristic(linkDescriptor);
 		RelationshipLink relationshipLink = relationshipLinkFactory.createLink(linkDescriptor, originalLink.getLinkDocumentDocRef());
 		RelationshipLink newLink = createInRepository(relationshipLink);
 
@@ -172,23 +188,50 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 
 	@Transactional
 	@Override public void delete(@NonNull String id) {
-		try {
-			// We load it first to check authorization.
-			RelationshipLink linkToDelete = load(id);
-			repository.delete(linkToDelete.getId());
+		RelationshipLink linkToDelete = repository.findById(id).orElse(null);
+		if (Objects.isNull(linkToDelete)) {
+			// Already gone - nothing to delete.
+			return;
+		}
 
-			if (Objects.nonNull(linkToDelete.getLinkDocumentDocRef())) {
-				documentService.delete(linkToDelete.getLinkDocumentDocRef());
-			}
+		// Loaded for authorization and for the after-delete event; `null` if the model is gone.
+		RelationshipModel relationshipModel = loadModelForDelete(linkToDelete);
 
-			RelationshipModel relationshipModel = modelLoader.loadModel(linkToDelete.getRelationshipModel());
+		repository.delete(linkToDelete.getId());
 
+		if (Objects.nonNull(linkToDelete.getLinkDocumentDocRef())) {
+			// Deleting an already deleted link document is a no-op, so the call needs no guard. A
+			// NotFoundException from here means the link document's model or its repository is gone;
+			// it must propagate, because the participating transaction is rolled back either way.
+			documentService.delete(linkToDelete.getLinkDocumentDocRef());
+		}
+
+		if (Objects.nonNull(relationshipModel)) {
 			eventPublisher.publishEvent(new RelationshipLinkAfterDeleteEvent(relationshipModel, linkToDelete));
 			log.debug("Relationship Link has been deleted for relationship [{}] between documents {}",
 				relationshipModel.getHeader().getId(), linkToDelete.getRoles().values().stream().map(RelationshipRole::getDocRef).toArray());
+		}
+	}
 
+	/**
+	 * Loads the relationship model of a link that is about to be deleted, for the authorization check and
+	 * for the after-delete event payload.
+	 *
+	 * Returns `null` when the model no longer exists. The link must still be removed in that case: a link
+	 * whose model is gone can never be loaded, modified or deleted through the model-bound API again, so
+	 * refusing to delete it would keep it - and its role rows - alive forever, outliving the documents it
+	 * points at. Only the lookup failure is tolerated; an authorization denial propagates.
+	 *
+	 * @param link the link to be deleted; must not be `null`.
+	 * @return the relationship model of `link`, or `null` if that model no longer exists.
+	 */
+	@Nullable private RelationshipModel loadModelForDelete(RelationshipLink link) {
+		try {
+			return modelLoader.loadModel(link.getRelationshipModel());
 		} catch (NotFoundException ignored) {
-			// NO-OP
+			log.warn("Relationship model [{}] of link [{}] no longer exists - deleting the link without publishing an after-delete event",
+				link.getRelationshipModel(), link.getId());
+			return null;
 		}
 	}
 
@@ -218,13 +261,31 @@ public class DefaultRelationshipLinkService implements RelationshipLinkService {
 
 	@Transactional
 	@Override public void deleteByRoleDocRefs(Collection<DocumentReference> documentReferences) {
-		deleteAllByIds(
-			repository.findAllByRoleDocRef(documentReferences, OffsetBasedPageRequest.unpaged())
-				.getContent()
-				.stream()
-				.map(RelationshipLink::getId)
-				.collect(Collectors.toSet())
-		);
+		Set<String> previousChunkIds = null;
+		while (true) {
+			// Sorted by id, not unsorted: the progress check below compares the id set of consecutive
+			// iterations, and without a stable row order two queries over the same stuck rows could
+			// return different subsets, so the check would never fire and the loop would spin.
+			Page<? extends RelationshipLink> chunk = repository.findAllByRoleDocRef(
+				documentReferences, OffsetBasedPageRequest.firstPage(cascadeDeleteChunkSize, Sort.by(ID_FIELD_NAME)));
+			if (!chunk.hasContent()) {
+				break;
+			}
+
+			Set<String> chunkIds = chunk.getContent().stream().map(RelationshipLink::getId)
+				.collect(Collectors.toCollection(LinkedHashSet::new));
+			// Fail closed rather than leaving the rows behind. Throwing rolls the enclosing document
+			// delete back, so a document is never deleted while links still point at it.
+			if (chunkIds.equals(previousChunkIds)) {
+				throw new IntegrityException(
+					"Relationship link cascade delete made no progress for document references %s - %d link(s) could not be removed: %s"
+						.formatted(documentReferences, chunkIds.size(), chunkIds));
+			}
+			previousChunkIds = chunkIds;
+
+			deleteAllByIds(chunkIds);
+			repository.flush();
+		}
 	}
 
 	@Override public long countByLinkDocumentDocRefIn(Collection<DocumentReference> documentReferences) {

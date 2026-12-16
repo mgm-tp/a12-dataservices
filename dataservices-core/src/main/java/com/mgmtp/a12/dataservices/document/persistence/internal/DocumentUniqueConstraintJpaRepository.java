@@ -31,9 +31,13 @@
  */
 package com.mgmtp.a12.dataservices.document.persistence.internal;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.internal.entity.DocumentUniqueConstraintEntity;
@@ -49,18 +53,21 @@ public interface DocumentUniqueConstraintJpaRepository extends JpaRepository<Doc
 	List<DocumentUniqueConstraintEntity> findByDocumentReference(DocumentReference documentReference);
 
 	/**
-	 * Returns all unique constraint entries matching the given model name, constraint name, and field values hash.
+	 * Returns all unique constraint entries whose model name, constraint name and field values hash
+	 * are each contained in the given collections.
 	 *
-	 * Used for point-in-time uniqueness checks. For authoritative enforcement use `save()` with a
-	 * database-level unique index instead.
+	 * Used for point-in-time uniqueness checks of several constraints in one round trip. The
+	 * `IN` lists match cross-combinations, so callers must re-check the exact
+	 * `(modelName, constraintName, fieldValuesHash)` triple on the result. For authoritative
+	 * enforcement use `save()` with the database-level unique index instead.
 	 *
-	 * @param modelName        the root model name in the hierarchy.
-	 * @param constraintName   the name of the unique constraint.
-	 * @param valuesHash  the SHA-256 hash of the constrained field values.
-	 * @return list of matching entries; empty if the combination does not yet exist.
+	 * @param modelNames      the root model names in the hierarchy.
+	 * @param constraintNames the names of the unique constraints.
+	 * @param valuesHashes    the SHA-256 hashes of the constrained field values.
+	 * @return list of matching entries; empty if no combination exists yet.
 	 */
-	List<DocumentUniqueConstraintEntity> findByModelNameAndConstraintNameAndFieldValuesHash(
-		String modelName, String constraintName, String valuesHash);
+	List<DocumentUniqueConstraintEntity> findByModelNameInAndConstraintNameInAndFieldValuesHashIn(
+		Collection<String> modelNames, Collection<String> constraintNames, Collection<String> valuesHashes);
 
 	/**
 	 * Deletes all unique constraint entries associated with the given document reference.
@@ -70,12 +77,30 @@ public interface DocumentUniqueConstraintJpaRepository extends JpaRepository<Doc
 	void deleteByDocumentReference(DocumentReference documentReference);
 
 	/**
-	 * Deletes all unique constraint entries for the given root model name.
+	 * Deletes all entries of the given topmost Document Model with one SQL statement.
 	 *
-	 * Called when a topmost Document Model is deleted to remove orphaned tracking rows.
+	 * The method uses an explicit query, because a derived delete method loads each entity and deletes the entries
+	 * one by one.
 	 *
-	 * @param modelName the root model name; must not be `null`.
+	 * @param modelName the name of the topmost Document Model, as stored in `model_name`; must not be `null`.
+	 * @return the number of deleted entries.
 	 */
-	void deleteByModelName(String modelName);
+	@Modifying
+	@Query("DELETE FROM DocumentUniqueConstraintEntity WHERE modelName = :modelName")
+	int deleteByModelName(@Param("modelName") String modelName);
+
+	/**
+	 * Deletes the entries of the given constraints of the given topmost Document Model with one SQL statement.
+	 *
+	 * The method uses an explicit query for the same reason as {@link #deleteByModelName(String)}.
+	 *
+	 * @param modelName the name of the topmost Document Model, as stored in `model_name`; must not be `null`.
+	 * @param constraintNames the names of the constraints, as stored in `constraint_name`; must not be empty.
+	 * @return the number of deleted entries.
+	 */
+	@Modifying
+	@Query("DELETE FROM DocumentUniqueConstraintEntity WHERE modelName = :modelName AND constraintName IN :constraintNames")
+	int deleteByModelNameAndConstraintNameIn(@Param("modelName") String modelName,
+		@Param("constraintNames") Collection<String> constraintNames);
 
 }

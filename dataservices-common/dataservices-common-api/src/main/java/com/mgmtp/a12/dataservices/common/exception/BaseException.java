@@ -43,6 +43,7 @@ import tools.jackson.databind.annotation.JsonSerialize;
 import com.mgmtp.a12.dataservices.common.LocalizedEntry;
 
 import lombok.Getter;
+import lombok.NonNull;
 import lombok.Setter;
 
 /**
@@ -244,7 +245,7 @@ public abstract class BaseException extends RuntimeException implements BaseErro
 	 *
 	 * @param shortMessage The new short message to set.
 	 */
-	public void setShortMessage(LocalizedEntry shortMessage) {
+	public void setShortMessage(@NonNull LocalizedEntry shortMessage) {
 		this.shortMessage = new LocalizedMessageWithPriority(shortMessage);
 	}
 
@@ -273,7 +274,7 @@ public abstract class BaseException extends RuntimeException implements BaseErro
 	 *
 	 * @param longMessage The new long message to set.
 	 */
-	public void setLongMessage(LocalizedEntry longMessage) {
+	public void setLongMessage(@NonNull LocalizedEntry longMessage) {
 		this.longMessage = new LocalizedMessageWithPriority(longMessage);
 	}
 
@@ -413,7 +414,7 @@ public abstract class BaseException extends RuntimeException implements BaseErro
 		 *
 		 * @param le The localized entry.
 		 */
-		public LocalizedMessageWithPriority(LocalizedEntry le) {
+		public LocalizedMessageWithPriority(@NonNull LocalizedEntry le) {
 			this(le.getKey(), le.getDefaultMessage());
 		}
 
@@ -441,7 +442,7 @@ public abstract class BaseException extends RuntimeException implements BaseErro
 		 * @param longMessage The localized entry.
 		 * @param priority The message priority.
 		 */
-		public LocalizedMessageWithPriority(LocalizedEntry longMessage, MessagePriority priority) {
+		public LocalizedMessageWithPriority(@NonNull LocalizedEntry longMessage, MessagePriority priority) {
 			this(longMessage);
 			setPriority(priority);
 		}

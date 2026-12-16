@@ -35,6 +35,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -45,6 +46,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -119,6 +121,36 @@ public class AttachmentV2ControllerImplTest extends AbstractSpringContextServerT
 		ImmutablePair<DataServicesAttachmentURL, AttachmentThumbnailUrl> attachmentUrl = assertGetUrls(newAttachmentHeader);
 		assertAttachmentContent(attachmentUrl.getLeft().getLocation(), "hello".getBytes(StandardCharsets.UTF_8));
 		assertThumbnails(attachmentUrl.getRight());
+	}
+
+	@Test(description = "Should store the attachment under the supplied attachment id")
+	public void shouldStoreSuppliedAttachmentIdWhenIdIsFree() throws Exception {
+		String suppliedId = UUID.randomUUID().toString();
+
+		uploadWithAttachmentId(suppliedId)
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.attachmentId").value(suppliedId));
+	}
+
+	@Test(description = "Should return 409 when the supplied attachment id is already in use")
+	public void shouldReturnConflictWhenSuppliedAttachmentIdIsInUse() throws Exception {
+		String suppliedId = UUID.randomUUID().toString();
+
+		uploadWithAttachmentId(suppliedId).andExpect(status().isOk());
+
+		changeUserInContext("admin");
+		uploadWithAttachmentId(suppliedId).andExpect(status().isConflict());
+	}
+
+	@NonNull private ResultActions uploadWithAttachmentId(String attachmentId) throws Exception {
+		return mvc.perform(MockMvcRequestBuilders
+			.post(dataServicesCoreProperties.getServer().getContextPath() + ATTACHMENT_ENDPOINT_PATH)
+			.queryParam("filename", FILENAME)
+			.queryParam("documentModelName", BUSINESS_PARTNER_DOCUMENT_MODEL)
+			.queryParam("pathToField", "")
+			.queryParam("attachmentId", attachmentId)
+			.content("hello".getBytes(StandardCharsets.UTF_8))
+			.contentType(MediaType.TEXT_PLAIN));
 	}
 
 	@NonNull private MockHttpServletResponse assertAttachmentUpload() throws Exception {

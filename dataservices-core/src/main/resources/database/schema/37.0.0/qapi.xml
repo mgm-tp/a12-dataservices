@@ -33,6 +33,20 @@
 		</createIndex>
 	</changeSet>
 
+	<changeSet id="A12S-7298" author="A12S-7298-author" dbms="postgresql">
+		<preConditions onFail="HALT"
+					   onFailMessage="Data Services requires the PostgreSQL extensions pg_trgm, btree_gin and btree_gist. At least one of them is missing, and the database user is not allowed to create it (CREATE on the database is required). Ask a database administrator to run: CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS btree_gin; CREATE EXTENSION IF NOT EXISTS btree_gist;">
+			<sqlCheck expectedResult="0">
+				select count(*)
+				from (values ('pg_trgm'), ('btree_gin'), ('btree_gist')) as required(name)
+				where not exists (select 1 from pg_extension where extname = required.name)
+				  and not has_database_privilege(current_database(), 'CREATE')
+			</sqlCheck>
+		</preConditions>
+		<comment>Stop the migration with a clear message if a required extension is missing and the database user cannot create it. The later changesets create the extensions.</comment>
+		<empty/>
+	</changeSet>
+
 	<changeSet id="A12S-5099" author="A12S-5099-author" dbms="postgresql" failOnError="false">
 		<sql dbms="postgresql">CREATE EXTENSION PG_TRGM</sql>
 		<sql dbms="postgresql">SET default_text_search_config = 'pg_catalog.simple'</sql>

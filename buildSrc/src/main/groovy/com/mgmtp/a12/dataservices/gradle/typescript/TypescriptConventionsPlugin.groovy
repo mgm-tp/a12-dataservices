@@ -79,7 +79,9 @@ class TypescriptConventionsPlugin implements Plugin<Project> {
 
 		TaskCollection<NpmInstallTask> npmInstall = project.tasks.withType(NpmInstallTask)
 		npmInstall.configureEach { NpmInstallTask npmInstallTask ->
-			npmInstallTask.args.set(['--legacy-peer-deps'])
+			// A min-release-age in the user's npm config would make npm re-check every locked version against it,
+			// ignoring min-release-age-exclude, and fail on a recent one (npm/cli#9715). The lockfile pins them already.
+			npmInstallTask.args.set(['--legacy-peer-deps', '--min-release-age=0'])
 		}
 
 		if (!(project.tasks.find { it.name == CLEAN_TASK_NAME })) project.tasks.register(CLEAN_TASK_NAME, Delete) {

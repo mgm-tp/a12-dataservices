@@ -38,18 +38,23 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.apache.commons.lang3.time.StopWatch;
+import org.hibernate.NonUniqueObjectException;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.BeanUtils;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.common.exception.UnexpectedException;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
 import com.mgmtp.a12.dataservices.document.DocumentMapper;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterRepositoryLoadEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeRepositorySaveEvent;
 import com.mgmtp.a12.dataservices.document.exception.DataServicesDocumentSerializationException;
@@ -80,14 +85,28 @@ import lombok.extern.slf4j.Slf4j;
 	private final DefaultDataServicesDocumentFactory dataServicesDocumentFactory;
 
 	/**
+	 * Inserts the Document immediately.
+	 *
 	 * @event {@link DocumentBeforeRepositorySaveEvent}
+	 * @throws IntegrityException if the Document Id is already in use.
 	 */
 	@Override public void create(@NonNull DataServicesDocument dataServicesDocument) {
 		StopWatch stopWatch = StopWatch.createStarted();
 		String documentContent = beforeDocumentSave(dataServicesDocument);
 
 		DocumentEntity documentEntity = documentMapper.toDocumentEntity(dataServicesDocument, documentContent);
-		documentJpaRepository.save(documentEntity);
+		try {
+			// `documentEntity` is new, so Spring Data runs `persist` and never merges into a stored row.
+			documentJpaRepository.saveAndFlush(documentEntity);
+		} catch (DataIntegrityViolationException e) {
+			// The Spring Data proxy wraps the Hibernate exception. `persist` throws `NonUniqueObjectException` if this transaction
+			// already manages an entity with the Document Id. `flush` throws `ConstraintViolationException` if the row already exists.
+			if (e.getCause() instanceof NonUniqueObjectException || e.getCause() instanceof ConstraintViolationException) {
+				log.debug("Document [{}] cannot be created because of a constraint violation", dataServicesDocument.getMetadata().getDocRef(), e);
+				throw new IntegrityException(ExceptionKeys.DOCUMENT_INTEGRITY_ERROR_KEY, ExceptionMessages.DOCUMENT_ID_IN_USE_MESSAGE.formatted(documentEntity.getId()), e);
+			}
+			throw e;
+		}
 		log.trace("Document [{}] has been stored in database in [{}] ms", dataServicesDocument.getMetadata().getDocRef(), stopWatch.getTime());
 	}
 
@@ -120,6 +139,10 @@ import lombok.extern.slf4j.Slf4j;
 		Optional<DataServicesDocument> document = loadDocumentEntity(documentReference).map(this::documentAfterRepositoryLoad);
 		log.trace("Document [{}] has been loaded from database in [{}] ms", documentReference, stopWatch.getTime());
 		return document;
+	}
+
+	@Override public boolean existsByDocumentReference(@NonNull DocumentReference documentReference) {
+		return documentJpaRepository.existsByIdAndModelName(documentReference.getDocumentId(), documentReference.getDocumentModelName());
 	}
 
 	@Override public @NonNull List<DocumentReference> findAllDocRefsForModel(@NonNull String modelId) {

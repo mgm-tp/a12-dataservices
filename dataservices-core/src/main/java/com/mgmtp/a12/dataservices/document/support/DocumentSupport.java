@@ -66,6 +66,7 @@ import tools.jackson.databind.JsonNode;
 	 *
 	 * @param documentModelName The document model name.
 	 * @param jsonDocument The JSON document to be converted.
+	 * @param documentReference The document reference for improved error messages.
 	 * @return The converted {@link DocumentV2} instance.
 	 * @throws DataServicesDocumentProblemReporterException if the document cannot be deserialized.
 	 */

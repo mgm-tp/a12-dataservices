@@ -37,6 +37,7 @@ import org.springframework.stereotype.Component;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.query.LinkAware;
 import com.mgmtp.a12.dataservices.query.QueryContext;
+import com.mgmtp.a12.dataservices.query.constraint.matching.HasOperator;
 import com.mgmtp.a12.dataservices.query.validation.ValidationItem;
 import com.mgmtp.a12.dataservices.model.internal.DefaultModelTypeService;
 import com.mgmtp.a12.dataservices.relationship.internal.RelationshipUtils;
@@ -73,7 +74,10 @@ import lombok.RequiredArgsConstructor;
 				} else {
 					validateLinkConstraints(linkAware, rm, path, result);
 					result.addResult(validateRole(linkAware.getTargetRole(), context.getEnrichments().getTargetDocumentModel(linkAware), rm, path));
-					result.addResult(validateMaxDepth(linkAware.getMaxDepth(), rm, path));
+					// The has operator is not recursive and ignores maxDepth; every other LinkAware is validated.
+					if (!(linkAware instanceof HasOperator)) {
+						result.addResult(validateMaxDepth(linkAware.getMaxDepth(), rm, path));
+					}
 				}
 			}
 		}

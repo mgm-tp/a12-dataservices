@@ -32,6 +32,7 @@
 package com.mgmtp.a12.dataservices.attachment;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -190,10 +191,9 @@ public class AttachmentHeaderServiceTT extends AbstractAttachmentTT {
 		assertAnnotation(header, ANNOTATION_2);
 
 		// Update annotation list
-		List<AttachmentAnnotation> updatedAnnotations = header.getAnnotations();
+		List<AttachmentAnnotation> updatedAnnotations = new ArrayList<>(header.getAnnotations());
 		updatedAnnotations.add(ANNOTATION_3);
-		header.setAnnotations(updatedAnnotations);
-		attachmentHeaderService.create(header);
+		attachmentHeaderService.replaceAnnotations(ATTACHMENT_ID_2, updatedAnnotations);
 
 		// Check updated attachment header
 		optionalHeader = attachmentHeaderService.load(ATTACHMENT_ID_2);
@@ -218,10 +218,9 @@ public class AttachmentHeaderServiceTT extends AbstractAttachmentTT {
 		assertAnnotation(header, ANNOTATION_2);
 
 		// Delete annotation
-		List<AttachmentAnnotation> annotations = header.getAnnotations();
+		List<AttachmentAnnotation> annotations = new ArrayList<>(header.getAnnotations());
 		annotations.remove(ANNOTATION_1);
-		header.setAnnotations(annotations);
-		attachmentHeaderService.create(header);
+		attachmentHeaderService.replaceAnnotations(ATTACHMENT_ID_2, annotations);
 
 		// Check deletion of annotation
 		optionalHeader = attachmentHeaderService.load(ATTACHMENT_ID_2);

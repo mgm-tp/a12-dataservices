@@ -34,6 +34,7 @@ package com.mgmtp.a12.dataservices.relationship.operation;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -50,6 +51,7 @@ import com.mgmtp.a12.dataservices.relationship.operation.internal.DeleteLinkOper
 import com.mgmtp.a12.dataservices.relationship.persistence.RelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
+import com.mgmtp.a12.dataservices.relationship.spec.RelationshipRoleSpec;
 import com.mgmtp.a12.dataservices.rpc.RpcException;
 
 public class DeleteLinkOperationIT extends AbstractListITBase {
@@ -188,6 +190,72 @@ public class DeleteLinkOperationIT extends AbstractListITBase {
 		}
 	}
 
+	@Test(description = "Should fail with a validation error that names the link descriptor and keep the link when only the link id is given")
+	public void shouldFailWithValidationErrorWhenOnlyLinkIdGiven() {
+		RelationshipLinkSpec relationshipLinkSpec = RelationshipLinkSpec.builder().id(contract2Partner2Link).build();
+
+		try {
+			deleteLinkOperation.rpc(relationshipLinkSpec);
+			Assert.fail("Exception was expected to be thrown");
+		} catch (RpcException e) {
+			LocalizedEntry shortMessage = e.getOperationError().getShortMessage();
+			LocalizedEntry longMessage = e.getOperationError().getLongMessage();
+			Assert.assertEquals(shortMessage.getKey(), "error.link_validation.title");
+			Assert.assertEquals(shortMessage.getDefaultMessage(), "Missing Link Descriptor");
+			Assert.assertEquals(longMessage.getKey(), "error.link_validation.description");
+			Assert.assertEquals(longMessage.getDefaultMessage(), "The link descriptor is required.");
+		}
+
+		checkIfEntityExists(contractDocRef2, partnerDocRef1, true);
+	}
+
+	@DataProvider
+	public Object[][] provideIncompleteLinkRefs() {
+		LinkDescriptor withoutRelationshipModel = createLinkDescriptor(RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL,
+			RoleConstants.CONTRACT_ROLE, contractDocRef2, RoleConstants.PARTNER_ROLE, partnerDocRef1);
+		withoutRelationshipModel.setRelationshipModel(null);
+
+		LinkDescriptor withoutEntities = new LinkDescriptor();
+		withoutEntities.setRelationshipModel(RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL);
+
+		LinkDescriptor withOneEntity = new LinkDescriptor();
+		withOneEntity.setRelationshipModel(RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL);
+		withOneEntity.setEntities(List.of(new RelationshipRoleSpec(RoleConstants.CONTRACT_ROLE, contractDocRef2)));
+
+		return new Object[][] {
+			{ "relationship model", linkRefWithId(withoutRelationshipModel), "Wrong Relationship Model" },
+			{ "entities", linkRefWithId(withoutEntities), "Link Characteristics Count" },
+			{ "target entity", linkRefWithId(withOneEntity), "Link Characteristics Count" },
+			{ "role name", linkRefWithId(linkDescriptorWithTargetRole(null, partnerDocRef1)), "Invalid Link Entity Role" },
+			{ "role docRef", linkRefWithId(linkDescriptorWithTargetRole(RoleConstants.PARTNER_ROLE, null)), "Invalid Link Entity DocRef" }
+		};
+	}
+
+	@Test(dataProvider = "provideIncompleteLinkRefs",
+		description = "Should fail with a validation error instead of a NullPointerException and keep the link when a part of the link reference is missing")
+	public void shouldFailWithValidationErrorWhenPartOfLinkRefMissing(String missingPart, RelationshipLinkSpec relationshipLinkSpec, String expectedTitle) {
+		try {
+			deleteLinkOperation.rpc(relationshipLinkSpec);
+			Assert.fail("Exception was expected to be thrown when the " + missingPart + " is missing");
+		} catch (RpcException e) {
+			Assert.assertEquals(e.getOperationError().getShortMessage().getDefaultMessage(), expectedTitle);
+		}
+
+		checkIfEntityExists(contractDocRef2, partnerDocRef1, true);
+	}
+
+	private RelationshipLinkSpec linkRefWithId(LinkDescriptor linkDescriptor) {
+		return RelationshipLinkSpec.builder().linkDescriptor(linkDescriptor).id(contract2Partner2Link).build();
+	}
+
+	private LinkDescriptor linkDescriptorWithTargetRole(String role, DocumentReference docRef) {
+		RelationshipRoleSpec targetRole = new RelationshipRoleSpec();
+		targetRole.setRole(role);
+		targetRole.setDocRef(docRef);
+		return new LinkDescriptor(RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL,
+			new RelationshipRoleSpec(RoleConstants.CONTRACT_ROLE, contractDocRef2), targetRole);
+	}
+
 	protected RelationshipLinkSpec createDeleteLinkParameter(DocumentReference contractDocRef, DocumentReference partnerDocRef) {
 		List<? extends RelationshipLink> byEntities =
 			relationshipLinkRepository.findByRelationshipModelNameAndSourceAndTarget(
@@ -196,7 +264,7 @@ public class DeleteLinkOperationIT extends AbstractListITBase {
 				contractDocRef,
 				RoleConstants.PARTNER_ROLE,
 				partnerDocRef,
-				OffsetBasedPageRequest.unpaged()
+				OffsetBasedPageRequest.firstPage(100, Sort.unsorted())
 			).getContent();
 		LinkDescriptor linkDescriptor =
 			createLinkDescriptor(RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL, RoleConstants.CONTRACT_ROLE, contractDocRef,
@@ -211,7 +279,7 @@ public class DeleteLinkOperationIT extends AbstractListITBase {
 			contractDocRef,
 			RoleConstants.PARTNER_ROLE,
 			partnerDocRef,
-			OffsetBasedPageRequest.unpaged()
+			OffsetBasedPageRequest.firstPage(100, Sort.unsorted())
 		).getContent().size();
 
 		if (expectExists) {

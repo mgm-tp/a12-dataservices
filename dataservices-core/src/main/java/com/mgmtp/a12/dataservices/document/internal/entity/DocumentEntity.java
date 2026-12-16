@@ -33,11 +33,15 @@ package com.mgmtp.a12.dataservices.document.internal.entity;
 
 import java.io.Serializable;
 
+import org.springframework.data.domain.Persistable;
+
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import jakarta.validation.constraints.NotNull;
@@ -45,14 +49,16 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 /**
  * Contains all resources for document definition.
  */
 @Table(name = "DOCUMENT")
 @Data @NoArgsConstructor @AllArgsConstructor(access = AccessLevel.PRIVATE) @Builder(toBuilder = true)
-@Entity public class DocumentEntity implements Serializable {
+@Entity public class DocumentEntity implements Serializable, Persistable<String> {
 
 	@Id private String id;
 
@@ -60,8 +66,23 @@ import lombok.NoArgsConstructor;
 
 	@NotNull @Column(name = "content", columnDefinition = "clob") private String content;
 
+	// The Document Id is assigned, not generated, so Spring Data cannot detect a new entity from the id.
+	// Without this flag, `save` merges and overwrites a stored Document with the same Document Id.
+	@Transient @Getter(AccessLevel.NONE) @Setter(AccessLevel.NONE) private boolean persisted;
+
 	@Transient public DocumentReference getDocRef() {
 		return new DocumentReference(getModelName(), getId());
+	}
+
+	/**
+	 * Returns `true` until the entity is stored or loaded, so that Spring Data `save` runs `persist` and not `merge`.
+	 */
+	@Override public boolean isNew() {
+		return !persisted;
+	}
+
+	@PostLoad @PostPersist void markPersisted() {
+		persisted = true;
 	}
 
 	@Override public boolean equals(final Object obj) {

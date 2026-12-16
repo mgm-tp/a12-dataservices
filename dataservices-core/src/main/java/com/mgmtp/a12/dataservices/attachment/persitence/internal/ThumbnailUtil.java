@@ -46,6 +46,7 @@ import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 import org.springframework.util.MimeTypeUtils;
 
+import com.mgmtp.a12.dataservices.attachment.AttachmentHeader;
 import com.mgmtp.a12.dataservices.attachment.AttachmentService;
 import com.mgmtp.a12.dataservices.attachment.AttachmentThumbnailUrl;
 import com.mgmtp.a12.dataservices.attachment.AttachmentUrl;
@@ -83,17 +84,16 @@ import net.coobird.thumbnailator.Thumbnails;
 	}
 
 	public AttachmentThumbnailUrl getThumbnailUrl(@NonNull AttachmentHeaderEntity attachmentHeader) {
-		AttachmentThumbnailUrl.AttachmentThumbnailUrlBuilder attachmentThumbnailUrlBuilder = AttachmentThumbnailUrl.builder();
+		AttachmentHeader header = attachmentMapper.toAttachmentHeaderWithoutCollections(attachmentHeader);
 
-		attachmentThumbnailUrlBuilder.bigThumbnailUrl(attachmentService.findThumbnailUrl(attachmentMapper.toAttachmentHeader(attachmentHeader), ThumbnailType.BIG)
-			.map(AttachmentUrl::getLocation)
-			.orElse(null));
-
-		attachmentThumbnailUrlBuilder.smallThumbnailUrl(attachmentService.findThumbnailUrl(attachmentMapper.toAttachmentHeader(attachmentHeader), ThumbnailType.SMALL)
-			.map(AttachmentUrl::getLocation)
-			.orElse(null));
-
-		return attachmentThumbnailUrlBuilder.build();
+		return AttachmentThumbnailUrl.builder()
+			.bigThumbnailUrl(attachmentService.findThumbnailUrl(header, ThumbnailType.BIG)
+				.map(AttachmentUrl::getLocation)
+				.orElse(null))
+			.smallThumbnailUrl(attachmentService.findThumbnailUrl(header, ThumbnailType.SMALL)
+				.map(AttachmentUrl::getLocation)
+				.orElse(null))
+			.build();
 	}
 
 	public static Optional<DataServicesThumbnail> convertToDSThumbnail(InputStream thumbnailContent, ThumbnailType type, int size,

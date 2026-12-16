@@ -48,8 +48,8 @@ import java.util.UUID;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class AttachmentHelper {
-	public static AttachmentHeader prepareAttachmentHeader(String filename, List<AttachmentAnnotation> annotations) {
-		return prepareAttachmentHeader(UUID.randomUUID().toString(), filename, annotations);
+	public static String generateNewAttachmentId() {
+		return UUID.randomUUID().toString();
 	}
 
 	public static AttachmentHeader prepareAttachmentHeader(String attachmentId, String filename, List<AttachmentAnnotation> annotations) {

@@ -36,6 +36,7 @@ import java.util.Set;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
@@ -43,6 +44,7 @@ import com.mgmtp.a12.dataservices.document.events.DocumentAfterCreateEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterDeleteEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterRepositoryLoadEvent;
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentAfterRepositoryCreateEvent;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.model.events.ModelAfterLoadEvent;
 import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterCreateEvent;
 import com.mgmtp.a12.dataservices.relationship.events.RelationshipLinkAfterDeleteEvent;
@@ -100,6 +102,25 @@ import lombok.NonNull;
 	RelationshipLink create(@NonNull LinkDescriptor linkDescriptor, @NonNull DocumentReference linkDocRef);
 
 	/**
+	 * Replaces the link document for an existing relationship link without changing the linked entities.
+	 *
+	 * This method is executed within a JPA transaction. Thus, if an error occurs during execution,
+	 * all changes are rolled back in the database.
+	 *
+	 * @param id the ID of the relationship link to update
+	 * @param linkDescriptor the descriptor for the link
+	 * @param linkDocument the new link document content; may be null if not applicable
+	 * @return the updated RelationshipLink
+	 * @event {@link ModelAfterLoadEvent}
+	 * @event {@link RelationshipLinkAfterUpdateEvent}
+	 */
+	RelationshipLink replaceLinkDocument(
+		@NonNull String id,
+		@NonNull LinkDescriptor linkDescriptor,
+		String linkDocument
+	);
+
+	/**
 	 * Updates an existing relationship link.
 	 *
 	 * This method is executed within a JPA transaction. Thus, if an error occurs during execution,
@@ -112,14 +133,22 @@ import lombok.NonNull;
 	 * @event {@link ModelAfterLoadEvent}
 	 * @event {@link RelationshipLinkAfterUpdateEvent}
 	 */
-	RelationshipLink update(
+	@Transactional
+	default RelationshipLink update(
 		@NonNull String id,
 		@NonNull LinkDescriptor linkDescriptor,
 		String linkDocument
-	);
+	) {
+		return replaceLinkDocument(id, linkDescriptor, linkDocument);
+	}
 
 	/**
 	 * Deletes a relationship link by its ID.
+	 *
+	 * Deleting an ID that no longer exists is a no-op. A link whose relationship model no longer exists is
+	 * still deleted - the model is only needed for the authorization check and for the after-delete event,
+	 * and without the delete such a link could never be removed through this API again. No
+	 * `RelationshipLinkAfterDeleteEvent` is published in that case.
 	 *
 	 * This method is executed within a JPA transaction. Thus, if an error occurs during execution,
 	 * all changes are rolled back in the database.
@@ -161,6 +190,19 @@ import lombok.NonNull;
 	RelationshipLink load(@NonNull String id) throws NotFoundException;
 
 	/**
+	 * Exchanges the endpoints of an existing relationship link by deleting the old link and creating a new one with the
+	 * specified descriptor, reusing the existing link document.
+	 *
+	 * @param linkDescriptor the descriptor for the new link
+	 * @param linkId the ID of the existing relationship link whose endpoints to exchange
+	 * @return the newly created RelationshipLink
+	 * @event {@link RelationshipLinkAfterCreateEvent}
+	 * @event {@link RelationshipLinkAfterDeleteEvent}
+	 * @event {@link ModelAfterLoadEvent}
+	 */
+	RelationshipLink exchangeLinkEndpoints(@NonNull LinkDescriptor linkDescriptor, @NonNull String linkId);
+
+	/**
 	 * Relinks an existing relationship link with a new descriptor.
 	 *
 	 * @param linkDescriptor the new descriptor for the link
@@ -170,7 +212,10 @@ import lombok.NonNull;
 	 * @event {@link RelationshipLinkAfterDeleteEvent}
 	 * @event {@link ModelAfterLoadEvent}
 	 */
-	RelationshipLink relink(@NonNull LinkDescriptor linkDescriptor, @NonNull String linkId);
+	@Transactional
+	default RelationshipLink relink(@NonNull LinkDescriptor linkDescriptor, @NonNull String linkId) {
+		return exchangeLinkEndpoints(linkDescriptor, linkId);
+	}
 
 	/**
 	 * Loads a page of relationship links.
@@ -187,10 +232,16 @@ import lombok.NonNull;
 	/**
 	 * Deletes relationship links by their role document references.
 	 *
+	 * All matching links are removed, in chunks, until none remain - there is no upper bound on the number
+	 * of links deleted. The operation is all-or-nothing: if any matching link survives its deletion attempt,
+	 * an {@link IntegrityException} is thrown instead of leaving that link behind, which rolls back the
+	 * enclosing transaction - including the document deletion that triggered the cascade.
+	 *
 	 * This method is executed within a JPA transaction. Thus, if an error occurs during execution,
 	 * all changes are rolled back in the database.
 	 *
 	 * @param documentReferences the collection of role document references whose associated links to delete
+	 * @throws IntegrityException if a matching link could not be deleted
 	 * @event {@link RelationshipLinkAfterDeleteEvent}
 	 * @event {@link ModelAfterLoadEvent}
 	 * @event {@link DocumentAfterDeleteEvent}

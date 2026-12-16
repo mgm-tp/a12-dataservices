@@ -33,6 +33,8 @@ package com.mgmtp.a12.dataservices.attachment;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
@@ -49,11 +51,16 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Attachments can be assigned to different entities, e.g. documents. This class represents a reference to such an entity.
  * Currently, only references to documents are supported.
+ * @param <T> The concrete {@link GenericReference} type represented by the reference.
  *
  */
 @Slf4j
 @Data @AllArgsConstructor(access = AccessLevel.PRIVATE) @NoArgsConstructor @Builder
 public class AttachmentReference<T extends GenericReference> {
+
+	private static final Map<AttachmentReferenceType, Constructor<? extends GenericReference>> REFERENCE_CONSTRUCTORS =
+		new ConcurrentHashMap<>();
+
 	private AttachmentReferenceType type;
 
 	@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type", include = JsonTypeInfo.As.EXTERNAL_PROPERTY)
@@ -73,13 +80,24 @@ public class AttachmentReference<T extends GenericReference> {
 		try {
 			return AttachmentReference.<T>builder()
 				.type(type)
-				.reference(((Constructor<T>) type.getTypeClass().getConstructor(String.class)).newInstance(ref))
+				.reference((T) referenceConstructor(type).newInstance(ref))
 				.build();
-		} catch (NoSuchMethodException | SecurityException | InstantiationException | IllegalAccessException | IllegalArgumentException |
+		} catch (SecurityException | InstantiationException | IllegalAccessException | IllegalArgumentException |
 		         InvocationTargetException e) {
 			throw new InvalidInputException(
 				"Could not initialise class of type %s => could not construct AttachmentReference.".formatted(type.getTypeClass().getCanonicalName()), e);
 		}
+	}
+
+	private static Constructor<? extends GenericReference> referenceConstructor(AttachmentReferenceType type) {
+		return REFERENCE_CONSTRUCTORS.computeIfAbsent(type, t -> {
+			try {
+				return t.getTypeClass().getConstructor(String.class);
+			} catch (NoSuchMethodException | SecurityException e) {
+				throw new InvalidInputException(
+					"Could not initialise class of type %s => could not construct AttachmentReference.".formatted(t.getTypeClass().getCanonicalName()), e);
+			}
+		});
 	}
 
 	/**

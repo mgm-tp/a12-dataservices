@@ -38,6 +38,7 @@ import java.util.Optional;
 import lombok.NonNull;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.mgmtp.a12.dataservices.attachment.AttachmentAnnotation;
 import com.mgmtp.a12.dataservices.attachment.AttachmentHeader;
 import com.mgmtp.a12.dataservices.attachment.AttachmentReference;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
@@ -51,12 +52,31 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 @OnlyForUsage public interface AttachmentHeaderService {
 
 	/**
-	 * Saves a new attachment header in the database.
+	 * Saves a new attachment header in the database. The header is inserted, never merged into a stored row.
 	 *
 	 * @param header The attachment header to persist; must not be null.
 	 * @return The created attachment header.
+	 * @throws com.mgmtp.a12.dataservices.exception.IntegrityException If the attachment id is already in use.
 	 */
 	@Transactional AttachmentHeader create(@NonNull AttachmentHeader header);
+
+	/**
+	 * Replaces all annotations of a stored attachment header. The annotations are the only mutable data of a header.
+	 *
+	 * @param attachmentId The attachment id; must not be null.
+	 * @param annotations The new annotations; must not be null. An empty list removes all annotations.
+	 * @return The attachment header with the new annotations.
+	 * @throws com.mgmtp.a12.dataservices.common.exception.NotFoundException If no header with this attachment id is stored.
+	 */
+	@Transactional AttachmentHeader replaceAnnotations(@NonNull String attachmentId, @NonNull List<AttachmentAnnotation> annotations);
+
+	/**
+	 * Checks whether an attachment header with the given attachment id is stored.
+	 *
+	 * @param attachmentId The attachment id
+	 * @return `true` if the attachment header is stored; `false` otherwise.
+	 */
+	@Transactional(readOnly = true) boolean exists(@NonNull String attachmentId);
 
 	/**
 	 * Delete an existing attachment header.
@@ -72,6 +92,29 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 	 * @return The attachment header as an {@link Optional}
 	 */
 	@Transactional(readOnly = true) Optional<AttachmentHeader> load(@NonNull String attachmentId);
+
+	/**
+	 * Load the attachment header of an existing attachment with its references. Annotations are not guaranteed to be
+	 * populated, so use this only where they do not matter. The default implementation delegates to {@link #load(String)};
+	 * override it for a cheaper query.
+	 *
+	 * @param attachmentId The attachment id
+	 * @return The attachment header as an {@link Optional}, with annotations not guaranteed to be populated
+	 */
+	@Transactional(readOnly = true) default Optional<AttachmentHeader> loadWithReferencesOnly(@NonNull String attachmentId) {
+		return load(attachmentId);
+	}
+
+	/**
+	 * Load the attachment header of an existing attachment without its `references` and `annotations` collections.
+	 * The default implementation falls back to {@link #load(String)}.
+	 *
+	 * @param attachmentId The attachment id
+	 * @return The attachment header as an {@link Optional}
+	 */
+	@Transactional(readOnly = true) default Optional<AttachmentHeader> loadWithoutCollections(@NonNull String attachmentId) {
+		return load(attachmentId);
+	}
 
 	/**
 	 * Load all attachment headers which are not assigned to any document and older than the given number of hours.

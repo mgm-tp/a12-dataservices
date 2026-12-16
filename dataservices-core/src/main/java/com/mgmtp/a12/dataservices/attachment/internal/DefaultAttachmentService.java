@@ -34,8 +34,6 @@ package com.mgmtp.a12.dataservices.attachment.internal;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-
-import org.apache.commons.io.IOUtils;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,6 +41,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.StopWatch;
 import org.htmlunit.util.MimeType;
@@ -73,15 +72,16 @@ import com.mgmtp.a12.dataservices.attachment.persitence.AttachmentPersistenceRes
 import com.mgmtp.a12.dataservices.attachment.persitence.IAttachmentRepository;
 import com.mgmtp.a12.dataservices.attachment.persitence.internal.ThumbnailUtil;
 import com.mgmtp.a12.dataservices.authorization.AttachmentPermissionEvaluator;
-import com.mgmtp.a12.dataservices.common.content.ContentTypeDetector;
 import com.mgmtp.a12.dataservices.authorization.AuthConstants;
 import com.mgmtp.a12.dataservices.authorization.ModelPermissionEvaluator;
+import com.mgmtp.a12.dataservices.common.content.ContentTypeDetector;
 import com.mgmtp.a12.dataservices.common.exception.BaseException;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.common.exception.UnexpectedException;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.persistence.IDocumentRepository;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.internal.DocumentationDiagram;
 import com.mgmtp.a12.dataservices.query.QueryPage;
 import com.mgmtp.a12.dataservices.query.QueryService;
@@ -93,8 +93,10 @@ import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.ATTACHMENT_INTEGRITY_ERROR_KEY;
 import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.ATTACHMENT_NOT_FOUND_ERROR_KEY;
 import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.ATTACHMENT_THUMBNAIL_CONVERSION_ERROR_KEY;
+import static com.mgmtp.a12.dataservices.exception.ExceptionMessages.ATTACHMENT_ID_IN_USE_MESSAGE;
 
 @DocumentationDiagram
 @RequiredArgsConstructor
@@ -113,14 +115,38 @@ public class DefaultAttachmentService implements AttachmentService {
 	private final QueryService queryService;
 	private final ContentTypeDetector contentTypeDetector;
 
-	@Override
-	public AttachmentHeader createAttachment(@NonNull InputStream is, @NonNull String filename, @NonNull String documentModelName, @NonNull String pathToField,
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @deprecated Please use {@link #createAttachment(String, InputStream, String, String, String, List<AttachmentAnnotation>)} instead.
+	 */
+	@Deprecated(since = "39.1.2")
+	@Override public AttachmentHeader createAttachment(@NonNull InputStream is, @NonNull String filename, @NonNull String documentModelName,
+		@NonNull String pathToField,
 		@NonNull List<AttachmentAnnotation> annotations) {
-		AttachmentHeader attachmentHeader = AttachmentHelper.prepareAttachmentHeader(filename, annotations);
-		return internalCreateAttachment(attachmentHeader, is, documentModelName);
+		return createAttachment(null, is, filename, documentModelName, pathToField, annotations);
+	}
+
+	@Override
+	public AttachmentHeader createAttachment(String attachmentId, @NonNull InputStream is, @NonNull String filename, @NonNull String documentModelName,
+		@NonNull String pathToField, @NonNull List<AttachmentAnnotation> annotations) {
+		AttachmentHeader attachmentHeader = AttachmentHelper.prepareAttachmentHeader(null, filename, annotations);
+		if (attachmentId == null) {
+			attachmentHeader.setAttachmentId(AttachmentHelper.generateNewAttachmentId());
+		} else {
+			attachmentHeader.setAttachmentId(attachmentId);
+			attachmentPermissionEvaluator.checkIdProvisioningPermission(attachmentHeader);
+			if (attachmentHeaderService.exists(attachmentId)) {
+				throw new IntegrityException(ATTACHMENT_INTEGRITY_ERROR_KEY, ATTACHMENT_ID_IN_USE_MESSAGE.formatted(attachmentId));
+			}
+		}
+		modelPermissionEvaluator.checkModelReadPermission(documentModelName);
+		TypeOfTheContent typeOfTheContent = AttachmentHelper.classifyAttachmentType(documentModelName, dataServicesCoreProperties);
+		return internalCreateAttachment(attachmentHeader, is, typeOfTheContent);
 	}
 
 	// TODO A12S-6792: Shouldn't we remove the whole SME Workspace support from core?
+
 	/**
 	 * Creates a new attachment with the given ID, input stream, filename, and annotations.
 	 * The content of the attachment will be treated as secured. This method is only to support SME Workpace handling.
@@ -134,12 +160,11 @@ public class DefaultAttachmentService implements AttachmentService {
 	 */
 	public AttachmentHeader createSecuredAttachment(@NonNull String attachmentId, @NonNull InputStream is, @NonNull String filename,
 		@NonNull List<AttachmentAnnotation> annotations) {
-		AttachmentHeader attachmentHeader = AttachmentHelper.prepareAttachmentHeader(attachmentId, filename, annotations);
-		return internalCreateAttachment(attachmentHeader, is, TypeOfTheContent.ATTACHMENT_SECURED);
+		return internalCreateAttachment(AttachmentHelper.prepareAttachmentHeader(attachmentId, filename, annotations), is, TypeOfTheContent.ATTACHMENT_SECURED);
 	}
 
 	@Override public Optional<AttachmentUrl> findThumbnailUrl(@NonNull String attachmentId, @NonNull ThumbnailType type) {
-		return attachmentHeaderService.load(attachmentId)
+		return attachmentHeaderService.loadWithoutCollections(attachmentId)
 			.flatMap(header -> findThumbnailUrl(header, type));
 	}
 
@@ -157,7 +182,7 @@ public class DefaultAttachmentService implements AttachmentService {
 	@Override public Optional<AttachmentUrl> findAttachmentUrl(@NonNull String attachmentId, @NonNull DocumentReference documentReference) {
 		checkPermissionsForLoadAttachment(documentReference, attachmentId);
 
-		return attachmentHeaderService.load(attachmentId)
+		return attachmentHeaderService.loadWithReferencesOnly(attachmentId)
 			.filter(ah -> matchDocument(AttachmentReference.fromDocRef(documentReference), ah))
 			.flatMap(attachmentHeader -> attachmentRepository.findUrl(attachmentHeader.getAttachmentId(),
 				attachmentHeader.getFilename(), attachmentHeader.getTypeOfTheContent()));
@@ -182,10 +207,11 @@ public class DefaultAttachmentService implements AttachmentService {
 		}
 	}
 
-	private static void saveContentInputStreamIntoMemory(DataServicesAttachment attachment) {
+	private static byte[] saveContentInputStreamIntoMemory(DataServicesAttachment attachment) {
 		try (InputStream inputStream = attachment.getContent().get()) {
 			byte[] buffer = IOUtils.toByteArray(inputStream);
 			attachment.setContent(() -> new ByteArrayInputStream(buffer));
+			return buffer;
 		} catch (IOException e) {
 			throw new UnexpectedException("Error during handle attachment saving", e);
 		}
@@ -211,7 +237,9 @@ public class DefaultAttachmentService implements AttachmentService {
 	}
 
 	@NonNull private static <T> T logAndReturn(T attachmentUrl, String message, String attachmentId, ThumbnailType type, StopWatch stopWatch) {
-		log.debug("Thumbnail url of type [{}] %s in [{}] ms".formatted(message), type, attachmentId, stopWatch.getTime());
+		if (log.isDebugEnabled()) {
+			log.debug("Thumbnail url of type [{}] %s in [{}] ms".formatted(message), type, attachmentId, stopWatch.getTime());
+		}
 		return attachmentUrl;
 	}
 
@@ -221,21 +249,18 @@ public class DefaultAttachmentService implements AttachmentService {
 	}
 
 	private void checkPermissionsForLoadAttachment(DocumentReference documentReference, String attachmentId) {
+		modelPermissionEvaluator.checkModelReadPermission(documentReference.getDocumentModelName());
 
-		documentRepositories.stream()
-			.map(dr -> dr.findByDocumentReference(documentReference))
-			.flatMap(Optional::stream)
-			.findAny()
-			.ifPresentOrElse(doc -> {
-					modelPermissionEvaluator.checkModelReadPermission(doc.getMetadata().getDocRef().getDocumentModelName());
-					QueryPage<Object> queryResult = queryService.query(DocumentUtils.buildQueryLoadDocRefOnly(doc.getMetadata().getDocRef()), null);
-					if (CollectionUtils.isEmpty(queryResult.getContent())) {
-						throw new AccessDeniedException(AuthConstants.ACCESS_DENIED);
-					}
-				},
-				() -> {
-					throw new NotFoundException(ATTACHMENT_NOT_FOUND_ERROR_KEY, "No URL from attachmentId %s could be found.".formatted(attachmentId));
-				});
+		QueryPage<Object> queryResult = queryService.query(DocumentUtils.buildQueryLoadDocRefOnly(documentReference), null);
+		if (CollectionUtils.isNotEmpty(queryResult.getContent())) {
+			return;
+		}
+
+		// Empty result means the document either does not exist or is not visible for the current user. Only this error path pays for the existence check.
+		if (documentRepositories.stream().noneMatch(dr -> dr.existsByDocumentReference(documentReference))) {
+			throw new NotFoundException(ATTACHMENT_NOT_FOUND_ERROR_KEY, "No URL from attachmentId %s could be found.".formatted(attachmentId));
+		}
+		throw new AccessDeniedException(AuthConstants.ACCESS_DENIED);
 	}
 
 	private void handleThumbnails(DataServicesAttachment attachment, String contentType) {
@@ -322,19 +347,9 @@ public class DefaultAttachmentService implements AttachmentService {
 	}
 
 	private Optional<AttachmentUrl> getThumbnailFromHeader(@NotNull AttachmentHeader header, @NotNull ThumbnailType type, StopWatch stopWatch) {
-		if (hasThumbnailOfType(type, header)) {
-			String thumbnailId = type == ThumbnailType.BIG ? header.getThumbnailBigId() : header.getThumbnailSmallId();
-			return logAndReturn(attachmentRepository.findUrl(thumbnailId, thumbnailId, TypeOfTheContent.ATTACHMENT_THUMBNAIL),
-				"for attachment [{}] loaded in", header.getAttachmentId(), type, stopWatch);
-		} else {
-			return Optional.empty();
-		}
-	}
-
-	private AttachmentHeader internalCreateAttachment(@NonNull AttachmentHeader attachmentHeader, @NonNull InputStream is, @NonNull String documentModelName) {
-		modelPermissionEvaluator.checkModelReadPermission(documentModelName);
-		TypeOfTheContent typeOfTheContent = AttachmentHelper.classifyAttachmentType(documentModelName, dataServicesCoreProperties);
-		return internalCreateAttachment(attachmentHeader, is, typeOfTheContent);
+		String thumbnailId = type == ThumbnailType.BIG ? header.getThumbnailBigId() : header.getThumbnailSmallId();
+		return logAndReturn(attachmentRepository.findUrl(thumbnailId, thumbnailId, TypeOfTheContent.ATTACHMENT_THUMBNAIL),
+			"for attachment [{}] loaded in", header.getAttachmentId(), type, stopWatch);
 	}
 
 	private AttachmentHeader internalCreateAttachment(@NonNull AttachmentHeader attachmentHeader, @NonNull InputStream is,
@@ -345,15 +360,16 @@ public class DefaultAttachmentService implements AttachmentService {
 		AttachmentBeforeCreateEvent beforeCreateEvent = beforeCreate(attachmentHeader, is);
 		DataServicesAttachment attachment = beforeCreateEvent.getAttachment();
 
-		if (dataServicesCoreProperties.getAttachments().getThumbnail().getPreview().isEnabled()) {
-			saveContentInputStreamIntoMemory(attachment);
-		}
+		// Thumbnail generation reads the content again after the create, so it is kept in memory. MIME type probing reuses the same buffer.
+		final byte[] bufferedContent = dataServicesCoreProperties.getAttachments().getThumbnail().getPreview().isEnabled()
+			? saveContentInputStreamIntoMemory(attachment)
+			: null;
 
 		try (InputStream contentStream = attachment.getContent().get()) {
 			final String mimeType;
 			final InputStream streamForCreate;
 			if (dataServicesCoreProperties.getAttachments().getMimeType().getProbeMimeType().isEnabled()) {
-				byte[] bytes = IOUtils.toByteArray(contentStream);
+				byte[] bytes = bufferedContent != null ? bufferedContent : IOUtils.toByteArray(contentStream);
 				mimeType = contentTypeDetector.probeContentType(new ByteArrayInputStream(bytes), attachmentHeader.getFilename());
 				streamForCreate = new ByteArrayInputStream(bytes);
 			} else {

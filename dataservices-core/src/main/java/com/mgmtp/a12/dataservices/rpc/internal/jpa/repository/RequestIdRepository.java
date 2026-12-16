@@ -62,7 +62,7 @@ public interface RequestIdRepository extends JpaRepository<RequestIdEntity, Stri
 	/**
 	 * Get all table entries that were created before passed instant in time.
 	 *
-	 * @param treshold the instant in time before which entries should be returned
+	 * @param threshold the instant in time before which entries should be returned
 	 * @return the list of table entries
 	 */
 	List<RequestIdEntity> findByTimestampBefore(Instant threshold);

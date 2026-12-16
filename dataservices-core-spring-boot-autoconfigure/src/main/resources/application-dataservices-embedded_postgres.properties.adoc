@@ -11,6 +11,9 @@ Set `spring.datasources.dataservices.embedded-postgres.override-working-director
 
 IMPORTANT: This embedded Postgres profile should be used only for development or testing purposes. Persistent data might be lost after restarting the server.
 
+The datasource of the embedded Postgres is wrapped in a HikariCP connection pool, so transactions reuse open connections instead of opening a new one each.
+The pool is closed before the embedded Postgres is stopped. Its defaults are the HikariCP ones and can be adjusted with the `spring.datasources.dataservices.embedded-postgres.pool.*` properties.
+
 NOTE: When using JDBC job store (the default, `spring.quartz.job-store-type=jdbc`), the Quartz
 `org.quartz.jobStore.driverDelegateClass` is automatically set to `org.quartz.impl.jdbcjobstore.PostgreSQLDelegate`
 by the DataServices Quartz autoconfiguration. No manual configuration is required.
@@ -24,6 +27,11 @@ spring.datasources.dataservices.embedded-postgres.port=5434
 spring.datasources.dataservices.embedded-postgres.connect-config.autosave=always
 spring.datasources.dataservices.embedded-postgres.locale-c-type=en_US.UTF-8
 spring.datasources.dataservices.embedded-postgres.override-working-directory=file:./postgres-bin
+spring.datasources.dataservices.embedded-postgres.pool.maximum-pool-size=10
+spring.datasources.dataservices.embedded-postgres.pool.minimum-idle=-1
+spring.datasources.dataservices.embedded-postgres.pool.connection-timeout=30s
+spring.datasources.dataservices.embedded-postgres.pool.idle-timeout=10m
+spring.datasources.dataservices.embedded-postgres.pool.max-lifetime=30m
 ----
 
 For more `connect-config` configuration, please refer to `org.postgresql.PGProperty` or the Postgres official documentation.

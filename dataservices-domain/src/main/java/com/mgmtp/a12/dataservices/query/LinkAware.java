@@ -84,6 +84,7 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 
 	/**
 	 * Retrieves the maximum recursion depth for self-referencing links within the relationship model.
+	 * Only evaluated for links of a projection; the `has` operator is not recursive and ignores this value.
 	 *
 	 * @return the maximum depth as an Integer, or null if there is no constraint on recursion depth
 	 */

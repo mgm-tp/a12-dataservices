@@ -1,23 +1,23 @@
 [versions]
 # @pin upgrade just manually
-a12BaseVersion = "30.1.1"
+a12BaseVersion = "30.1.2"
 # @pin upgrade just manually
-a12KernelVersion = "31.3.1"
+a12KernelVersion = "31.3.2"
 # @pin upgrade just manually
-a12RmcVersion = "1.0.1"
+a12RmcVersion = "1.1.0"
 # @pin upgrade just manually
-a12UtilsConnectorVersion = "9.0.4"
+a12UtilsConnectorVersion = "9.0.5"
 # @pin upgrade just manually
-a12UaaVersion = "10.1.1"
+a12UaaVersion = "10.2.0"
 # @pin upgrade just manually
-a12WcfVersion = "1.2.1"
+a12WcfVersion = "1.3.1"
 apacheHttpVersion = "4.5.14"
 apacheJMeterVersion = "5.6.3"
 archunitVersion = "1.4.2"
 asciidoctorPluginVersion = "4.0.5"
 asciidoctorjVersion = "3.0.1"
 batikVersion = "1.19"
-bouncyCastleVersion = "1.84"
+bouncyCastleVersion = "1.86"
 com-github-victools = "5.0.0"
 commonsIoVersion = "2.22.0"
 devtoolsVersion = "9.0.0"
@@ -34,7 +34,7 @@ htmlSanityCheckVersion = "1.1.6"
 httpCore5Version = "5.4.3"
 infinispanVersion = "16.2.1"
 ivyVersion = "2.6.0"
-jackson2Version = "2.22.4"
+jackson2Version = "2.23.0"
 jacksonVersion = "3.2.4"
 javaParserVersion = "3.28.2"
 jmhCore = "1.37"
@@ -56,17 +56,17 @@ slf4jVersion = "2.0.18"
 sonarQubePluginVersion = "5.1.0.4882"
 spotlessPluginVersion = "8.8.0"
 # @pin upgrade just manually
-springBootVersion = "4.1.1"
+springBootVersion = "4.1.2"
 # @pin upgrade just manually
-springDataVersion = "4.1.1"
+springDataVersion = "4.1.2"
 # @pin upgrade just manually
-springSecurityVersion = "7.1.1"
+springSecurityVersion = "7.1.2"
 # @pin upgrade just manually
-springVersion = "7.0.9"
+springVersion = "7.0.10"
 sshPluginVersion = "2.12.0"
 testngVersion = "7.12.0"
 tikaVersion = "3.3.1"
-thirdPartyNoticesPlugin = "0.2.12"
+thirdPartyNoticesPlugin = "0.2.30"
 twelvemonkeysVersion = "3.14.0"
 verPluginVersion = "0.54.0"
 xmlunitVersion = "2.12.0"
@@ -94,6 +94,8 @@ batikRasterizerExt = { module = "org.apache.xmlgraphics:batik-rasterizer-ext", v
 batikSvgGen = { module = "org.apache.xmlgraphics:batik-svggen", version.ref = "batikVersion" }
 batikTranscoder = { module = "org.apache.xmlgraphics:batik-transcoder", version.ref = "batikVersion" }
 bouncyCastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncyCastleVersion" }
+# transitive only; listed to constrain the version via the root platform
+bouncyCastlePkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncyCastleVersion" }
 byteBuddy = "net.bytebuddy:byte-buddy:1.18.11"
 commonsCollections4 = "org.apache.commons:commons-collections4:4.5.0"
 # @keep this plugin as it'sused by gradle plugins
@@ -171,13 +173,8 @@ jwsApi = "jakarta.jws:jakarta.jws-api:3.0.0"
 # @keep this because of it's used in the oss version
 kernelBom = { module = "com.mgmtp.a12.kernel:kernel-bom", version.ref = "a12KernelVersion" }
 kernelConversion = { module = "com.mgmtp.a12.kernel:kernel-conversion-java", version.ref = "a12KernelVersion" }
-kernelCoreToolApi = { module = "com.mgmtp.a12.kernel:kernel-core-tool-api", version.ref = "a12KernelVersion" }
-kernelDocumentApi = { module = "com.mgmtp.a12.kernel:kernel-md-document-api", version.ref = "a12KernelVersion" }
-kernelDocumentService = { module = "com.mgmtp.a12.kernel:kernel-md-document-service", version.ref = "a12KernelVersion" }
 kernelMdDocumentV2 = { module = "com.mgmtp.a12.kernel:kernel-md-document-v2", version.ref = "a12KernelVersion" }
 kernelMdFacade = { module = "com.mgmtp.a12.kernel:kernel-md-facade", version.ref = "a12KernelVersion" }
-kernelMdModel = { module = "com.mgmtp.a12.kernel:kernel-md-model", version.ref = "a12KernelVersion" }
-kernelMdModelApi = { module = "com.mgmtp.a12.kernel:kernel-md-model-api", version.ref = "a12KernelVersion" }
 kernelRuntime = { module = "com.mgmtp.a12.kernel:kernel-core-runtime-31-3", version.ref = "a12KernelVersion" }
 # @pin upgrade just manually
 liquibaseCore = "org.liquibase:liquibase-core:4.33.0"
@@ -353,7 +350,7 @@ dockerComposePlugin = { id = "com.avast.gradle.docker-compose", version.ref = "d
 dockerRemoteApiPlugin = { id = "com.bmuschko.docker-remote-api", version.ref = "dockerRemoteApiVersion" }
 dsAnsible = "com.mgmtp.a12.dataservices.gradle.internal.ansible:2.0.0"
 dsAppserver = "com.mgmtp.a12.dataservices.gradle.internal.appserver:2.1.0"
-dsAtlas = "com.mgmtp.a12.dataservices.gradle.internal.atlas:2.0.7"
+dsAtlas = "com.mgmtp.a12.dataservices.gradle.internal.atlas:2.0.8"
 dsBitbucket = "com.mgmtp.a12.dataservices.gradle.internal.bitbucket:2.0.0"
 dsCodechecks = "com.mgmtp.a12.dataservices.gradle.internal.codechecks:2.0.1"
 dsCompose = "com.mgmtp.a12.dataservices.gradle.internal.compose:2.2.0"
@@ -363,10 +360,10 @@ dsDocumentation = "com.mgmtp.a12.dataservices.gradle.internal.documentation:2.0.
 dsIntegration = "com.mgmtp.a12.dataservices.gradle.internal.test.integration:3.0.1"
 dsJava = "com.mgmtp.a12.dataservices.gradle.internal.java:4.0.1"
 dsJira = "com.mgmtp.a12.dataservices.gradle.internal.jira:2.0.1"
-dsK8s = "com.mgmtp.a12.dataservices.gradle.internal.k8s:2.3.2"
-dsPerformance = "com.mgmtp.a12.dataservices.gradle.internal.performance:2.3.1"
+dsK8s = "com.mgmtp.a12.dataservices.gradle.internal.k8s:2.3.4"
+dsPerformance = "com.mgmtp.a12.dataservices.gradle.internal.performance:2.3.4"
 dsPublishing = "com.mgmtp.a12.dataservices.gradle.internal.publishing:2.0.1"
-dsQftest = "com.mgmtp.a12.dataservices.gradle.internal.qftest:2.0.1"
+dsQftest = "com.mgmtp.a12.dataservices.gradle.internal.qftest:2.1.0"
 dsRevapi = "com.mgmtp.a12.dataservices.gradle.internal.revapi:2.0.1"
 dsSpringboot = "com.mgmtp.a12.dataservices.gradle.internal.springboot:4.0.0"
 dsTestReport = "com.mgmtp.a12.dataservices.gradle.internal.test.report:2.0.0"

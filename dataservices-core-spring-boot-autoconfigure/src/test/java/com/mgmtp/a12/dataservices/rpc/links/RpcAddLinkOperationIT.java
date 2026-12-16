@@ -44,7 +44,9 @@ import com.mgmtp.a12.dataservices.LinkTestUtils;
 import com.mgmtp.a12.dataservices.constants.PathConstants;
 import com.mgmtp.a12.dataservices.constants.RelationshipModelConstants;
 import com.mgmtp.a12.dataservices.constants.RelationshipModelConstants.RoleConstants;
+import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.DefaultRelationshipLinkRepository;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.entity.RelationshipLinkEntity;
@@ -209,6 +211,33 @@ public class RpcAddLinkOperationIT extends AbstractLinkIT {
 		OperationError expectedError = createErrorTemplate(ExceptionKeys.RELATIONSHIP_LINK_ADD_DOCUMENT_NOT_FOUND_ERROR_KEY, "Missing Link Documents",
 			"Requested document for link ContractCoInsuredPartner in role Contract is missing: Contract/-88888888", "");
 		assertExceptions(expectedError, operationError);
+	}
+
+	@Test(description = "Should fail with the Document Id message and create no link when the Document Id of the Link Document is in use")
+	public void shouldFailAddLinkWhenLinkDocumentIdIsInUse() throws Exception {
+		// Given
+		String storedBefore = documentFunctions.convertDocumentToJson(documentService.load(partner1DocRef).orElseThrow());
+		String request = """
+			[{"jsonrpc":"2.0","id":"addLink","method":"ADD_LINK","params":{
+				"linkDescriptor":{"relationshipModel":"%s","entities":[{"role":"%s","docRef":"%s"},{"role":"%s","docRef":"%s"}]},
+				"linkDocument":{"CoInsuredRoot":{"Name":"Co Insured"}}
+			}}]
+			""".formatted(RelationshipModelConstants.CONTRACT_COINSURED_BUSINESS_PARTNER_MODEL, RoleConstants.PARTNER_ROLE, partner2DocRef,
+			RoleConstants.CONTRACT_ROLE, contract1DocRef);
+		fixedDocumentIdGenerator.useDocumentId(partner1DocRef.getDocumentId());
+
+		// When
+		JsonRpc2Response response = sendRpcRequest(request).getFirst();
+
+		// Then
+		Assert.assertFalse(response.isSuccess());
+		Assert.assertEquals(response.getError().getCode(), ExceptionCodes.INTEGRITY_EXCEPTION_CODE);
+		OperationError operationError = createOperationError(response);
+		Assert.assertEquals(operationError.getLongMessage().getKey(), ExceptionKeys.DOCUMENT_INTEGRITY_ERROR_KEY);
+		Assert.assertEquals(operationError.getLongMessage().getDefaultMessage(), ExceptionMessages.DOCUMENT_ID_IN_USE_MESSAGE.formatted(partner1DocRef.getDocumentId()));
+		Assert.assertEquals(documentFunctions.convertDocumentToJson(documentService.load(partner1DocRef).orElseThrow()), storedBefore);
+		checkEntityRelation(partner2DocRef, RoleConstants.PARTNER_ROLE, 0);
+		checkEntityRelation(contract1DocRef, RoleConstants.CONTRACT_ROLE, 0);
 	}
 
 	private List<JsonRpc2Response> dispatchBadAddLinkRequests(String docRef, String docRefValue) throws IOException {

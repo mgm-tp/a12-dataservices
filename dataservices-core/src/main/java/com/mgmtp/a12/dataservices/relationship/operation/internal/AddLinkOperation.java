@@ -44,6 +44,7 @@ import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
+import com.mgmtp.a12.dataservices.relationship.spec.RelationshipRoleSpec;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.utils.OperationContextHolder;
 
@@ -97,11 +98,8 @@ public class AddLinkOperation {
 			RelationshipLink createdLink = (Objects.isNull(linkDocument) || linkDocument.isNull()) ? relationshipLinkService.create(linkDescriptor) :
 				relationshipLinkService.create(linkDescriptor, linkDocument.toString());
 			linkDescriptor.setLinkDocumentDocRef(createdLink.getLinkDocumentDocRef());
-			linkDescriptor.getEntities().forEach(entity -> {
-				if (Objects.isNull(entity.getModelName()) && Objects.nonNull(entity.getDocRef())) {
-					entity.setModelName(entity.getDocRef().getDocumentModelName());
-				}
-			});
+			resolveModelName(linkDescriptor.getSourceRole());
+			resolveModelName(linkDescriptor.getTargetRole());
 			String sourceRoleName = linkDescriptor.getSourceRole().getRole();
 			String targetRoleName = linkDescriptor.getTargetRole().getRole();
 			RelationshipLinkSpec result = RelationshipLinkSpec.builder()
@@ -113,5 +111,16 @@ public class AddLinkOperation {
 			OperationContextHolder.put(result);
 			return result;
 		}, CoreOperationConstants.ADD_LINK_OPERATION);
+	}
+
+	/**
+	 * Derives the model name of a role from its document reference as long as the model name has not been provided by the caller.
+	 *
+	 * @param role The role to complete.
+	 */
+	private static void resolveModelName(RelationshipRoleSpec role) {
+		if (Objects.isNull(role.getModelName()) && Objects.nonNull(role.getDocRef())) {
+			role.setModelName(role.getDocRef().getDocumentModelName());
+		}
 	}
 }

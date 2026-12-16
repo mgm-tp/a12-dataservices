@@ -40,7 +40,7 @@ import com.mgmtp.a12.dataservices.common.events.CommonDataServicesEventListener;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeDeleteEvent;
-import com.mgmtp.a12.dataservices.document.events.internal.DocumentsBeforeDeleteEvent;
+import com.mgmtp.a12.dataservices.document.events.DocumentsBeforeDeleteEvent;
 import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.persistence.internal.jpa.repository.RelationshipLinkJpaRepository;
@@ -75,7 +75,7 @@ public class DocumentDeletionListener {
 	 * This listener has the lowest precedence because validating document from `DocumentsBeforeDeleteEvent` should be performed lastly,
 	 * this will make sure validation is also applied on any changes client project has made on `DocumentsBeforeDeleteEvent`.
 	 *
-	 * @param documentsBeforeDeleteEvent {@link DocumentBeforeDeleteEvent}
+	 * @param documentsBeforeDeleteEvent {@link DocumentsBeforeDeleteEvent}
 	 */
 	@Order
 	@CommonDataServicesEventListener

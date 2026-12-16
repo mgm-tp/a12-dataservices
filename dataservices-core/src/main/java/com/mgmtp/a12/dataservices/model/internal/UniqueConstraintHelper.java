@@ -31,8 +31,13 @@
  */
 package com.mgmtp.a12.dataservices.model.internal;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.time.StopWatch;
@@ -44,6 +49,7 @@ import com.mgmtp.a12.dataservices.model.ModelService;
 import com.mgmtp.a12.dataservices.model.persistence.IModelLoader;
 import com.mgmtp.a12.dataservices.utils.internal.ModelUtils;
 import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
+import com.mgmtp.a12.kernel.md.model.api.IDocumentUniquenessCriterion;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -88,27 +94,53 @@ public class UniqueConstraintHelper {
 	 *         if no ancestor defines it.
 	 */
 	public String findTopmostModelName(String documentModelName, String constraintName) {
+		return findTopmostModelNames(documentModelName, List.of(constraintName)).get(constraintName);
+	}
+
+	/**
+	 * Resolves the topmost defining model for several constraints of one model in a single
+	 * upward traversal.
+	 *
+	 * The parent map is fetched once and every ancestor model is loaded at most once, regardless
+	 * of how many constraints are resolved. Traversal stops as soon as no constraint is defined by
+	 * the next ancestor. Semantics per constraint are identical to
+	 * {@link #findTopmostModelName(String, String)}.
+	 *
+	 * @param documentModelName the model to start traversal from.
+	 * @param constraintNames   the names of the uniqueness constraints to look up.
+	 * @return map of constraint name to topmost defining model name, in the order of
+	 *         `constraintNames`; empty when `constraintNames` is empty.
+	 */
+	public Map<String, String> findTopmostModelNames(String documentModelName, Collection<String> constraintNames) {
+		Map<String, String> topmost = new LinkedHashMap<>();
+		constraintNames.forEach(name -> topmost.put(name, documentModelName));
+		if (topmost.isEmpty()) {
+			return topmost;
+		}
+
 		StopWatch stopWatch = StopWatch.createStarted();
-		Map<String, String> parentMap = cacheManager
+		Map<String, String> parentMap = loadParentMapCached();
+		// Constraints whose topmost model may still be higher up the chain.
+		Set<String> unresolved = new LinkedHashSet<>(topmost.keySet());
+		String current = documentModelName;
+		while (!unresolved.isEmpty() && parentMap.containsKey(current)) {
+			String parent = parentMap.get(current);
+			Set<String> parentConstraints = constraintNamesOf(parent);
+			unresolved.removeIf(name -> !parentConstraints.contains(name));
+			unresolved.forEach(name -> topmost.put(name, parent));
+			current = parent;
+		}
+		log.debug("Topmost models for constraints {} of [{}] resolved to {} in [{}] ms",
+			constraintNames, documentModelName, topmost, stopWatch.getTime());
+		return topmost;
+	}
+
+	private Map<String, String> loadParentMapCached() {
+		return cacheManager
 			.filter(x -> dataServicesCoreProperties.getCache().getModelGraph().isEnabled())
 			.map(cm -> cm.getCache(MODEL_HIERARCHY_CACHE))
 			.map(c -> c.get(PARENT_MAP_CACHE_KEY, this::loadParentMap))
 			.orElseGet(this::loadParentMap);
-
-		String topmost = documentModelName;
-		String current = documentModelName;
-		while (parentMap.containsKey(current)) {
-			String parent = parentMap.get(current);
-			if (modelDefinesConstraint(parent, constraintName)) {
-				topmost = parent;
-				current = parent;
-			} else {
-				break;
-			}
-		}
-		log.debug("Topmost model for constraint [{}] of [{}] resolved to [{}] in [{}] ms",
-			constraintName, documentModelName, topmost, stopWatch.getTime());
-		return topmost;
 	}
 
 	/**
@@ -126,15 +158,15 @@ public class UniqueConstraintHelper {
 	}
 
 	/**
-	 * Checks whether the given model defines a uniqueness criterion with the given name.
+	 * Returns the names of all uniqueness criteria defined by the given model.
 	 *
-	 * @param modelName      the model to inspect.
-	 * @param constraintName the constraint name to look for.
-	 * @return `true` if the model defines the named constraint; `false` otherwise.
+	 * @param modelName the model to inspect.
+	 * @return set of constraint names; empty if the model defines none.
 	 */
-	private boolean modelDefinesConstraint(String modelName, String constraintName) {
+	private Set<String> constraintNamesOf(String modelName) {
 		return documentModelLoader.loadModel(modelName).getContent()
 			.getDocumentUniquenessCriteria().stream()
-			.anyMatch(c -> constraintName.equals(c.getName()));
+			.map(IDocumentUniquenessCriterion::getName)
+			.collect(Collectors.toSet());
 	}
 }

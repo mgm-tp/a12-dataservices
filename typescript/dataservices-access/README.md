@@ -13,8 +13,8 @@ Refer to https://geta12.com/#/docs to get started with A12 development
 
 ## How to use
 
-- If not done already, run
-  - `npm install --legacy-peer-deps`
+- If not done already, install dependencies from the committed lockfile, with the Node and npm versions the build pins
+  - `./gradlew :typescript:dataservices-access:compileTypescript`
 - Compile TypeScript
   - `npm run compile`
 - Run Tests

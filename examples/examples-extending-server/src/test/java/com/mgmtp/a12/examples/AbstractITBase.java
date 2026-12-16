@@ -57,6 +57,7 @@ import com.mgmtp.a12.dataservices.document.DocumentService;
 import com.mgmtp.a12.dataservices.document.persistence.internal.DefaultDocumentRepository;
 import com.mgmtp.a12.dataservices.model.ModelService;
 import com.mgmtp.a12.dataservices.uaa.UaaTestHelper;
+import com.mgmtp.a12.uaa.authorization.AuthorizationDefinitionService;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -98,6 +99,7 @@ public class AbstractITBase extends AbstractTestNGSpringContextTests {
 	@Autowired protected DocumentFunctions documentFunctions;
 	@Autowired protected ObjectMapper objectMapper;
 	@Autowired protected DefaultDocumentRepository documentRepository;
+	@Autowired private AuthorizationDefinitionService authorizationDefinitionService;
 
 	/**
 	 * Jackson 2.x ObjectMapper for creating Jackson 2.x JsonNode objects required by RPC operations.
@@ -117,6 +119,10 @@ public class AbstractITBase extends AbstractTestNGSpringContextTests {
 		setUserTo(UserConstants.ADMIN_USER);
 		testEnvironmentCleaner.cleanUpTestEnvironment(dataSource, cacheManager);
 		modelsFunctions.createModel(BUSINESS_PARTNER_DOCUMENT_MODEL_PATH);
+		// UAA keeps the authorization definition in JVM-wide static state that every started context overwrites. If this
+		// test reuses a cached context after another test started a context with a different authorization setup, the
+		// rules of this context must be loaded again, otherwise the attachment upload rule below is not in effect.
+		authorizationDefinitionService.reloadRules();
 	}
 
 	@AfterClass public void cleanupTestEnvironment() {

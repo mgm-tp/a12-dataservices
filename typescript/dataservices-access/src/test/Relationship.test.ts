@@ -214,6 +214,103 @@ suite("Relationship tests", () => {
 					"Check for missing predecessorLinkRef!"
 				);
 			});
+
+			const sourceRole = { role: "Contract", docRef: "Contract/1" };
+			const targetRole = { role: "Partner", docRef: "BusinessPartner/2" };
+
+			const newShapeDescriptor = {
+				relationshipModel: "ContractBusinessPartner",
+				entities: [sourceRole, targetRole],
+				sourceRole,
+				targetRole
+			};
+
+			test("Check Link Descriptor — with new descriptor fields", () => {
+				strictEqual(
+					Relationship.LinkDescriptor.isInstance(newShapeDescriptor),
+					true,
+					"Descriptor with sourceRole/targetRole was not recognized!"
+				);
+			});
+
+			test("Check Link Descriptor — invalid sourceRole", () => {
+				const invalidDescriptor = { ...newShapeDescriptor, sourceRole: "not-an-object" };
+				strictEqual(
+					Relationship.LinkDescriptor.isInstance(invalidDescriptor),
+					false,
+					"Non-object sourceRole must be rejected!"
+				);
+			});
+
+			test("Check Link Descriptor — invalid targetRole", () => {
+				const invalidDescriptor = { ...newShapeDescriptor, targetRole: 42 };
+				strictEqual(
+					Relationship.LinkDescriptor.isInstance(invalidDescriptor),
+					false,
+					"Non-object targetRole must be rejected!"
+				);
+			});
+
+			test("Check Link Descriptor — missing entities", () => {
+				const { entities: _omitted, ...descriptorWithoutEntities } = newShapeDescriptor;
+				strictEqual(
+					Relationship.LinkDescriptor.isInstance(descriptorWithoutEntities),
+					false,
+					"Descriptor without entities must be rejected!"
+				);
+			});
+
+			test("Check Link Descriptor — invalid targetPosition", () => {
+				const invalidDescriptor = { ...newShapeDescriptor, targetPosition: "INVALID" };
+				strictEqual(
+					Relationship.LinkDescriptor.isInstance(invalidDescriptor),
+					false,
+					"Invalid targetPosition string must be rejected!"
+				);
+
+				const nullTargetPositionDescriptor = { ...newShapeDescriptor, targetPosition: null };
+				strictEqual(
+					Relationship.LinkDescriptor.isInstance(nullTargetPositionDescriptor),
+					true,
+					"Null targetPosition must be accepted!"
+				);
+
+				const { targetPosition: _omitted, ...descriptorWithoutTargetPosition } = {
+					...newShapeDescriptor,
+					targetPosition: "TOP"
+				};
+				strictEqual(
+					Relationship.LinkDescriptor.isInstance(descriptorWithoutTargetPosition),
+					true,
+					"Missing targetPosition must be accepted!"
+				);
+			});
+
+			test("Check Link Descriptor — invalid targetPredecessorLinkRef", () => {
+				const invalidDescriptor = { ...newShapeDescriptor, targetPredecessorLinkRef: 999 };
+				strictEqual(
+					Relationship.LinkDescriptor.isInstance(invalidDescriptor),
+					false,
+					"Non-string targetPredecessorLinkRef must be rejected!"
+				);
+
+				const nullRefDescriptor = { ...newShapeDescriptor, targetPredecessorLinkRef: null };
+				strictEqual(
+					Relationship.LinkDescriptor.isInstance(nullRefDescriptor),
+					true,
+					"Null targetPredecessorLinkRef must be accepted!"
+				);
+
+				const { targetPredecessorLinkRef: _omitted, ...descriptorWithoutRef } = {
+					...newShapeDescriptor,
+					targetPredecessorLinkRef: "some-ref"
+				};
+				strictEqual(
+					Relationship.LinkDescriptor.isInstance(descriptorWithoutRef),
+					true,
+					"Missing targetPredecessorLinkRef must be accepted!"
+				);
+			});
 		});
 
 		suite("Link Entity Spec", () => {
@@ -393,6 +490,116 @@ suite("Relationship tests", () => {
 					Relationship.LinkDescriptorResponse.isInstance(descriptorWithoutPredecessorLinkRef),
 					true,
 					"Check for missing predecessorLinkRef!"
+				);
+			});
+
+			const sourceRoleResponse = { role: "Contract", docRef: "Contract/1", modelName: "Contract" };
+			const targetRoleResponse = {
+				role: "Partner",
+				docRef: "BusinessPartner/2",
+				modelName: "BusinessPartner"
+			};
+
+			const newShapeDescriptorResponse = {
+				relationshipModel: "ContractBusinessPartner",
+				entities: [sourceRoleResponse, targetRoleResponse],
+				sourceRole: sourceRoleResponse,
+				targetRole: targetRoleResponse
+			};
+
+			test("Check Link Descriptor Response — with new descriptor fields", () => {
+				strictEqual(
+					Relationship.LinkDescriptorResponse.isInstance(newShapeDescriptorResponse),
+					true,
+					"Response descriptor with sourceRole/targetRole was not recognized!"
+				);
+			});
+
+			test("Check Link Descriptor Response — invalid sourceRole", () => {
+				const invalidDescriptor = { ...newShapeDescriptorResponse, sourceRole: "not-an-object" };
+				strictEqual(
+					Relationship.LinkDescriptorResponse.isInstance(invalidDescriptor),
+					false,
+					"Non-object sourceRole in response descriptor must be rejected!"
+				);
+			});
+
+			test("Check Link Descriptor Response — invalid targetRole", () => {
+				const invalidDescriptor = { ...newShapeDescriptorResponse, targetRole: 42 };
+				strictEqual(
+					Relationship.LinkDescriptorResponse.isInstance(invalidDescriptor),
+					false,
+					"Non-object targetRole in response descriptor must be rejected!"
+				);
+			});
+
+			test("Check Link Descriptor Response — missing entities", () => {
+				const { entities: _omitted, ...descriptorWithoutEntities } = newShapeDescriptorResponse;
+				strictEqual(
+					Relationship.LinkDescriptorResponse.isInstance(descriptorWithoutEntities),
+					false,
+					"Response descriptor without entities must be rejected!"
+				);
+			});
+
+			test("Check Link Descriptor Response — invalid targetPosition", () => {
+				const invalidDescriptor = { ...newShapeDescriptorResponse, targetPosition: "INVALID" };
+				strictEqual(
+					Relationship.LinkDescriptorResponse.isInstance(invalidDescriptor),
+					false,
+					"Invalid targetPosition string in response descriptor must be rejected!"
+				);
+
+				const nullTargetPositionDescriptor = {
+					...newShapeDescriptorResponse,
+					targetPosition: null
+				};
+				strictEqual(
+					Relationship.LinkDescriptorResponse.isInstance(nullTargetPositionDescriptor),
+					true,
+					"Null targetPosition in response descriptor must be accepted!"
+				);
+
+				const { targetPosition: _omitted, ...descriptorWithoutTargetPosition } = {
+					...newShapeDescriptorResponse,
+					targetPosition: "BOTTOM"
+				};
+				strictEqual(
+					Relationship.LinkDescriptorResponse.isInstance(descriptorWithoutTargetPosition),
+					true,
+					"Missing targetPosition in response descriptor must be accepted!"
+				);
+			});
+
+			test("Check Link Descriptor Response — invalid targetPredecessorLinkRef", () => {
+				const invalidDescriptor = {
+					...newShapeDescriptorResponse,
+					targetPredecessorLinkRef: 999
+				};
+				strictEqual(
+					Relationship.LinkDescriptorResponse.isInstance(invalidDescriptor),
+					false,
+					"Non-string targetPredecessorLinkRef in response descriptor must be rejected!"
+				);
+
+				const nullRefDescriptor = {
+					...newShapeDescriptorResponse,
+					targetPredecessorLinkRef: null
+				};
+				strictEqual(
+					Relationship.LinkDescriptorResponse.isInstance(nullRefDescriptor),
+					true,
+					"Null targetPredecessorLinkRef in response descriptor must be accepted!"
+				);
+
+				const { targetPredecessorLinkRef: _omitted, ...descriptorWithoutRef } = {
+					...newShapeDescriptorResponse,
+					targetPredecessorLinkRef: "some-ref"
+				};
+				strictEqual(
+					Relationship.LinkDescriptorResponse.isInstance(descriptorWithoutRef),
+					true,
+					"Missing targetPredecessorLinkRef in response descriptor must be accepted!"
 				);
 			});
 		});

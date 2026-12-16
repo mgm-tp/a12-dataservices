@@ -68,19 +68,40 @@ export namespace RelationshipJsonRpc2response {
 			);
 		}
 	}
+
+	export interface ExchangeLinkEndpointsJsonRpc2Response extends JsonRpc2Response {
+		readonly result: Relationship.LinkRefResponse;
+	}
+
+	export namespace ExchangeLinkEndpointsJsonRpc2Response {
+		export function isInstance(obj: unknown): obj is ExchangeLinkEndpointsJsonRpc2Response {
+			return (
+				JsonRpc2Response.ok.isInstance(obj) && Relationship.LinkRefResponse.isInstance(obj.result)
+			);
+		}
+	}
 }
 
 export type RelationshipJsonRpc2request =
 	| RelationshipJsonRpc2request.AddLinkJsonRpc2request
 	| RelationshipJsonRpc2request.ModifyLinkJsonRpc2request
 	| RelationshipJsonRpc2request.DeleteLinkJsonRpc2request
-	| RelationshipJsonRpc2request.RelinkDocumentJsonRpc2request;
+	| RelationshipJsonRpc2request.RelinkDocumentJsonRpc2request
+	| RelationshipJsonRpc2request.ReplaceLinkDocumentJsonRpc2request
+	| RelationshipJsonRpc2request.ExchangeLinkEndpointsJsonRpc2request;
 
 export namespace RelationshipJsonRpc2request {
 	export function isInstance(
 		obj: RelationshipJsonRpc2request | object
 	): obj is RelationshipJsonRpc2request {
-		const relationship_operations = ["ADD_LINK", "MODIFY_LINK", "DELETE_LINK", "RELINK_DOCUMENT"];
+		const relationship_operations = [
+			"ADD_LINK",
+			"MODIFY_LINK",
+			"DELETE_LINK",
+			"RELINK_DOCUMENT",
+			"REPLACE_LINK_DOCUMENT",
+			"EXCHANGE_LINK_ENDPOINTS"
+		];
 		return JsonRpc2Request.isInstance(obj) && relationship_operations.some(op => op === obj.method);
 	}
 
@@ -109,6 +130,22 @@ export namespace RelationshipJsonRpc2request {
 
 	export interface RelinkDocumentJsonRpc2request extends JsonRpc2Request {
 		readonly method: "RELINK_DOCUMENT";
+		readonly params: {
+			linkDescriptor: Relationship.LinkDescriptor;
+			linkRef: string;
+		};
+	}
+
+	export interface ReplaceLinkDocumentJsonRpc2request extends JsonRpc2Request {
+		readonly method: "REPLACE_LINK_DOCUMENT";
+		readonly params: {
+			linkRef: Relationship.LinkRef;
+			linkDocument?: object;
+		};
+	}
+
+	export interface ExchangeLinkEndpointsJsonRpc2request extends JsonRpc2Request {
+		readonly method: "EXCHANGE_LINK_ENDPOINTS";
 		readonly params: {
 			linkDescriptor: Relationship.LinkDescriptor;
 			linkRef: string;

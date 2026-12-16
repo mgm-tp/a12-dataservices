@@ -29,20 +29,34 @@
  * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
  * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
  */
-package com.mgmtp.a12.dataservices.document.events.internal;
+package com.mgmtp.a12.dataservices.document.events;
 
 import java.util.Collection;
 
+import com.mgmtp.a12.dataservices.common.events.internal.EventDocumentation;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 
 import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.Data;
+import lombok.NonNull;
 
 /**
- * The event is published before the documents are deleted.
+ * The event is published before the documents are deleted by a multi delete.
+ *
+ * @note The payload is mutable. A Server Event Listener may add or remove document references, and the resulting
+ * collection is the one that gets deleted. Subsequent Server Event Listeners see the modifications.
+ * @note The multi delete limit and the delete permissions are evaluated before the event is published. A Server Event
+ * Listener that adds document references has them deleted without a permission check and beyond the limit, and is
+ * responsible for both.
+ *
+ * @topic Document events
  */
-@Getter
+@Data
 @AllArgsConstructor
-public final class DocumentsBeforeDeleteEvent {
-	private final Collection<DocumentReference> documentReferences;
+@EventDocumentation public final class DocumentsBeforeDeleteEvent {
+
+	/**
+	 * The document references about to be deleted.
+	 */
+	@NonNull private Collection<DocumentReference> documentReferences;
 }

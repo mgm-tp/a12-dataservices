@@ -47,6 +47,8 @@ import org.springframework.core.io.ResourceLoader;
 import com.mgmtp.a12.dataservices.common.exception.UnexpectedException;
 import com.mgmtp.a12.dataservices.common.properties.EmbeddedPostgresProperties;
 import com.mgmtp.a12.dataservices.configuration.ExposePropertiesToActuator;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import jakarta.annotation.PreDestroy;
@@ -64,7 +66,9 @@ import lombok.SneakyThrows;
 	 * Base configuration properties prefix for the embedded Postgres datasource.
 	 */
 	public static final String DATASERVICES_EMBEDDED_POSTGRES_DATASOURCE_PROPERTY_BASE = "spring.datasources.dataservices.embedded-postgres";
+	private static final String POOL_NAME = "ds-embedded-postgres-pool";
 	private EmbeddedPostgres embeddedPostgres;
+	private HikariDataSource dataSource;
 
 	/**
 	 * Binds the embedded Postgres properties for DataServices.
@@ -79,6 +83,9 @@ import lombok.SneakyThrows;
 
 	/**
 	 * Creates and starts the embedded Postgres instance and exposes its {@link DataSource}.
+	 *
+	 * The embedded Postgres datasource is unpooled, so it is wrapped in a `HikariCP` pool to let transactions
+	 * reuse open connections.
 	 *
 	 * @param dsEmbeddedPostgresProperties Bound properties controlling embedded Postgres behavior.
 	 * @param resourceLoader Spring resource loader used to resolve and create the data directory.
@@ -118,15 +125,36 @@ import lombok.SneakyThrows;
 			postgresBuilder.setPGStartupWait(dsEmbeddedPostgresProperties.getPgStartupWait());
 			embeddedPostgres = postgresBuilder.start();
 		}
-		return embeddedPostgres.getPostgresDatabase();
+		if (dataSource == null) {
+			dataSource = createConnectionPool(embeddedPostgres.getPostgresDatabase(), dsEmbeddedPostgresProperties.getPool());
+		}
+		return dataSource;
+	}
+
+	private static HikariDataSource createConnectionPool(DataSource embeddedDataSource, EmbeddedPostgresProperties.ConnectionPool poolProperties) {
+		HikariConfig hikariConfig = new HikariConfig();
+		hikariConfig.setPoolName(POOL_NAME);
+		hikariConfig.setDataSource(embeddedDataSource);
+		hikariConfig.setMaximumPoolSize(poolProperties.getMaximumPoolSize());
+		// Hikari rejects a negative value; leaving it unset keeps the pool at maximumPoolSize.
+		if (poolProperties.getMinimumIdle() >= 0) {
+			hikariConfig.setMinimumIdle(poolProperties.getMinimumIdle());
+		}
+		hikariConfig.setConnectionTimeout(poolProperties.getConnectionTimeout().toMillis());
+		hikariConfig.setIdleTimeout(poolProperties.getIdleTimeout().toMillis());
+		hikariConfig.setMaxLifetime(poolProperties.getMaxLifetime().toMillis());
+		return new HikariDataSource(hikariConfig);
 	}
 
 	/**
-	 * Shuts down the embedded Postgres instance if it has been started.
+	 * Closes the connection pool and shuts down the embedded Postgres instance if they have been started.
+	 *
+	 * The pool is closed first so that no connection outlives the Postgres instance.
 	 *
 	 * @throws com.mgmtp.a12.dataservices.common.exception.UnexpectedException If closing the instance fails.
 	 */
 	@SneakyThrows @PreDestroy public void shutdown() {
+		Optional.ofNullable(dataSource).ifPresent(HikariDataSource::close);
 		Optional.ofNullable(embeddedPostgres)
 			.ifPresent(ep -> {
 				try {

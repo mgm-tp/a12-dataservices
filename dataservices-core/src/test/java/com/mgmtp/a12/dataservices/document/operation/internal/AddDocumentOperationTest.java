@@ -59,7 +59,9 @@ import com.mgmtp.a12.dataservices.document.exception.DocumentValidationException
 import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocument;
 import com.mgmtp.a12.dataservices.document.internal.DefaultDocumentMetadata;
 import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
+import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
 import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.rpc.RpcException;
@@ -74,6 +76,8 @@ import static org.testng.Assert.fail;
 
 @Listeners(MockitoTestNGListener.class)
 public class AddDocumentOperationTest {
+
+	private static final String DOCUMENT_ID_IN_USE_MESSAGE = ExceptionMessages.DOCUMENT_ID_IN_USE_MESSAGE.formatted("42");
 
 	@InjectMocks private AddDocumentOperation addDocumentOperation;
 
@@ -211,5 +215,27 @@ public class AddDocumentOperationTest {
 
 		assertThat((Object) result.docRef()).isEqualTo(documentReference);
 		assertThat(result.validationResults()).isEmpty();
+	}
+
+	@Test(description = "Should keep the Document Id message as long message and not name the Document Model when the Document Id is in use")
+	public void shouldKeepDocumentIdInLongMessageWhenDocumentIdIsInUse() {
+		// Given
+		IntegrityException exception = new IntegrityException(ExceptionKeys.DOCUMENT_INTEGRITY_ERROR_KEY, DOCUMENT_ID_IN_USE_MESSAGE,
+			new RuntimeException("duplicate key"));
+		Mockito.doThrow(exception)
+			.when(documentService)
+			.create(Mockito.any(), Mockito.any(), Mockito.any());
+
+		// When
+		IntegrityException thrown =
+			Assert.expectThrows(IntegrityException.class, () -> addDocumentOperation.rpc(testDocumentModelName, jsonDocument, null));
+
+		// Then
+		Assert.assertSame(thrown, exception);
+		assertEquals(thrown.getCode(), ExceptionCodes.INTEGRITY_EXCEPTION_CODE);
+		assertEquals(thrown.getLongMessage().getKey(), ExceptionKeys.DOCUMENT_INTEGRITY_ERROR_KEY);
+		assertEquals(thrown.getLongMessage().getDefaultMessage(), DOCUMENT_ID_IN_USE_MESSAGE);
+		assertEquals(thrown.getShortMessage().getKey(), ExceptionKeys.ADD_DOCUMENT_ERROR_KEY);
+		assertThat(thrown.getShortMessage().getDefaultMessage()).doesNotContain(testDocumentModelName);
 	}
 }

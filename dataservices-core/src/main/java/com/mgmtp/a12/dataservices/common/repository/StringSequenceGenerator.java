@@ -63,11 +63,13 @@ public class StringSequenceGenerator extends SequenceStyleGenerator {
 	public @interface Sequence {
 		/**
 		 * The name of the database sequence.
+		 * @return The name of the database sequence.
 		 */
 		String name();
 
 		/**
 		 * The increment size for the sequence.
+		 * @return The new size of the database sequence after each generation. Default is 1.
 		 */
 		int incrementSize() default 1;
 	}

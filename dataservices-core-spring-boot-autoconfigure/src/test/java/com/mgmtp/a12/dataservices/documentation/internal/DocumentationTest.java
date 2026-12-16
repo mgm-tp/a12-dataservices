@@ -79,12 +79,14 @@ import com.mgmtp.a12.dataservices.constants.DocumentModelConstants;
 import com.mgmtp.a12.dataservices.constants.PathConstants;
 import com.mgmtp.a12.dataservices.constants.RelationshipModelConstants;
 import com.mgmtp.a12.dataservices.constants.UserConstants;
+import com.mgmtp.a12.dataservices.document.DeleteByModelsResult;
 import com.mgmtp.a12.dataservices.document.DocumentModificationResult;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentReferenceResult;
 import com.mgmtp.a12.dataservices.document.operation.internal.AddDocumentOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.CheckUniquenessOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.CopyDocumentOperation;
+import com.mgmtp.a12.dataservices.document.operation.internal.DeleteByModelsOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.DeleteDocumentOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.GetDocumentOperation;
 import com.mgmtp.a12.dataservices.document.operation.internal.ListValidationCodesOperation;
@@ -102,8 +104,10 @@ import com.mgmtp.a12.dataservices.query.projection.internal.DocumentProjectionIm
 import com.mgmtp.a12.dataservices.query.topology.QueryRoot;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.AddLinkOperation;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.DeleteLinkOperation;
+import com.mgmtp.a12.dataservices.relationship.operation.internal.ExchangeLinkEndpointsOperation;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.ModifyLinkOperation;
 import com.mgmtp.a12.dataservices.relationship.operation.internal.RelinkDocumentOperation;
+import com.mgmtp.a12.dataservices.relationship.operation.internal.ReplaceLinkDocumentOperation;
 import com.mgmtp.a12.dataservices.relationship.spec.LinkDescriptor;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipRoleSpec;
@@ -117,6 +121,7 @@ import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstan
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.ADD_LINK_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.CHECK_UNIQUENESS_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.COPY_DOCUMENT_OPERATION;
+import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.DELETE_BY_MODELS_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.DELETE_DOCUMENT_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.DELETE_LINK_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.GET_DOCUMENT_OPERATION;
@@ -127,11 +132,13 @@ import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstan
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.LOAD_THUMBNAIL_URLS_INTERNAL_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.LOAD_THUMBNAIL_URL_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.MODIFY_DOCUMENT_OPERATION;
+import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.EXCHANGE_LINK_ENDPOINTS_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.MODIFY_LINK_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.MULTI_DELETE_DOCUMENTS_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.PARTIAL_MODIFY_DOCUMENT_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.QUERY_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.RELINK_DOCUMENT_OPERATION;
+import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.REPLACE_LINK_DOCUMENT_OPERATION;
 import static com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants.VALIDATE_DOCUMENT_OPERATION;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
@@ -161,6 +168,8 @@ import static org.testng.Assert.assertTrue;
 	@Autowired private ValidateDocumentOperation validateDocumentOperation;
 	@Autowired private AddLinkOperation addLinkOperation;
 	@Autowired private DeleteLinkOperation deleteLinkOperation;
+	@Autowired private ReplaceLinkDocumentOperation replaceLinkDocumentOperation;
+	@Autowired private ExchangeLinkEndpointsOperation exchangeLinkEndpointsOperation;
 	@Autowired private ModifyLinkOperation modifyLinkOperation;
 	@Autowired private CheckUniquenessOperation checkUniquenessOperation;
 	@Autowired private RelinkDocumentOperation relinkDocumentOperation;
@@ -168,6 +177,7 @@ import static org.testng.Assert.assertTrue;
 	@Autowired private ListValidationCodesOperation listValidationCodesOperation;
 	@Autowired private LoadThumbnailUrlsOperation loadThumbnailUrlsOperation;
 	@Autowired private MultiDeleteDocumentsOperation multiDeleteDocumentsOperation;
+	@Autowired private DeleteByModelsOperation deleteByModelsOperation;
 	@Autowired private ApplicationContext applicationContext;
 	private RelationshipLinkSpec link;
 	private final Set<Method> calledRemoteMethods = new HashSet<>();
@@ -365,6 +375,13 @@ import static org.testng.Assert.assertTrue;
 		markMethodCalled(multiDeleteDocumentsOperation, "rpc", Collection.class);
 	}
 
+	@Test(description = DELETE_BY_MODELS_OPERATION) public void document_deleteByModelsOperation() {
+		DeleteByModelsResult result = deleteByModelsOperation.rpc(List.of(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL));
+		assertTrue(result.deletedCount() > 0);
+		assertTrue(result.docRefsByModel().containsKey(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL));
+		markMethodCalled(deleteByModelsOperation, "rpc", Collection.class);
+	}
+
 	@Test(description = VALIDATE_DOCUMENT_OPERATION) public void document_validateDocumentOperation() {
 		validateDocumentOperation.rpc(DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, JACKSON_2_OBJECT_MAPPER.createObjectNode(), false, Locale.ENGLISH);
 		markMethodCalled(validateDocumentOperation, "rpc", String.class, JsonNode.class, Boolean.class, Locale.class);
@@ -448,6 +465,16 @@ import static org.testng.Assert.assertTrue;
 	@Test(description = DELETE_LINK_OPERATION) public void link_deleteLinkOperation() {
 		deleteLinkOperation.rpc(link);
 		markMethodCalled(deleteLinkOperation, "rpc", RelationshipLinkSpec.class);
+	}
+
+	@Test(description = REPLACE_LINK_DOCUMENT_OPERATION) public void link_replaceLinkDocumentOperation() {
+		replaceLinkDocumentOperation.rpc(link, (JsonNode) null);
+		markMethodCalled(replaceLinkDocumentOperation, "rpc", RelationshipLinkSpec.class, JsonNode.class);
+	}
+
+	@Test(description = EXCHANGE_LINK_ENDPOINTS_OPERATION) public void link_exchangeLinkEndpointsOperation() {
+		exchangeLinkEndpointsOperation.rpc(link.getLinkDescriptor(), link.getId());
+		markMethodCalled(exchangeLinkEndpointsOperation, "rpc", LinkDescriptor.class, String.class);
 	}
 
 	@Test(description = MODIFY_LINK_OPERATION) public void link_modifyLinkOperation() {

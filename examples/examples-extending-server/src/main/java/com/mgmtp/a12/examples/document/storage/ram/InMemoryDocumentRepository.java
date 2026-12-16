@@ -49,6 +49,9 @@ import com.mgmtp.a12.dataservices.document.events.DocumentAfterCreateEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterDeleteEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterUpdateEvent;
 import com.mgmtp.a12.dataservices.document.persistence.IDocumentRepository;
+import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
 import lombok.NonNull;
@@ -131,10 +134,17 @@ import lombok.extern.slf4j.Slf4j;
 	/**
 	 * Stores a new document in memory.
 	 *
+	 * The store key is the Document Reference. This repository stores only {@link #MODEL_NAME} documents.
+	 * As a result, it finds a Document Id that is already in use only among these documents.
+	 *
 	 * @param dataServicesDocument the document to store; never null.
+	 * @throws IntegrityException if a document with the same Document Id is already stored
 	 */
 	@Override public void create(@NonNull DataServicesDocument dataServicesDocument) {
-		store.put(dataServicesDocument.getMetadata().getDocRef(), dataServicesDocument);
+		DocumentReference docRef = dataServicesDocument.getMetadata().getDocRef();
+		if (store.putIfAbsent(docRef, dataServicesDocument) != null) {
+			throw new IntegrityException(ExceptionKeys.DOCUMENT_INTEGRITY_ERROR_KEY, String.format(ExceptionMessages.DOCUMENT_ID_IN_USE_MESSAGE, docRef.getDocumentId()));
+		}
 	}
 
 	/**

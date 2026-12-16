@@ -70,8 +70,12 @@ public class RequestIdConflictException extends BaseException {
 		super(extractCode(code, errorDetail));
 		this.requestId = requestId;
 		this.state = state;
-		setLongMessage(longMessage);
-		setShortMessage(shortMessage);
+		if (longMessage != null) {
+			setLongMessage(longMessage);
+		}
+		if (shortMessage != null) {
+			setShortMessage(shortMessage);
+		}
 		setAnonymityMessage(anonymityMessage);
 		if (errorLevel != null) {
 			setErrorLevel(errorLevel);
@@ -105,8 +109,12 @@ public class RequestIdConflictException extends BaseException {
 		super(ExceptionCodes.REQUEST_ID_CONFLICT_EXCEPTION_CODE);
 		this.requestId = requestId;
 		this.state = state;
-		setLongMessage(longMessage);
-		setShortMessage(shortMessage);
+		if (longMessage != null) {
+			setLongMessage(longMessage);
+		}
+		if (shortMessage != null) {
+			setShortMessage(shortMessage);
+		}
 		setAnonymityMessage(anonymityMessage);
 		if (errorLevel != null) {
 			setErrorLevel(errorLevel);

@@ -1,0 +1,10 @@
+{
+	"InsuranceClaimRoot": {
+		"ClaimDetails": {
+			"ClaimNumber": "PC-0001"
+		},
+		"PropertyDetails": {
+			"PropertyAddress": "Letenske namesti 1, Prague"
+		}
+	}
+}

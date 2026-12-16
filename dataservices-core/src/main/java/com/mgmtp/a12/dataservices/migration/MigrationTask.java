@@ -47,17 +47,17 @@ public @interface MigrationTask {
 	String UNASSIGNED = "[unassigned]";
 
 	/**
-	 * Migration task name.
+	 * @return Migration task name.
 	 */
 	String name() default UNASSIGNED;
 
 	/**
-	 * Define if the step should run with each migration or only once.
+	 * @return `true` if the step should run with each migration. The default is `false`.
 	 */
 	boolean runAlways() default false;
 
 	/**
-	 * Define error handling in case of migration failure.
+	 * @return The error handling in case of migration failure. The default is `ErrorHandling.HALT`.
 	 */
 	ErrorHandling onFailure() default ErrorHandling.HALT;
 

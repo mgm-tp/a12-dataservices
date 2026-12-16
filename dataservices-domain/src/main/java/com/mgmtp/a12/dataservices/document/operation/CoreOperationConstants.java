@@ -65,6 +65,9 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 	/** Operation identifier for deleting multiple documents. */
 	String MULTI_DELETE_DOCUMENTS_OPERATION = "MULTI_DELETE_DOCUMENTS";
 
+	/** Operation identifier for deleting every document of the given document models. */
+	String DELETE_BY_MODELS_OPERATION = "DELETE_BY_MODELS";
+
 	/** Operation identifier for validating a document. */
 	String VALIDATE_DOCUMENT_OPERATION = "VALIDATE_DOCUMENT";
 
@@ -74,11 +77,21 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 	/** Operation identifier for deleting a relationship link. */
 	String DELETE_LINK_OPERATION = "DELETE_LINK";
 
-	/** Operation identifier for relinking a document. */
+	/**
+	 * Operation identifier for relinking a document.
+	 */
 	String RELINK_DOCUMENT_OPERATION = "RELINK_DOCUMENT";
 
-	/** Operation identifier for modifying a relationship link. */
+	/**
+	 * Operation identifier for modifying a relationship link.
+	 */
 	String MODIFY_LINK_OPERATION = "MODIFY_LINK";
+
+	/** Operation identifier for replacing the link document of a relationship link. */
+	String REPLACE_LINK_DOCUMENT_OPERATION = "REPLACE_LINK_DOCUMENT";
+
+	/** Operation identifier for exchanging the link endpoints of a relationship link. */
+	String EXCHANGE_LINK_ENDPOINTS_OPERATION = "EXCHANGE_LINK_ENDPOINTS";
 
 	/** Operation identifier for loading an attachment header. */
 	String LOAD_ATTACHMENT_HEADER_OPERATION = "LOAD_ATTACHMENT_HEADER";

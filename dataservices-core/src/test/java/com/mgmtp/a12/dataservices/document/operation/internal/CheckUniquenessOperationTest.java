@@ -32,12 +32,16 @@
 package com.mgmtp.a12.dataservices.document.operation.internal;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.fail;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -55,24 +59,32 @@ import com.mgmtp.a12.dataservices.common.exception.BaseException;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentService;
 import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
-import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintValidator;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.DocumentUniquenessCriteriaService;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.ResolvedUniqueConstraint;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintResolver;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.DefaultDocumentUniquenessCriteriaService;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniquenessCriteriaServiceDispatcher;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.rpc.RpcException;
 import com.mgmtp.a12.dataservices.uniqueconstraint.CheckUniquenessResponse;
 import com.mgmtp.a12.dataservices.uniqueconstraint.CheckUniquenessResult;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
+import com.mgmtp.a12.kernel.md.model.api.ILocalizedTextMap;
 
 /**
  * Unit tests for {@link CheckUniquenessOperation}.
  *
  * Tests are written against the `rpc(String documentModelName, JsonNode document, String docRef)`
- * signature. The operation converts the JsonNode to DocumentV2 via DocumentSupport before delegating
- * to UniqueConstraintValidator.
+ * signature. The operation resolves the Document Unique Constraints of the model via
+ * `UniqueConstraintResolver` and, when any are declared, delegates to the `DocumentUniquenessCriteriaService`
+ * selected by `UniquenessCriteriaServiceDispatcher`.
  */
 public class CheckUniquenessOperationTest {
 
-	private UniqueConstraintValidator uniqueConstraintValidator;
+	private DefaultDocumentUniquenessCriteriaService builtInValidator;
+	private UniquenessCriteriaServiceDispatcher uniquenessCriteriaServiceDispatcher;
+	private UniqueConstraintResolver uniqueConstraintResolver;
 	private DocumentService documentService;
 	private Anonymizer anonymizer;
 	private DocumentSupport documentSupport;
@@ -83,7 +95,9 @@ public class CheckUniquenessOperationTest {
 
 	@BeforeMethod
 	public void setUp() {
-		uniqueConstraintValidator = mock(UniqueConstraintValidator.class);
+		builtInValidator = mock(DefaultDocumentUniquenessCriteriaService.class);
+		uniquenessCriteriaServiceDispatcher = mock(UniquenessCriteriaServiceDispatcher.class);
+		uniqueConstraintResolver = mock(UniqueConstraintResolver.class);
 		documentService = mock(DocumentService.class);
 		anonymizer = mock(Anonymizer.class);
 		documentSupport = mock(DocumentSupport.class);
@@ -93,7 +107,9 @@ public class CheckUniquenessOperationTest {
 		// DocumentSupport always returns the same mock DocumentV2 regardless of inputs
 		Mockito.lenient().when(documentSupport.convertJSONToDocument(any(String.class), any(JsonNode.class), any()))
 			.thenReturn(convertedDocument);
-		operation = new CheckUniquenessOperation(documentService, anonymizer, uniqueConstraintValidator, documentSupport);
+		// The built-in validator is the default dispatch target unless a test selects an extension instead
+		Mockito.lenient().when(uniquenessCriteriaServiceDispatcher.select(anyString())).thenReturn(builtInValidator);
+		operation = new CheckUniquenessOperation(documentService, anonymizer, documentSupport, uniquenessCriteriaServiceDispatcher, uniqueConstraintResolver);
 	}
 
 	// -------------------------------------------------------------------------
@@ -104,8 +120,7 @@ public class CheckUniquenessOperationTest {
 	public void shouldReturnEmptyListWhenModelHasNoCriteria() {
 		// Given
 		JsonNode document = objectMapper.createObjectNode();
-		when(uniqueConstraintValidator.checkAllConstraints(eq("PersonModel"), any(DocumentV2.class), eq(null)))
-			.thenReturn(List.of());
+		when(uniqueConstraintResolver.resolve("PersonModel")).thenReturn(List.of());
 
 		// When
 		CheckUniquenessResponse response = operation.rpc("PersonModel", document, null);
@@ -113,7 +128,7 @@ public class CheckUniquenessOperationTest {
 		// Then
 		Assert.assertNotNull(response);
 		Assert.assertTrue(response.violations().isEmpty());
-		verify(uniqueConstraintValidator).checkAllConstraints(eq("PersonModel"), any(DocumentV2.class), eq(null));
+		verify(uniquenessCriteriaServiceDispatcher, never()).select(any());
 	}
 
 	// -------------------------------------------------------------------------
@@ -128,8 +143,9 @@ public class CheckUniquenessOperationTest {
 		ObjectNode document = objectMapper.createObjectNode();
 		document.set("PersonRoot", personRoot);
 
-		when(uniqueConstraintValidator.checkAllConstraints(eq("PersonModel"), any(DocumentV2.class), eq(null)))
-			.thenReturn(List.of());
+		ResolvedUniqueConstraint constraint = resolvedConstraint();
+		when(uniqueConstraintResolver.resolve("PersonModel")).thenReturn(List.of(constraint));
+		when(builtInValidator.checkAllConstraints(eq(convertedDocument), eq(null), anyList())).thenReturn(List.of());
 
 		// When
 		CheckUniquenessResponse response = operation.rpc("PersonModel", document, null);
@@ -160,8 +176,9 @@ public class CheckUniquenessOperationTest {
 			List.of("/PersonRoot/firstName"),
 			expectedErrorKey
 		);
-		when(uniqueConstraintValidator.checkAllConstraints(eq("PersonModel"), any(DocumentV2.class), eq(null)))
-			.thenReturn(List.of(violation));
+		ResolvedUniqueConstraint constraint = resolvedConstraint();
+		when(uniqueConstraintResolver.resolve("PersonModel")).thenReturn(List.of(constraint));
+		when(builtInValidator.checkAllConstraints(eq(convertedDocument), eq(null), anyList())).thenReturn(List.of(violation));
 
 		// When
 		CheckUniquenessResponse response = operation.rpc("PersonModel", document, null);
@@ -184,8 +201,9 @@ public class CheckUniquenessOperationTest {
 		// Given
 		JsonNode document = objectMapper.createObjectNode();
 		DocumentReference docRef = new DocumentReference("PersonModel/doc-001");
-		when(uniqueConstraintValidator.checkAllConstraints(eq("PersonModel"), any(DocumentV2.class), eq(docRef)))
-			.thenReturn(List.of());
+		ResolvedUniqueConstraint constraint = resolvedConstraint();
+		when(uniqueConstraintResolver.resolve("PersonModel")).thenReturn(List.of(constraint));
+		when(builtInValidator.checkAllConstraints(eq(convertedDocument), eq(docRef), anyList())).thenReturn(List.of());
 
 		// When
 		CheckUniquenessResponse response = operation.rpc("PersonModel", document, docRef);
@@ -194,7 +212,7 @@ public class CheckUniquenessOperationTest {
 		Assert.assertNotNull(response);
 		Assert.assertTrue(response.violations().isEmpty());
 		// Verify docRef was forwarded to the validator
-		verify(uniqueConstraintValidator).checkAllConstraints(eq("PersonModel"), any(DocumentV2.class), eq(docRef));
+		verify(builtInValidator).checkAllConstraints(eq(convertedDocument), eq(docRef), anyList());
 	}
 
 	// -------------------------------------------------------------------------
@@ -206,8 +224,7 @@ public class CheckUniquenessOperationTest {
 		// Given
 		JsonNode document = objectMapper.createObjectNode();
 		BaseException baseException = mock(BaseException.class);
-		when(uniqueConstraintValidator.checkAllConstraints(any(), any(DocumentV2.class), any()))
-			.thenThrow(baseException);
+		when(uniqueConstraintResolver.resolve("PersonModel")).thenThrow(baseException);
 
 		// When / Then
 		try {
@@ -228,8 +245,7 @@ public class CheckUniquenessOperationTest {
 	public void shouldWrapUnexpectedExceptionAsRpcException() {
 		// Given
 		JsonNode document = objectMapper.createObjectNode();
-		when(uniqueConstraintValidator.checkAllConstraints(any(), any(DocumentV2.class), any()))
-			.thenThrow(new RuntimeException("unexpected failure"));
+		when(uniqueConstraintResolver.resolve("PersonModel")).thenThrow(new RuntimeException("unexpected failure"));
 
 		// When / Then
 		try {
@@ -242,5 +258,88 @@ public class CheckUniquenessOperationTest {
 		} catch (Exception e) {
 			fail("Expected RpcException but got: " + e.getClass().getName());
 		}
+	}
+
+	// -------------------------------------------------------------------------
+	// shouldUseExtensionValidatorWhenItSupportsTheRequestedDocumentModel
+	// -------------------------------------------------------------------------
+
+	@Test(enabled = true, description = "Should use the extension validator when it supports the requested Document Model")
+	public void shouldUseExtensionValidatorWhenItSupportsTheRequestedDocumentModel() {
+		// Given
+		UniquenessCriteriaServiceDispatcher dispatcher = mock(UniquenessCriteriaServiceDispatcher.class);
+		UniqueConstraintResolver resolver = mock(UniqueConstraintResolver.class);
+		DocumentUniquenessCriteriaService extensionValidator = mock(DocumentUniquenessCriteriaService.class);
+		CheckUniquenessOperation dispatchOperation = new CheckUniquenessOperation(
+			documentService, anonymizer, documentSupport, dispatcher, resolver);
+		JsonNode document = objectMapper.createObjectNode();
+		ResolvedUniqueConstraint constraint = resolvedConstraint();
+		when(resolver.resolve("PersonModel")).thenReturn(List.of(constraint));
+		when(dispatcher.select("PersonModel")).thenReturn(extensionValidator);
+		when(extensionValidator.checkAllConstraints(eq(convertedDocument), eq(null), anyList())).thenReturn(List.of());
+
+		// When
+		CheckUniquenessResponse response = dispatchOperation.rpc("PersonModel", document, null);
+
+		// Then
+		Assert.assertTrue(response.violations().isEmpty());
+		verify(extensionValidator).checkAllConstraints(eq(convertedDocument), eq(null), anyList());
+		verify(builtInValidator, never())
+			.checkAllConstraints(any(DocumentV2.class), any(DocumentReference.class), anyList());
+		verify(builtInValidator, never())
+			.checkAllConstraints(anyString(), any(DocumentV2.class), any(DocumentReference.class));
+	}
+
+	// -------------------------------------------------------------------------
+	// shouldPassResolvedConstraintsToSelectedValidatorWhenOperationIsCalled
+	// -------------------------------------------------------------------------
+
+	@Test(enabled = true, description = "Should pass the resolved constraints to the selected validator when the operation is called")
+	public void shouldPassResolvedConstraintsToSelectedValidatorWhenOperationIsCalled() {
+		// Given
+		UniquenessCriteriaServiceDispatcher dispatcher = mock(UniquenessCriteriaServiceDispatcher.class);
+		UniqueConstraintResolver resolver = mock(UniqueConstraintResolver.class);
+		DocumentUniquenessCriteriaService extensionValidator = mock(DocumentUniquenessCriteriaService.class);
+		CheckUniquenessOperation dispatchOperation = new CheckUniquenessOperation(
+			documentService, anonymizer, documentSupport, dispatcher, resolver);
+		JsonNode document = objectMapper.createObjectNode();
+		List<ResolvedUniqueConstraint> constraints = List.of(resolvedConstraint());
+		when(resolver.resolve("PersonModel")).thenReturn(constraints);
+		when(dispatcher.select("PersonModel")).thenReturn(extensionValidator);
+		when(extensionValidator.checkAllConstraints(eq(convertedDocument), eq(null), eq(constraints))).thenReturn(List.of());
+
+		// When
+		dispatchOperation.rpc("PersonModel", document, null);
+
+		// Then
+		verify(extensionValidator).checkAllConstraints(eq(convertedDocument), eq(null), eq(constraints));
+	}
+
+	// -------------------------------------------------------------------------
+	// shouldReturnNoViolationsWhenModelDeclaresNoConstraints
+	// -------------------------------------------------------------------------
+
+	@Test(enabled = true, description = "Should return no violations when the Document Model declares no Document Unique Constraints")
+	public void shouldReturnNoViolationsWhenModelDeclaresNoConstraints() {
+		// Given
+		UniquenessCriteriaServiceDispatcher dispatcher = mock(UniquenessCriteriaServiceDispatcher.class);
+		UniqueConstraintResolver resolver = mock(UniqueConstraintResolver.class);
+		CheckUniquenessOperation dispatchOperation = new CheckUniquenessOperation(
+			documentService, anonymizer, documentSupport, dispatcher, resolver);
+		JsonNode document = objectMapper.createObjectNode();
+		when(resolver.resolve("PersonModel")).thenReturn(List.of());
+
+		// When
+		CheckUniquenessResponse response = dispatchOperation.rpc("PersonModel", document, null);
+
+		// Then
+		Assert.assertTrue(response.violations().isEmpty());
+		verify(dispatcher, never()).select(any());
+	}
+
+	private ResolvedUniqueConstraint resolvedConstraint() {
+		ILocalizedTextMap errorMessage = mock(ILocalizedTextMap.class);
+		return new ResolvedUniqueConstraint("UniquePersonName", "PersonModel", new LinkedHashSet<>(List.of("/PersonRoot/firstName")),
+			errorMessage, Map.of());
 	}
 }

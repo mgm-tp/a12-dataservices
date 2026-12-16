@@ -82,6 +82,8 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 	String UNIQUE_CONSTRAINT_VIOLATION_ERROR_KEY = "error.document.unique.constraint.violation";
 	/** Localization key used when a model upload contains an invalid uniqueness criterion definition. */
 	String MODEL_UNIQUE_CONSTRAINT_VALIDATION_ERROR_KEY = "error.model.unique.constraint.validation";
+	/** Localization key used when no contributed Document Uniqueness Criteria Service claims a Document Model. */
+	String NO_UNIQUENESS_VALIDATOR_FOUND = "error.document.uniqueness.validator.notFound";
 
 
 	/** Localization key used when documents in a result are not all of the same model. */
@@ -223,6 +225,10 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 
 	/** Localization key used when an attachment uses an unsupported or unexpected type. */
 	String ATTACHMENT_INVALID_TYPE_ERROR_KEY = "error.attachment.invalidType";
+
+	/** Localization key used when the supplied attachment identifier is already in use. */
+	String ATTACHMENT_INTEGRITY_ERROR_KEY = "error.attachment.integrity";
+
 	/** Localization key used when an incoming HTTP request body cannot be parsed. */
 	String HTTP_MESSAGE_NOT_READABLE_ERROR_KEY = "error.http.message.notReadable";
 

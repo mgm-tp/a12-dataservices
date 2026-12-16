@@ -37,6 +37,7 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.testng.Assert;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 
@@ -63,8 +64,10 @@ public class DocumentCascadeDeleteTest  extends AbstractSpringContextIT {
 	private DocumentReference docRefAddress;
 	private DocumentReference docRefBusinessPartner;
 	private static final String CONFIGURATION_FIELD = "dataServicesCoreProperties";
+	private List<String> originalDisabledForModels;
 
 	@BeforeMethod public void init() throws Exception {
+		originalDisabledForModels = dataServicesCoreProperties.getDocuments().getDelete().getCascadeLinks().getDisabledForModels();
 		super.cleanUpTestEnvironment();
 		modelsFunctions.createModels(
 			PathConstants.COINSURED_ADDITIONAL_PARTNER_DOCUMENT_MODEL_PATH,
@@ -79,6 +82,17 @@ public class DocumentCascadeDeleteTest  extends AbstractSpringContextIT {
 
 		docRefBusinessPartner = attachmentTestFunctions.prepareDocumentWith2AttachmentsV2()
 			.getDataServicesDocument().getMetadata().getDocRef();
+	}
+
+	/**
+	 * Restores the cascade delete configuration after each test.
+	 *
+	 * `createConfig` changes the shared `DataServicesCoreProperties` bean. Without this restore, a later test class
+	 * in the same Spring context cannot delete linked documents.
+	 */
+	@AfterMethod(alwaysRun = true)
+	public void restoreCascadeConfiguration() {
+		dataServicesCoreProperties.getDocuments().getDelete().getCascadeLinks().setDisabledForModels(originalDisabledForModels);
 	}
 
 	private DataServicesCoreProperties createConfig(List<String> assetModel) {

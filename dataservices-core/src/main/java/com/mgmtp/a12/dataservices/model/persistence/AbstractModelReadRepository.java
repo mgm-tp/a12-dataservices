@@ -55,6 +55,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Abstract base implementation of {@link IModelReadRepository}.
  *
+ * @param <T> The type of the model managed by this repository; must extend {@link Model}.
  */
 @RequiredArgsConstructor
 @Slf4j

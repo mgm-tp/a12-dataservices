@@ -391,4 +391,49 @@ public interface RelationshipLinkRepository {
 			"findRoleOrderAfter is not supported by " + getClass().getName()
 		);
 	}
+
+	/**
+	 * Flushes pending changes to the data store immediately.
+	 *
+	 * This is a correctness requirement of a chunked, repeated-offset delete loop, not a
+	 * performance optimisation. Such a loop re-queries at offset `0` on every iteration because
+	 * the previous chunk's deletions shift what the offset would otherwise skip; the next query,
+	 * and any re-entered counting guard, must therefore already see the previous chunk's deletes
+	 * as applied. Relying on an automatic flush mode is not sufficient: an embedding project can
+	 * configure a deferred flush mode that only flushes on commit, and an automatic flush would
+	 * not apply at all if the chunk query were ever turned into a native query.
+	 *
+	 * The default implementation does nothing, so that a store needing no explicit flush - and any
+	 * existing implementation of this interface - keeps working unchanged. An implementation whose
+	 * writes are not visible to its own subsequent queries until flushed **must** override this:
+	 * without it the delete cascade stops making progress and fails with
+	 * `com.mgmtp.a12.dataservices.exception.IntegrityException`, rolling back the enclosing
+	 * transaction, so the document that triggered the cascade is not deleted either.
+	 */
+	default void flush() {
+		// No-op: the backing store makes prior writes visible to subsequent queries on its own.
+	}
+
+	/**
+	 * Returns the ids of links that the store itself considers candidates for orphan repair: links
+	 * referencing a document the store has no record of, either through one of their roles or
+	 * through their own link document.
+	 *
+	 * The result is a *candidate* set, not a verdict. A store can only speak for the documents it
+	 * knows about, while a document model may be served by a different
+	 * {@link com.mgmtp.a12.dataservices.document.persistence.IDocumentRepository}. Callers must
+	 * therefore re-check every returned id against all document repositories before deleting
+	 * anything.
+	 *
+	 * The default implementation returns an empty list, which opts the store out of orphan repair
+	 * entirely - the safe default, because a store that cannot identify its own orphans must not
+	 * have rows deleted on its behalf.
+	 *
+	 * @param offset the number of candidates to skip; must not be negative
+	 * @param limit  the maximum number of candidate ids to return; must be greater than zero
+	 * @return the ids of the candidate links, in a stable order across calls; empty if there are none
+	 */
+	default List<String> findOrphanedLinkIdCandidates(int offset, int limit) {
+		return List.of();
+	}
 }

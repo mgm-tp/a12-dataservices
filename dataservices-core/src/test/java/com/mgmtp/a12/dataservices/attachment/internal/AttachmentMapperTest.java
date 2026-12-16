@@ -31,20 +31,89 @@
  */
 package com.mgmtp.a12.dataservices.attachment.internal;
 
+import java.time.Instant;
+import java.util.AbstractList;
 import java.util.List;
 
 import org.mapstruct.factory.Mappers;
+import org.mockito.Mockito;
 import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.attachment.AttachmentAnnotation;
 import com.mgmtp.a12.dataservices.attachment.AttachmentHeader;
 import com.mgmtp.a12.dataservices.attachment.AttachmentHeaderSpec;
+import com.mgmtp.a12.dataservices.attachment.AttachmentReferenceType;
+import com.mgmtp.a12.dataservices.attachment.TypeOfTheContent;
+import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentAnnotationEntity;
+import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentHeaderEntity;
+import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentReferenceEntity;
+import com.mgmtp.a12.dataservices.document.DocumentReference;
 
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertTrue;
 
 public class AttachmentMapperTest {
 
 	private final AttachmentMapper attachmentMapper = Mappers.getMapper(AttachmentMapper.class);
+
+	@Test(description = "Should return empty references and annotations collections when mapping without collections")
+	public void shouldReturnEmptyCollectionsWhenMappingWithoutCollections() {
+		AttachmentHeaderEntity entity = AttachmentHeaderEntity.builder()
+			.id("attachment-id")
+			.fileName("file")
+			.build();
+
+		AttachmentHeader header = attachmentMapper.toAttachmentHeaderWithoutCollections(entity);
+
+		assertEquals(header.getReferences(), List.of());
+		assertEquals(header.getAnnotations(), List.of());
+	}
+
+	@Test(description = "Should never access the lazy references and annotations collections of the entity when mapping without collections")
+	public void shouldNotAccessLazyCollectionsWhenMappingWithoutCollections() {
+		AttachmentHeaderEntity entity = Mockito.mock(AttachmentHeaderEntity.class);
+		Mockito.when(entity.getId()).thenReturn("attachment-id");
+		Mockito.when(entity.getFileName()).thenReturn("file");
+
+		attachmentMapper.toAttachmentHeaderWithoutCollections(entity);
+
+		Mockito.verify(entity, Mockito.never()).getReferences();
+		Mockito.verify(entity, Mockito.never()).getAnnotations();
+	}
+
+	@Test(description = "Should map all scalar fields identically to the full mapper, including the typeOfTheContent enum conversion")
+	public void shouldMapAllScalarFieldsIdenticallyToFullMapper() {
+		AttachmentHeaderEntity entity = AttachmentHeaderEntity.builder()
+			.id("attachment-id")
+			.thumbnailBigId("big")
+			.thumbnailSmallId("small")
+			.fileName("file")
+			.createdAt(Instant.now())
+			.createdBy("creator")
+			.modifiedAt(Instant.now())
+			.modifiedBy("modifier")
+			.mimeType("image/png")
+			.size(10L)
+			.typeOfTheContent(TypeOfTheContent.ATTACHMENT_SECURED.toString())
+			.references(List.of())
+			.annotations(List.of())
+			.build();
+
+		AttachmentHeader fullHeader = attachmentMapper.toAttachmentHeader(entity);
+		AttachmentHeader withoutCollectionsHeader = attachmentMapper.toAttachmentHeaderWithoutCollections(entity);
+
+		assertEquals(withoutCollectionsHeader.getAttachmentId(), fullHeader.getAttachmentId());
+		assertEquals(withoutCollectionsHeader.getThumbnailBigId(), fullHeader.getThumbnailBigId());
+		assertEquals(withoutCollectionsHeader.getThumbnailSmallId(), fullHeader.getThumbnailSmallId());
+		assertEquals(withoutCollectionsHeader.getFilename(), fullHeader.getFilename());
+		assertEquals(withoutCollectionsHeader.getCreatedAt(), fullHeader.getCreatedAt());
+		assertEquals(withoutCollectionsHeader.getCreatedBy(), fullHeader.getCreatedBy());
+		assertEquals(withoutCollectionsHeader.getModifiedAt(), fullHeader.getModifiedAt());
+		assertEquals(withoutCollectionsHeader.getModifiedBy(), fullHeader.getModifiedBy());
+		assertEquals(withoutCollectionsHeader.getMimeType(), fullHeader.getMimeType());
+		assertEquals(withoutCollectionsHeader.getSize(), fullHeader.getSize());
+		assertEquals(withoutCollectionsHeader.getTypeOfTheContent(), fullHeader.getTypeOfTheContent());
+	}
 
 	@Test public void toHeaderSpecTest() {
 		AttachmentHeader attachmentHeader = AttachmentHeader.builder()
@@ -66,5 +135,76 @@ public class AttachmentMapperTest {
 		assertEquals(attachmentHeader.getSize(), attachmentHeaderSpec.getSize());
 		assertEquals(attachmentHeaderSpec.getBigThumbnailUrl(), bigThumbnailUrl);
 		assertEquals(attachmentHeaderSpec.getSmallThumbnailUrl(), smallThumbnailUrl);
+	}
+
+	@Test(description = "Should map all scalar fields and references when mapping without annotations")
+	public void shouldMapFieldsAndReferencesWhenMappingWithoutAnnotations() {
+		AttachmentHeaderEntity entity = headerEntityBuilder()
+			.annotations(List.of(AttachmentAnnotationEntity.builder().name("name").annotationValue("value").build()))
+			.build();
+
+		AttachmentHeader header = attachmentMapper.toAttachmentHeaderWithoutAnnotations(entity);
+
+		assertEquals(header.getAttachmentId(), "attachmentId");
+		assertEquals(header.getFilename(), "test.docx");
+		assertEquals(header.getMimeType(), "application/msword");
+		assertEquals(header.getSize(), Long.valueOf(12L));
+		assertEquals(header.getThumbnailBigId(), "bigId");
+		assertEquals(header.getThumbnailSmallId(), "smallId");
+		assertEquals(header.getTypeOfTheContent(), TypeOfTheContent.ATTACHMENT_SECURED);
+		assertEquals(header.getReferences().size(), 1);
+		assertEquals(header.getReferences().get(0).getType(), AttachmentReferenceType.DOCUMENT);
+		assertEquals(header.getReferences().get(0).getReference(), new DocumentReference("BusinessPartner/1"));
+	}
+
+	@Test(description = "Should return empty annotations when mapping without annotations")
+	public void shouldReturnEmptyAnnotationsWhenMappingWithoutAnnotations() {
+		AttachmentHeaderEntity entity = headerEntityBuilder()
+			.annotations(List.of(AttachmentAnnotationEntity.builder().name("name").annotationValue("value").build()))
+			.build();
+
+		AttachmentHeader header = attachmentMapper.toAttachmentHeaderWithoutAnnotations(entity);
+
+		assertTrue(header.getAnnotations().isEmpty());
+	}
+
+	@Test(description = "Should not touch the annotations collection when mapping without annotations")
+	public void shouldNotTouchAnnotationsCollectionWhenMappingWithoutAnnotations() {
+		AttachmentHeaderEntity entity = headerEntityBuilder().annotations(uninitializedCollection()).build();
+
+		AttachmentHeader header = attachmentMapper.toAttachmentHeaderWithoutAnnotations(entity);
+
+		assertTrue(header.getAnnotations().isEmpty());
+	}
+
+	private static AttachmentHeaderEntity.AttachmentHeaderEntityBuilder headerEntityBuilder() {
+		return AttachmentHeaderEntity.builder()
+			.id("attachmentId")
+			.fileName("test.docx")
+			.mimeType("application/msword")
+			.size(12L)
+			.thumbnailBigId("bigId")
+			.thumbnailSmallId("smallId")
+			.typeOfTheContent(TypeOfTheContent.ATTACHMENT_SECURED.name())
+			.references(List.of(AttachmentReferenceEntity.builder()
+				.type(AttachmentReferenceType.DOCUMENT)
+				.reference("BusinessPartner/1")
+				.build()));
+	}
+
+	/**
+	 * Stands in for an uninitialized Hibernate collection: every access fails instead of triggering a lazy load.
+	 */
+	private static List<AttachmentAnnotationEntity> uninitializedCollection() {
+		return new AbstractList<>() {
+
+			@Override public AttachmentAnnotationEntity get(int index) {
+				throw new IllegalStateException("annotations must not be accessed");
+			}
+
+			@Override public int size() {
+				throw new IllegalStateException("annotations must not be accessed");
+			}
+		};
 	}
 }

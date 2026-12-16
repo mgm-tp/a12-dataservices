@@ -43,12 +43,15 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.ClientHttpResponse;
 
 import com.mgmtp.a12.connector.rest.ResponseErrorHandler;
+import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.exception.RequestIdConflictException;
 
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -70,25 +73,75 @@ public class DataServicesErrorHandler implements ResponseErrorHandler {
 	@Override public void handleError(HttpRequest httpRequest, ClientHttpResponse clientHttpResponse) throws IOException {
 		@NonNull HttpStatusCode statusCode = clientHttpResponse.getStatusCode();
 		switch (statusCode) {
-		case NOT_FOUND:
-			throw new MissingDataException(getExceptionHeader(clientHttpResponse, "Data not found"), makeErrorDetail(statusCode, clientHttpResponse));
-		case FORBIDDEN:
-			throw new MissingAccessRightException(getExceptionHeader(clientHttpResponse, "Forbidden"), makeErrorDetail(statusCode, clientHttpResponse));
-		case BAD_REQUEST:
-			throw new BadRequest(getExceptionHeader(clientHttpResponse, "BadRequest"), makeErrorDetail(statusCode, clientHttpResponse));
-		case UNAUTHORIZED:
-			throw new MissingAccessRightException(getExceptionHeader(clientHttpResponse, "Unauthorized"), makeErrorDetail(statusCode, clientHttpResponse));
-		case CONFLICT:
-			RestErrorDetail errorDetail = makeErrorDetail(statusCode, clientHttpResponse);
-			try {
-				throw objectMapper.readValue(errorDetail.getResponse(), RequestIdConflictException.class);
-			} catch (JacksonException e) {
-				throw new ConflictException(getExceptionHeader(clientHttpResponse, "Conflict"), errorDetail);
+			case NOT_FOUND:
+				throw new MissingDataException(getExceptionHeader(clientHttpResponse, "Data not found"), makeErrorDetail(statusCode, clientHttpResponse));
+			case FORBIDDEN:
+				throw new MissingAccessRightException(getExceptionHeader(clientHttpResponse, "Forbidden"), makeErrorDetail(statusCode, clientHttpResponse));
+			case BAD_REQUEST:
+				throw new BadRequest(getExceptionHeader(clientHttpResponse, "BadRequest"), makeErrorDetail(statusCode, clientHttpResponse));
+			case UNAUTHORIZED:
+				throw new MissingAccessRightException(getExceptionHeader(clientHttpResponse, "Unauthorized"), makeErrorDetail(statusCode, clientHttpResponse));
+			case CONFLICT:
+				throw toConflictException(clientHttpResponse, makeErrorDetail(statusCode, clientHttpResponse));
+			default:
+				throw new GenericErrorException(
+					getExceptionHeader(clientHttpResponse, "Server error"),
+					makeErrorDetail(statusCode, clientHttpResponse));
+		}
+	}
+
+	/**
+	 * Selects the conflict exception that matches the error code of the payload.
+	 *
+	 * @param response the server response.
+	 * @param errorDetail the error detail of the response.
+	 * @return the conflict exception that matches the error code.
+	 */
+	private RuntimeException toConflictException(@NonNull ClientHttpResponse response, RestErrorDetail errorDetail) {
+		return switch (extractErrorCode(errorDetail.getResponse())) {
+			case ExceptionCodes.INTEGRITY_EXCEPTION_CODE -> new IntegrityException(getExceptionHeader(response, "Conflict"));
+			case ExceptionCodes.REQUEST_ID_CONFLICT_EXCEPTION_CODE -> toRequestIdConflictException(response, errorDetail);
+			case null, default -> new ConflictException(getExceptionHeader(response, "Conflict"), errorDetail);
+		};
+	}
+
+	/**
+	 * Reads the request id conflict of the payload.
+	 *
+	 * @param response the server response.
+	 * @param errorDetail the error detail of the response.
+	 * @return the request id conflict exception, or the generic conflict exception if the payload does not carry one.
+	 */
+	private RuntimeException toRequestIdConflictException(@NonNull ClientHttpResponse response, RestErrorDetail errorDetail) {
+		try {
+			return objectMapper.readValue(errorDetail.getResponse(), RequestIdConflictException.class);
+		} catch (JacksonException e) {
+			log.debug("Conflict payload is not a request id conflict", e);
+			return new ConflictException(getExceptionHeader(response, "Conflict"), errorDetail);
+		}
+	}
+
+	/**
+	 * Reads the error code of a server error payload. The code is read from `errorDetail.code`, or from the root
+	 * `code` as a fallback.
+	 *
+	 * @param payload the response body.
+	 * @return the error code, or null if the payload carries no code.
+	 */
+	private Integer extractErrorCode(String payload) {
+		try {
+			JsonNode root = objectMapper.readTree(payload);
+			JsonNode code = root.path("errorDetail").path("code");
+			if (code.isMissingNode()) {
+				code = root.path("code");
 			}
-		default:
-			throw new GenericErrorException(
-				getExceptionHeader(clientHttpResponse, "Server error"),
-				makeErrorDetail(statusCode, clientHttpResponse));
+			if (!code.isNumber() && !code.isString()) {
+				return null;
+			}
+			return code.asInt();
+		} catch (JacksonException e) {
+			log.debug("Conflict payload is not a JSON error object", e);
+			return null;
 		}
 	}
 

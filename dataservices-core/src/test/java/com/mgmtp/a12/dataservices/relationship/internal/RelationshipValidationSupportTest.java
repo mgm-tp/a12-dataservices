@@ -49,6 +49,7 @@ import com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkDocumen
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkEntityInvalidException;
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipModelMismatchException;
 import com.mgmtp.a12.dataservices.relationship.exception.RelationshipRoleMismatchException;
+import com.mgmtp.a12.dataservices.relationship.exception.RelationshipValidationException;
 import com.mgmtp.a12.dataservices.relationship.model.EntityCharacteristics;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModel;
 import com.mgmtp.a12.dataservices.relationship.model.RelationshipModelContent;
@@ -165,6 +166,15 @@ public class RelationshipValidationSupportTest {
 		verify(aggregatedDocumentRepository).existsByDocumentReference(sourceDocRef);
 		verify(aggregatedDocumentRepository).existsByDocumentReference(targetDocRef);
 		verify(aggregatedDocumentRepository).existsByDocumentReference(linkDocRef);
+	}
+
+	/**
+	 * Verifies that RelationshipValidationException is thrown instead of a NullPointerException when the link descriptor is null.
+	 */
+	@Test(expectedExceptions = RelationshipValidationException.class, description = "Should throw RelationshipValidationException when validateLinkCharacteristic is given a null link descriptor")
+	public void shouldThrowRelationshipValidationExceptionWhenValidateLinkCharacteristicGivenNullLinkDescriptor() {
+		// When / Then
+		validationSupport.validateLinkCharacteristic(null);
 	}
 
 	/**

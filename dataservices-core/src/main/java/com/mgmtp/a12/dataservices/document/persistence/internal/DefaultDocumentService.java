@@ -31,12 +31,13 @@
  */
 package com.mgmtp.a12.dataservices.document.persistence.internal;
 
-import java.io.StringReader;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,8 +45,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.collections4.ListUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.StopWatch;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
@@ -59,6 +64,7 @@ import com.mgmtp.a12.dataservices.common.exception.InvalidInputException;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
+import com.mgmtp.a12.dataservices.document.DeleteByModelsResult;
 import com.mgmtp.a12.dataservices.document.DocumentPart;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentReport;
@@ -72,11 +78,11 @@ import com.mgmtp.a12.dataservices.document.events.DocumentBeforeCreateEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeDeleteEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeIndexEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentBeforeUpdateEvent;
+import com.mgmtp.a12.dataservices.document.events.DocumentsAfterDeleteEvent;
+import com.mgmtp.a12.dataservices.document.events.DocumentsBeforeDeleteEvent;
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentAfterRepositoryCreateEvent;
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentAfterRepositoryDeleteEvent;
 import com.mgmtp.a12.dataservices.document.events.internal.DocumentAfterRepositoryUpdateEvent;
-import com.mgmtp.a12.dataservices.document.events.internal.DocumentsAfterDeleteEvent;
-import com.mgmtp.a12.dataservices.document.events.internal.DocumentsBeforeDeleteEvent;
 import com.mgmtp.a12.dataservices.document.exception.DocumentValidationException;
 import com.mgmtp.a12.dataservices.document.internal.DefaultDataServicesDocumentFactory;
 import com.mgmtp.a12.dataservices.document.internal.DocumentValidationResultMapper;
@@ -86,11 +92,11 @@ import com.mgmtp.a12.dataservices.document.internal.kernel.KernelDocumentService
 import com.mgmtp.a12.dataservices.document.persistence.DocumentComputationStrategy;
 import com.mgmtp.a12.dataservices.document.persistence.DocumentValidationStrategy;
 import com.mgmtp.a12.dataservices.document.persistence.IDocumentRepository;
-import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
-import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintValidator;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniquenessCriteriaServiceDispatcher;
 import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
 import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
 import com.mgmtp.a12.dataservices.internal.DocumentationDiagram;
+import com.mgmtp.a12.dataservices.model.ModelConstants;
 import com.mgmtp.a12.dataservices.model.internal.ModelFieldIdCache;
 import com.mgmtp.a12.dataservices.model.metadata.DocumentMetadataConstants;
 import com.mgmtp.a12.dataservices.model.persistence.IModelLoader;
@@ -103,6 +109,7 @@ import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository
 import com.mgmtp.a12.dataservices.query.indexing.internal.persistence.repository.searchtable.DocumentFieldsJpaRepository;
 import com.mgmtp.a12.dataservices.utils.internal.DocumentModelUtils;
 import com.mgmtp.a12.dataservices.utils.internal.DocumentUtils;
+import com.mgmtp.a12.dataservices.utils.internal.GenericUtils;
 import com.mgmtp.a12.dataservices.utils.internal.GroupValueConverter;
 import com.mgmtp.a12.dataservices.utils.internal.KernelUtils;
 import com.mgmtp.a12.kernel.md.document.apiV2.DocumentPointer;
@@ -120,7 +127,6 @@ import com.mgmtp.a12.model.header.Header;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import tools.jackson.databind.JsonNode;
 
 import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_ABSTRACT_MODEL_ERROR_KEY;
 import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FOUND_ERROR_KEY;
@@ -153,15 +159,17 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 	private final ModelFieldIdCache modelFieldIdCache;
 	private final DocumentSearchJpaRepository documentSearchJpaRepository;
 	private final QueryService queryService;
-	private final DocumentSupport documentSupport;
-	private final UniqueConstraintValidator uniqueConstraintValidator;
 	private final IDocumentV2Serializer documentV2Serializer;
 	private final IDocumentModelResolver documentModelResolver;
+	private final UniquenessCriteriaServiceDispatcher uniquenessCriteriaServiceDispatcher;
 
 	/** Used by the save paths that do not expose the reports of a save to the caller. */
 	private static final Consumer<DocumentReport> DISCARD_REPORTS = report -> { };
 
 	private static final String REPOSITORY_NOT_FOUND = "No Document Repository found for model [%s]";
+
+	/** Maximum quantity of document references that one delete statement binds. PostgreSQL permits 65535 parameters per statement. */
+	private static final int DELETE_STATEMENT_BATCH_SIZE = 1000;
 
 	/**
 	 * @event {@link DocumentBeforeCreateEvent}
@@ -211,7 +219,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 		DocumentV2 computedDocument =
 			computeAndValidateDocument(documentToCreate.getKernelDocument(), locale, validationStrategy, computationStrategy, reportConsumer);
 		DataServicesDocument updatedDataServiceDocument = dataServicesDocumentFactory.newDataServicesDocument(computedDocument);
-		uniqueConstraintValidator.insert(computedDocument, updatedDataServiceDocument.getMetadata().getDocRef(), locale);
+		uniquenessCriteriaServiceDispatcher.insert(computedDocument, updatedDataServiceDocument.getMetadata().getDocRef(), locale);
 		documentRepository.create(updatedDataServiceDocument);
 		indexFields(updatedDataServiceDocument);
 		eventPublisher.publishEvent(new DocumentAfterRepositoryCreateEvent(updatedDataServiceDocument));
@@ -349,7 +357,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 			reportConsumer
 		);
 		DataServicesDocument updatedDocument = dataServicesDocumentFactory.newDataServicesDocument(computedDocument);
-		uniqueConstraintValidator.update(computedDocument, updatedDocument.getMetadata().getDocRef(), locale);
+		uniquenessCriteriaServiceDispatcher.update(computedDocument, updatedDocument.getMetadata().getDocRef(), locale);
 		indexBehavior.ifPresent(behavior -> behavior.dropDocumentFields(oldDocument));
 		documentRepository.update(updatedDocument);
 		indexFields(updatedDocument);
@@ -380,7 +388,7 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 				behavior.dropDocumentFields(dataServicesDocument);
 			});
 			getDocumentRepository(dataServicesDocument.getKernelDocument()).delete(documentReference);
-			uniqueConstraintValidator.deleteByDocRef(documentReference);
+			uniquenessCriteriaServiceDispatcher.deleteByDocRef(documentReference);
 
 			eventPublisher.publishEvent(new DocumentAfterRepositoryDeleteEvent(dataServicesDocument));
 			attachmentHandler.ifPresent(handler -> handler.deleteAttachmentsForDocument(dataServicesDocument.getKernelDocument(), documentReference));
@@ -390,36 +398,126 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 		});
 	}
 
+	/**
+	 * @event {@link DocumentsBeforeDeleteEvent}
+	 * @event {@link DocumentsAfterDeleteEvent}
+	 */
 	@Override
 	@Transactional
 	public void deleteAll(@NonNull Collection<DocumentReference> documentReferences) {
 		StopWatch stopWatch = StopWatch.createStarted();
-		if (documentReferences.size() > dataServicesCoreProperties.getDocuments().getMultiDelete().getLimit()) {
-			throw new InvalidInputException(ExceptionCodes.HARD_LIMIT_EXCEEDED_EXCEPTION_CODE, ExceptionKeys.HARD_LIMIT_EXCEEDED_ERROR_KEY,
-				"Number of documents to be deleted [%d] is higher than maximum allowed [%d]".formatted(
-					documentReferences.size(), dataServicesCoreProperties.getDocuments().getMultiDelete().getLimit()));
-		}
-
 		checkModelReadAndDocumentMultiDeletePermission(documentReferences);
 
-		eventPublisher.publishEvent(new DocumentsBeforeDeleteEvent(documentReferences));
+		// Modifiable copy so that listeners can add or remove document references regardless of the caller's collection.
+		DocumentsBeforeDeleteEvent beforeDeleteEvent = new DocumentsBeforeDeleteEvent(new ArrayList<>(documentReferences));
+		eventPublisher.publishEvent(beforeDeleteEvent);
 
-		List<String> docRefStrings = documentReferences.stream().map(DocumentReference::toString).toList();
-		if (indexBehavior.isPresent()) {
-			documentFieldsJpaRepository.deleteDocumentFieldEntitiesByDocRefIn(docRefStrings);
-			documentSearchJpaRepository.deleteDocumentSearchEntitiesByDocRefIn(docRefStrings);
+		// Listeners may have added or removed document references; the resulting collection is deleted as is.
+		Collection<DocumentReference> documentReferencesToDelete = beforeDeleteEvent.getDocumentReferences();
+
+		// Each statement binds one parameter per document reference, so each model list is divided to stay below the database limit.
+		Map<String, List<List<DocumentReference>>> docRefBatchesByModel = documentReferencesToDelete.stream()
+			.collect(Collectors.groupingBy(DocumentReference::getDocumentModelName, LinkedHashMap::new,
+				Collectors.collectingAndThen(Collectors.toList(), modelDocRefs -> ListUtils.partition(modelDocRefs, DELETE_STATEMENT_BATCH_SIZE))));
+
+		// The index data, the documents and the attachments do not depend on each other, so one batch deletes all three.
+		docRefBatchesByModel
+			.forEach((modelName, docRefBatches) -> docRefBatches
+				.forEach(docRefBatch -> {
+					if (indexBehavior.isPresent()) {
+						List<String> docRefStringBatch = docRefBatch.stream().map(DocumentReference::toString).toList();
+						documentFieldsJpaRepository.deleteDocumentFieldEntitiesByDocRefIn(docRefStringBatch);
+						documentSearchJpaRepository.deleteDocumentSearchEntitiesByDocRefIn(docRefStringBatch);
+					}
+					getDocumentRepository(modelName).deleteAll(modelName, docRefBatch);
+					uniquenessCriteriaServiceDispatcher.deleteByDocRefs(modelName, docRefBatch);
+					attachmentHandler.ifPresent(ah -> ah.deleteAttachmentsForDocuments(docRefBatch));
+				}));
+
+		eventPublisher.publishEvent(new DocumentsAfterDeleteEvent(documentReferencesToDelete));
+
+		if (log.isDebugEnabled()) {
+			log.debug("Documents [{}] have been deleted in [{}] ms",
+				documentReferencesToDelete.stream().map(DocumentReference::toString).toList(),
+				stopWatch.getTime(TimeUnit.MILLISECONDS));
 		}
-		documentReferences.stream()
-			.collect(Collectors.groupingBy(DocumentReference::getDocumentModelName))
-			.forEach((key, value) -> getDocumentRepository(key).deleteAll(key, value));
-		documentReferences.forEach(uniqueConstraintValidator::deleteByDocRef);
+	}
 
-		attachmentHandler.ifPresent(ah -> ah.deleteAttachmentsForDocuments(documentReferences));
+	/**
+	 * Deletes every document of the given document models, together with the data that depends on each document.
+	 * The method resolves no model hierarchy. A document model that the caller does not name keeps its documents.
+	 *
+	 * @param documentModelNames the names of the document models to clear; must not be null and must not be empty.
+	 * @return the deleted document references for each named document model; never null.
+	 * @event {@link DocumentsBeforeDeleteEvent}
+	 * @event {@link DocumentsAfterDeleteEvent}
+	 */
+	@Transactional
+	@Override public DeleteByModelsResult deleteAllByModels(@NonNull Collection<String> documentModelNames) {
+		StopWatch stopWatch = StopWatch.createStarted();
+		List<String> modelNames = documentModelNames.stream().distinct().toList();
+		validateDeleteByModelsInput(modelNames);
 
-		eventPublisher.publishEvent(new DocumentsAfterDeleteEvent(documentReferences));
+		List<Header> modelHeaders = modelHeaderJpaRepository.findAllByIdIn(modelNames);
+		validateDocumentModelsExist(modelNames, modelHeaders);
 
-		log.debug("Documents [{}] have been deleted in [{}] ms", docRefStrings,
+		// The checks run before the first query, so that a named model without a document is also covered.
+		modelHeaders.forEach(modelPermissionEvaluator::checkModelReadPermission);
+		documentPermissionEvaluator.checkDocumentMultiDeletePermission(modelHeaders);
+
+		Map<String, List<DocumentReference>> docRefsByModel = modelNames.stream()
+			.collect(Collectors.toMap(Function.identity(), this::findAllDocRefsForModel, (first, second) -> first, LinkedHashMap::new));
+
+		deleteAll(docRefsByModel.values().stream().flatMap(List::stream).toList());
+
+		log.debug("Documents of models [{}] have been deleted in [{}] ms", String.join(",", modelNames),
 			stopWatch.getTime(TimeUnit.MILLISECONDS));
+		return new DeleteByModelsResult(docRefsByModel);
+	}
+
+	private List<DocumentReference> findAllDocRefsForModel(String modelName) {
+		return documentRepositories.stream()
+			.flatMap(repository -> repository.findAllDocRefsForModel(modelName).stream())
+			.toList();
+	}
+
+	private void validateDeleteByModelsInput(List<String> modelNames) {
+		if (modelNames.isEmpty() || modelNames.stream().anyMatch(StringUtils::isBlank)) {
+			throw new InvalidInputException(ExceptionCodes.RPC_ERROR_EXCEPTION_CODE, ExceptionKeys.INVALID_INPUT_ERROR_KEY,
+				"The list of document model names must contain at least one name, and no name must be blank");
+		}
+
+		List<String> modelsWithDisabledCascade = dataServicesCoreProperties.getDocuments().getDelete().getCascadeLinks().getDisabledForModels();
+		if (modelsWithDisabledCascade != null) {
+			List<String> refusedModelNames = modelNames.stream()
+				.filter(modelName -> GenericUtils.matchOrAll(modelName, modelsWithDisabledCascade))
+				.toList();
+			if (!refusedModelNames.isEmpty()) {
+				throw new InvalidInputException(ExceptionCodes.RPC_ERROR_EXCEPTION_CODE, ExceptionKeys.INVALID_INPUT_ERROR_KEY,
+					"Documents of the models [%s] cannot be deleted because cascade delete of links is disabled for them".formatted(
+						String.join(", ", refusedModelNames)));
+			}
+		}
+	}
+
+	/**
+	 * Verifies that each requested model name belongs to a model of type `document`.
+	 *
+	 * @param inputModelNames the requested model names
+	 * @param foundModelHeaders the headers of the models that the model repository returned
+	 * @throws NotFoundException if at least one requested name has no document model
+	 */
+	private void validateDocumentModelsExist(List<String> inputModelNames, List<Header> foundModelHeaders) {
+		Set<String> fondDocumentModelIds = foundModelHeaders.stream()
+			.filter(header -> ModelConstants.DOCUMENT_MODEL_TYPE.equals(header.getModelType()))
+			.map(Header::getId)
+			.collect(Collectors.toSet());
+
+		Collection<String> unknownModelNames = CollectionUtils.removeAll(inputModelNames, fondDocumentModelIds);
+		if (!unknownModelNames.isEmpty()) {
+			throw new NotFoundException(ExceptionKeys.MODEL_NOT_FOUND_ERROR_KEY,
+				"No document model found for [%s]".formatted(String.join(", ", unknownModelNames)));
+		}
 	}
 
 	/**
@@ -429,14 +527,13 @@ import static com.mgmtp.a12.dataservices.exception.ExceptionKeys.DOCUMENT_NOT_FO
 	public Optional<DataServicesDocument> load(@NonNull DocumentReference documentReference) {
 		StopWatch stopWatch = StopWatch.createStarted();
 
-		QueryPage<DocumentTreeResult> result = queryService.query(DocumentUtils.buildQueryLoadDocumentByDocRef(documentReference), null);
+		// The query only proves existence and access, the content is read from the repository.
+		QueryPage<DocumentTreeResult> result = queryService.query(DocumentUtils.buildQueryLoadDocRefOnly(documentReference), null);
+		if (result.getContent().isEmpty()) {
+			return Optional.empty();
+		}
 
-		Optional<DataServicesDocument> dataServicesDocument = result.getContent().stream()
-			.findFirst()
-			.map(DocumentTreeResult::getDocument)
-			.map(JsonNode::toString)
-			.map(json -> documentSupport.convertJSONToDocument(documentReference.getDocumentModelName(), new StringReader(json)))
-			.map(dataServicesDocumentFactory::newDataServicesDocument);
+		Optional<DataServicesDocument> dataServicesDocument = findByDocumentReference(documentReference);
 
 		dataServicesDocument.ifPresent(d -> {
 			eventPublisher.publishEvent(new DocumentAfterLoadEvent(documentReference, d.getKernelDocument()));

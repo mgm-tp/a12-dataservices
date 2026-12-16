@@ -36,6 +36,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import com.mgmtp.a12.dataservices.attachment.AttachmentAnnotation;
 import com.mgmtp.a12.dataservices.attachment.AttachmentHeader;
 import com.mgmtp.a12.dataservices.attachment.AttachmentReference;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentReferenceEntity;
@@ -52,11 +53,30 @@ import lombok.NonNull;
 @OnlyForUsage public interface AttachmentHeaderRepository {
 
 	/**
-	 * Creates a new attachment header.
+	 * Creates a new attachment header. The header is inserted, never merged into a stored row.
 	 *
 	 * @param header The attachment header to create; must not be null.
+	 * @throws com.mgmtp.a12.dataservices.exception.IntegrityException If the attachment identifier is already in use.
 	 */
 	void create(@NonNull AttachmentHeader header);
+
+	/**
+	 * Replaces all annotations of a stored attachment header. No other field of the header changes.
+	 *
+	 * @param attachmentId The attachment identifier; must not be null.
+	 * @param annotations The new annotations; must not be null. An empty list removes all annotations.
+	 * @return The attachment header with the new annotations.
+	 * @throws com.mgmtp.a12.dataservices.common.exception.NotFoundException If no header with this identifier is stored.
+	 */
+	AttachmentHeader replaceAnnotations(@NonNull String attachmentId, @NonNull List<AttachmentAnnotation> annotations);
+
+	/**
+	 * Checks whether an attachment header with the given identifier is stored.
+	 *
+	 * @param attachmentId The attachment identifier; must not be null.
+	 * @return `true` if the header is stored; `false` otherwise.
+	 */
+	boolean exists(@NonNull String attachmentId);
 
 	/**
 	 * Finds an attachment header by its identifier.
@@ -65,6 +85,28 @@ import lombok.NonNull;
 	 * @return An {@link Optional} containing the header if found; otherwise empty.
 	 */
 	Optional<AttachmentHeader> findById(@NonNull String attachmentId);
+
+	/**
+	 * Finds an attachment header by its identifier, guaranteeing only its references are populated.
+	 * Override for a cheaper query; the default delegates to {@link #findById(String)}.
+	 *
+	 * @param attachmentId The attachment identifier; must not be null.
+	 * @return An {@link Optional} containing the header if found; otherwise empty. Annotations are not guaranteed to be populated.
+	 */
+	default Optional<AttachmentHeader> findByIdWithReferences(@NonNull String attachmentId) {
+		return findById(attachmentId);
+	}
+
+	/**
+	 * Finds an attachment header by its identifier without its `references` and `annotations` collections.
+	 * The default implementation falls back to {@link #findById(String)}.
+	 *
+	 * @param attachmentId The attachment identifier; must not be null.
+	 * @return An {@link Optional} containing the header if found; otherwise empty.
+	 */
+	default Optional<AttachmentHeader> findByIdWithoutCollections(@NonNull String attachmentId) {
+		return findById(attachmentId);
+	}
 
 	/**
 	 * Deletes an attachment header by its identifier.

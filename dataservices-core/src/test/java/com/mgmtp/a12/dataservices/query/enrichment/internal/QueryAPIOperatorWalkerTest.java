@@ -47,6 +47,7 @@ import com.mgmtp.a12.dataservices.query.constraint.logical.NotOperator;
 import com.mgmtp.a12.dataservices.query.constraint.matching.ExactMatchOperator;
 import com.mgmtp.a12.dataservices.query.constraint.matching.HasOperator;
 import com.mgmtp.a12.dataservices.query.constraint.matching.SimpleSearchOperator;
+import com.mgmtp.a12.dataservices.query.enrichement.Enrichments;
 import com.mgmtp.a12.dataservices.query.enrichement.FieldDescriptor;
 import com.mgmtp.a12.dataservices.query.generator.sql.QueryGeneratorConstants;
 
@@ -59,6 +60,7 @@ import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 
 /**
  * Unit tests for `QueryAPIOperatorWalker`.
@@ -392,5 +394,127 @@ public class QueryAPIOperatorWalkerTest extends AbstractQueryContextAwareTest {
 		assertNotNull(
 			context.getEnrichments().getFieldDescriptor("/BusinessPartnerRoot/Name").getRepeatable(),
 			"Walker must recurse into the child constraint of a ConstraintAware operator");
+	}
+
+	private static final String DATE_FIELD = "/ContractRoot/ContractDates/ContractEndDate";
+	private static final String DATE_TIME_FIELD = "/ContractRoot/ContractDates/ContractStartDate";
+	private static final String DATE_FRAGMENT_FIELD = "/ContractRoot/ContractDates/ContractReviewDate";
+
+	/**
+	 * Verifies that an `exact_match` operator with `values` on a date field passes the enrichment
+	 * when each entry uses the date format of the field.
+	 */
+	@Test(enabled = true, description = "Should accept exact_match values when the field is a date field")
+	public void shouldAcceptExactMatchValuesWhenFieldIsDateField() {
+		ExactMatchOperator<Object> operator = ExactMatchOperator.builder()
+			.field(DATE_FIELD)
+			.values(List.of("2024-07-01", "2024-01-01"))
+			.build();
+
+		walker.walkConstraint(operator, DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, newQueryContext());
+	}
+
+	/**
+	 * Verifies that an `exact_match` operator with `values` on a DateTime field passes the enrichment
+	 * when each entry uses the DateTime format of the field.
+	 */
+	@Test(enabled = true, description = "Should accept exact_match values when the field is a DateTime field")
+	public void shouldAcceptExactMatchValuesWhenFieldIsDateTimeField() {
+		ExactMatchOperator<Object> operator = ExactMatchOperator.builder()
+			.field(DATE_TIME_FIELD)
+			.values(List.of("2024-07-01T10:00:00", "2024-01-01T10:00:00"))
+			.build();
+
+		walker.walkConstraint(operator, DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, newQueryContext());
+	}
+
+	/**
+	 * Verifies that an `exact_match` operator with `values` on a date fragment field passes the
+	 * enrichment when each entry uses the fragment format of the field.
+	 */
+	@Test(enabled = true, description = "Should accept exact_match values when the field is a date fragment field")
+	public void shouldAcceptExactMatchValuesWhenFieldIsDateFragmentField() {
+		ExactMatchOperator<Object> operator = ExactMatchOperator.builder()
+			.field(DATE_FRAGMENT_FIELD)
+			.values(List.of("2024", "2023"))
+			.build();
+
+		walker.walkConstraint(operator, DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, newQueryContext());
+	}
+
+	/**
+	 * Verifies that the enrichment does not parse the entries of `values`. The SQL generator compares
+	 * each entry as it is with the stored value, so an entry in another format matches no document.
+	 */
+	@Test(enabled = true, description = "Should accept exact_match values when an entry does not use the date format of the field")
+	public void shouldAcceptExactMatchValuesWhenEntryDoesNotUseDateFormat() {
+		ExactMatchOperator<Object> operator = ExactMatchOperator.builder()
+			.field(DATE_FIELD)
+			.values(List.of("2024-07-01", "01.01.2024"))
+			.build();
+
+		walker.walkConstraint(operator, DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, newQueryContext());
+	}
+
+	/**
+	 * Verifies that an `exact_match` operator with `values` on a date field stores no value
+	 * enrichment, because no SQL generator reads it for `exact_match`.
+	 */
+	@Test(enabled = true, description = "Should not store a value enrichment when exact_match uses values on a date field")
+	public void shouldNotStoreValueEnrichmentWhenExactMatchUsesValuesOnDateField() {
+		ExactMatchOperator<Object> operator = ExactMatchOperator.builder()
+			.field(DATE_FIELD)
+			.values(List.of("2024-07-01", "2024-01-01"))
+			.build();
+		QueryContext context = newQueryContext();
+
+		walker.walkConstraint(operator, DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, context);
+
+		assertNull(context.getEnrichments().getOperatorEnrichment(operator).get(Enrichments.VALUE_PROPERTY));
+	}
+
+	/**
+	 * Verifies that an `exact_match` operator with a single `value` on a date field stores no value
+	 * enrichment, because no SQL generator reads it for `exact_match`.
+	 */
+	@Test(enabled = true, description = "Should not store a value enrichment when exact_match uses a single value on a date field")
+	public void shouldNotStoreValueEnrichmentWhenExactMatchUsesSingleValueOnDateField() {
+		ExactMatchOperator<Object> operator = ExactMatchOperator.builder()
+			.field(DATE_FIELD)
+			.value("2024-07-01")
+			.build();
+		QueryContext context = newQueryContext();
+
+		walker.walkConstraint(operator, DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, context);
+
+		assertNull(context.getEnrichments().getOperatorEnrichment(operator).get(Enrichments.VALUE_PROPERTY));
+	}
+
+	/**
+	 * Verifies that the enrichment does not parse a single `value`. The SQL generator compares the value
+	 * as it is with the stored value, so a value in another format matches no document.
+	 */
+	@Test(enabled = true, description = "Should accept exact_match value when the value does not use the date format of the field")
+	public void shouldAcceptExactMatchValueWhenValueDoesNotUseDateFormat() {
+		ExactMatchOperator<Object> operator = ExactMatchOperator.builder()
+			.field(DATE_FIELD)
+			.value("01.01.2024")
+			.build();
+
+		walker.walkConstraint(operator, DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, newQueryContext());
+	}
+
+	/**
+	 * Verifies that the enrichment accepts a single `value` that is not a string on a date field.
+	 * The SQL generator compares the text of the value with the stored value.
+	 */
+	@Test(enabled = true, description = "Should accept exact_match value when the value on a date field is not a string")
+	public void shouldAcceptExactMatchValueWhenValueOnDateFieldIsNotString() {
+		ExactMatchOperator<Object> operator = ExactMatchOperator.builder()
+			.field(DATE_FIELD)
+			.value(20240701)
+			.build();
+
+		walker.walkConstraint(operator, DocumentModelConstants.CONTRACT_DOCUMENT_MODEL, newQueryContext());
 	}
 }

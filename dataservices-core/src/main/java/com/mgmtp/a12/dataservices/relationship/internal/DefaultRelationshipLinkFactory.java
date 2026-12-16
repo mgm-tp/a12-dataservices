@@ -31,8 +31,6 @@
  */
 package com.mgmtp.a12.dataservices.relationship.internal;
 
-import java.util.List;
-
 import org.jetbrains.annotations.NotNull;
 
 import com.mgmtp.a12.dataservices.document.DocumentReference;
@@ -60,7 +58,7 @@ public class DefaultRelationshipLinkFactory implements RelationshipLinkFactory {
 
 	@Override
 	public RelationshipLink createLink(LinkDescriptor linkDescriptor, DocumentReference linkDocRef) {
-		return getRelationshipLink(linkDescriptor, linkDocRef, null);
+		return createRelationshipLinkInternal(linkDescriptor, linkDocRef, null);
 	}
 
 	/**
@@ -72,10 +70,10 @@ public class DefaultRelationshipLinkFactory implements RelationshipLinkFactory {
 	 * @return the created relationship link
 	 */
 	public RelationshipLink createLink(LinkDescriptor linkDescriptor, DocumentReference linkDocRef, ComputedRank computedRank) {
-		return getRelationshipLink(linkDescriptor, linkDocRef, computedRank);
+		return createRelationshipLinkInternal(linkDescriptor, linkDocRef, computedRank);
 	}
 
-	@NotNull private RelationshipLink getRelationshipLink(LinkDescriptor linkDescriptor, DocumentReference linkDocRef,
+	@NotNull private RelationshipLink createRelationshipLinkInternal(LinkDescriptor linkDescriptor, DocumentReference linkDocRef,
 		ComputedRank computedRank) {
 		relationshipValidationSupport.validateLink(linkDescriptor, linkDocRef);
 
@@ -84,9 +82,10 @@ public class DefaultRelationshipLinkFactory implements RelationshipLinkFactory {
 		}
 
 		RelationshipLink newLink = new DataServicesRelationshipLink(linkDescriptor.getRelationshipModel());
-		List<RelationshipRoleSpec> entities = linkDescriptor.getEntities();
-		newLink.addRole(new DataServicesRelationshipRole(entities.get(0).getRole(), entities.get(0).getDocRef(), computedRank.orderRank()));
-		newLink.addRole(new DataServicesRelationshipRole(entities.get(1).getRole(), entities.get(1).getDocRef(), computedRank.complementaryOrderRank()));
+		RelationshipRoleSpec sourceRole = linkDescriptor.getSourceRole();
+		RelationshipRoleSpec targetRole = linkDescriptor.getTargetRole();
+		newLink.addRole(new DataServicesRelationshipRole(sourceRole.getRole(), sourceRole.getDocRef(), computedRank.orderRank()));
+		newLink.addRole(new DataServicesRelationshipRole(targetRole.getRole(), targetRole.getDocRef(), computedRank.complementaryOrderRank()));
 		newLink.setLinkDocumentDocRef(linkDocRef);
 		return newLink;
 	}

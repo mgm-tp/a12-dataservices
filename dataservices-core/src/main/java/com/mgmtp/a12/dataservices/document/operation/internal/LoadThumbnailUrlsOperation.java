@@ -31,7 +31,9 @@
  */
 package com.mgmtp.a12.dataservices.document.operation.internal;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -39,7 +41,6 @@ import java.util.stream.Collectors;
 
 import com.mgmtp.a12.dataservices.attachment.AttachmentReferenceType;
 import com.mgmtp.a12.dataservices.attachment.AttachmentThumbnailUrl;
-import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentHeaderEntity;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentReferenceEntity;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.repository.AttachmentReferenceJpaRepository;
 import com.mgmtp.a12.dataservices.attachment.persitence.internal.ThumbnailUtil;
@@ -75,22 +76,46 @@ public class LoadThumbnailUrlsOperation {
 			return new HashMap<>();
 		}
 
-		Map<String, Map<String, AttachmentThumbnailUrl>> result = new HashMap<>();
 		Set<DocumentReference> documentReferences = LoadedDocumentReferencesContextHolder.getAllDocumentReferences();
-
-		for (DocumentReference documentReference : documentReferences) {
-			Map<String, AttachmentThumbnailUrl> thumbnailUrlsMap = constructThumbnailUrlsMap(documentReference.toString(), thumbnailUtilOpt.get());
-			if (!thumbnailUrlsMap.isEmpty()) {
-				result.put(documentReference.toString(), thumbnailUrlsMap);
-			}
+		if (documentReferences.isEmpty()) {
+			return new HashMap<>();
 		}
 
-		return result;
+		List<String> references = documentReferences.stream()
+			.map(DocumentReference::toString)
+			.toList();
+		ThumbnailUtil thumbnailUtil = thumbnailUtilOpt.get();
+
+		List<AttachmentReferenceEntity> attachmentReferences = findAttachmentReferences(references);
+		Map<String, AttachmentThumbnailUrl> thumbnailUrlsByAttachmentId = resolveThumbnailUrls(attachmentReferences, thumbnailUtil);
+
+		return attachmentReferences.stream()
+			.collect(Collectors.groupingBy(AttachmentReferenceEntity::getReference,
+				Collectors.toMap(r -> r.getAttachmentHeader().getId(),
+					r -> thumbnailUrlsByAttachmentId.get(r.getAttachmentHeader().getId()),
+					(first, second) -> first)));
 	}
 
-	private Map<String, AttachmentThumbnailUrl> constructThumbnailUrlsMap(String documentReference, ThumbnailUtil thumbnailUtil) {
-		return attachmentReferenceJpaRepository.findAllByTypeAndReference(AttachmentReferenceType.DOCUMENT, documentReference).stream()
-			.map(AttachmentReferenceEntity::getAttachmentHeader)
-			.collect(Collectors.toMap(AttachmentHeaderEntity::getId, thumbnailUtil::getThumbnailUrl));
+	/**
+	 * Queries the references in chunks, so that the `in` list never exceeds the maximum number of bind parameters of the database.
+	 */
+	private List<AttachmentReferenceEntity> findAttachmentReferences(List<String> references) {
+		List<AttachmentReferenceEntity> attachmentReferences = new ArrayList<>();
+		for (int offset = 0; offset < references.size(); offset += AttachmentReferenceJpaRepository.MAX_REFERENCES_PER_QUERY) {
+			List<String> chunk = references.subList(offset, Math.min(offset + AttachmentReferenceJpaRepository.MAX_REFERENCES_PER_QUERY, references.size()));
+			attachmentReferences.addAll(attachmentReferenceJpaRepository.findAllByTypeAndReferenceInFetchHeader(AttachmentReferenceType.DOCUMENT, chunk));
+		}
+		return attachmentReferences;
+	}
+
+	/**
+	 * Resolves the thumbnail URLs once per distinct attachment, as several documents may reference the same attachment.
+	 */
+	private static Map<String, AttachmentThumbnailUrl> resolveThumbnailUrls(List<AttachmentReferenceEntity> attachmentReferences,
+		ThumbnailUtil thumbnailUtil) {
+		Map<String, AttachmentThumbnailUrl> thumbnailUrlsByAttachmentId = new HashMap<>();
+		attachmentReferences.forEach(reference -> thumbnailUrlsByAttachmentId.computeIfAbsent(reference.getAttachmentHeader().getId(),
+			attachmentId -> thumbnailUtil.getThumbnailUrl(reference.getAttachmentHeader())));
+		return thumbnailUrlsByAttachmentId;
 	}
 }

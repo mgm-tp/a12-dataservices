@@ -66,13 +66,15 @@ public @interface RemoteOperation {
 	boolean isMutation() default true;
 
 	/**
-	 * Unique operation name. required parameter. Used to look-up proper implementation of the Operation
+	 * Unique operation name. This is a required parameter. Used to look-up proper implementation of the Operation.
+	 * @return The unique operation name.
 	 */
 	String name();
 
 	/**
 	 * The group of operation, optional parameter.
 	 * This field serves as a convenient way to enable/disable operations in batch.
+	 * @return The group of operation.
 	 */
 	String group() default "";
 

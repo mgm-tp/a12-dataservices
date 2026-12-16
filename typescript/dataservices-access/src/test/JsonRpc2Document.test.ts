@@ -35,6 +35,7 @@ import { LoadAttachmentUrlJsonRpc2 } from "../Attachment/index.js";
 import {
 	AddDocumentJsonRpc2Response,
 	CopyDocumentJsonRpc2Response,
+	DeleteByModelsJsonRpc2Response,
 	DocumentJsonRpc2Request,
 	DocumentValidationError,
 	GetDocumentJsonRpc2Response,
@@ -47,6 +48,7 @@ import { loadResource } from "./utils/ObjectUtils.js";
 import {
 	addDocumentRequest,
 	copyDocumentRequest,
+	deleteByModelsRequest,
 	deleteDocumentRequest,
 	getDocumentRequest,
 	modifyDocumentRequest,
@@ -558,6 +560,152 @@ suite("JSON-RPC Document Tests", () => {
 				}),
 				false,
 				"Check with 'docRefs' omitted"
+			);
+		});
+	});
+
+	suite("Delete By Models Operation", () => {
+		test("Request", () => {
+			strictEqual(
+				DocumentJsonRpc2Request.DeleteByModelsJsonRpc2Request.isInstance(deleteByModelsRequest),
+				true,
+				"Check request"
+			);
+
+			strictEqual(
+				DocumentJsonRpc2Request.DeleteByModelsJsonRpc2Request.isInstance({
+					...deleteByModelsRequest,
+					params: {}
+				}),
+				false,
+				"Check with 'models' omitted"
+			);
+		});
+
+		test("Response", () => {
+			const deleteByModelsResponse = {
+				jsonrpc: "2.0",
+				id: "DeleteByModels",
+				result: {
+					docRefsByModel: {
+						Contract: ["Contract/1", "Contract/2"],
+						BusinessPartner: ["BusinessPartner/1"]
+					},
+					deletedCount: 3
+				}
+			};
+
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance(deleteByModelsResponse),
+				true,
+				"Check operation response recognized"
+			);
+
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance({
+					jsonrpc: "2.0",
+					id: "DeleteByModels",
+					result: { docRefsByModel: {}, deletedCount: 0 }
+				}),
+				true,
+				"Delete By Models response that deleted no document should be recognized"
+			);
+
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance({
+					jsonrpc: "2.0",
+					id: "DeleteByModels",
+					result: { docRefsByModel: { Contract: [] }, deletedCount: 0 }
+				}),
+				true,
+				"Delete By Models response with an empty docRef array should be recognized"
+			);
+
+			const responseWithoutResult = { jsonrpc: "2.0", id: "DeleteByModels" };
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance(responseWithoutResult),
+				false,
+				"Delete By Models response without result field should not be valid"
+			);
+
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance({ ...deleteByModelsResponse, result: null }),
+				false,
+				"Delete By Models response with a null result should not be valid"
+			);
+
+			const responseWithoutDocRefsByModel = omitAtPath(deleteByModelsResponse, [
+				"result",
+				"docRefsByModel"
+			]);
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance(responseWithoutDocRefsByModel),
+				false,
+				"Check invalid response (no docRefsByModel)"
+			);
+
+			const responseWithoutDeletedCount = omitAtPath(deleteByModelsResponse, [
+				"result",
+				"deletedCount"
+			]);
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance(responseWithoutDeletedCount),
+				false,
+				"Check invalid response (no deletedCount)"
+			);
+
+			const responseWithWrongDeletedCountType = replaceAtPath(
+				deleteByModelsResponse,
+				["result", "deletedCount"],
+				"3"
+			);
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance(responseWithWrongDeletedCountType),
+				false,
+				"Delete By Models response with a non number deletedCount should not be valid"
+			);
+
+			const responseWithArrayDocRefsByModel = replaceAtPath(
+				deleteByModelsResponse,
+				["result", "docRefsByModel"],
+				[["Contract/1"]]
+			);
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance(responseWithArrayDocRefsByModel),
+				false,
+				"Delete By Models response with an array docRefsByModel should not be valid"
+			);
+
+			const responseWithNonArrayModelEntry = replaceAtPath(
+				deleteByModelsResponse,
+				["result", "docRefsByModel"],
+				{ Contract: "Contract/1" }
+			);
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance(responseWithNonArrayModelEntry),
+				false,
+				"Delete By Models response with a non array model entry should not be valid"
+			);
+
+			const responseWithNonStringDocRef = replaceAtPath(
+				deleteByModelsResponse,
+				["result", "docRefsByModel"],
+				{ Contract: ["Contract/1", 2] }
+			);
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance(responseWithNonStringDocRef),
+				false,
+				"Delete By Models response with a non string docRef should not be valid"
+			);
+
+			const responseWithError = {
+				...deleteByModelsResponse,
+				error: { code: -1, message: "Error", data: {} }
+			};
+			strictEqual(
+				DeleteByModelsJsonRpc2Response.isInstance(responseWithError),
+				false,
+				"Delete By Models response should not be valid with both result and error fields"
 			);
 		});
 	});

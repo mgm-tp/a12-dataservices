@@ -49,6 +49,8 @@ import com.mgmtp.a12.contentstore.autoconfigure.internal.validation.condition.On
 import com.mgmtp.a12.dataservices.common.exception.UnexpectedException;
 import com.mgmtp.a12.dataservices.common.properties.EmbeddedPostgresProperties;
 import com.mgmtp.a12.dataservices.configuration.ExposePropertiesToActuator;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import jakarta.annotation.PreDestroy;
@@ -58,7 +60,9 @@ import lombok.SneakyThrows;
 @Conditional(OnEnabledEmbeddedPostgresCondition.class)
 @Configuration public class CSEmbeddedPostgresDatasourceConfiguration {
 	public static final String CONTENT_STORE_EMBEDDED_POSTGRES_DATASOURCE_PROPERTY_BASE = "spring.datasources.contentstore.embedded-postgres";
+	private static final String POOL_NAME = "cs-embedded-postgres-pool";
 	private EmbeddedPostgres embeddedPostgres;
+	private HikariDataSource dataSource;
 
 	@ExposePropertiesToActuator
 	@ConfigurationProperties(CONTENT_STORE_EMBEDDED_POSTGRES_DATASOURCE_PROPERTY_BASE)
@@ -100,10 +104,30 @@ import lombok.SneakyThrows;
 			postgresBuilder.setPGStartupWait(csEmbeddedPostgresProperties.getPgStartupWait());
 			embeddedPostgres = postgresBuilder.start();
 		}
-		return embeddedPostgres.getPostgresDatabase();
+		if (dataSource == null) {
+			dataSource = createConnectionPool(embeddedPostgres.getPostgresDatabase(), csEmbeddedPostgresProperties.getPool());
+		}
+		return dataSource;
 	}
 
+	private static HikariDataSource createConnectionPool(DataSource embeddedDataSource, EmbeddedPostgresProperties.ConnectionPool poolProperties) {
+		HikariConfig hikariConfig = new HikariConfig();
+		hikariConfig.setPoolName(POOL_NAME);
+		hikariConfig.setDataSource(embeddedDataSource);
+		hikariConfig.setMaximumPoolSize(poolProperties.getMaximumPoolSize());
+		// Hikari rejects a negative value; leaving it unset keeps the pool at maximumPoolSize.
+		if (poolProperties.getMinimumIdle() >= 0) {
+			hikariConfig.setMinimumIdle(poolProperties.getMinimumIdle());
+		}
+		hikariConfig.setConnectionTimeout(poolProperties.getConnectionTimeout().toMillis());
+		hikariConfig.setIdleTimeout(poolProperties.getIdleTimeout().toMillis());
+		hikariConfig.setMaxLifetime(poolProperties.getMaxLifetime().toMillis());
+		return new HikariDataSource(hikariConfig);
+	}
+
+	// The pool is closed first so that no connection outlives the Postgres instance.
 	@SneakyThrows @PreDestroy public void shutdown() {
+		Optional.ofNullable(dataSource).ifPresent(HikariDataSource::close);
 		Optional.ofNullable(embeddedPostgres)
 			.ifPresent(ep -> {
 				try {

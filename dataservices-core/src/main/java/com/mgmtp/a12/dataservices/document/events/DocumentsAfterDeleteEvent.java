@@ -29,20 +29,31 @@
  * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
  * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
  */
-package com.mgmtp.a12.dataservices.document.events.internal;
+package com.mgmtp.a12.dataservices.document.events;
 
 import java.util.Collection;
 
+import com.mgmtp.a12.dataservices.common.events.internal.EventDocumentation;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 
 import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.Data;
+import lombok.NonNull;
 
 /**
- * The event is published after the documents are deleted.
+ * The event is published after the documents are deleted by a multi delete.
+ *
+ * @note The payload is mutable. Modifications by a Server Event Listener are visible to subsequent Server Event
+ * Listeners but do not affect the already executed deletion.
+ *
+ * @topic Document events
  */
-@Getter
+@Data
 @AllArgsConstructor
-public final class DocumentsAfterDeleteEvent {
-	private final Collection<DocumentReference> documentReferences;
+@EventDocumentation public final class DocumentsAfterDeleteEvent {
+
+	/**
+	 * The document references that have been deleted.
+	 */
+	@NonNull private Collection<DocumentReference> documentReferences;
 }

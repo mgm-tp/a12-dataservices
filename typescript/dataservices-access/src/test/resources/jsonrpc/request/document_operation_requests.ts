@@ -112,6 +112,15 @@ const multiDeleteDocumentRequest = {
 	}
 };
 
+const deleteByModelsRequest = {
+	jsonrpc: "2.0",
+	method: "DELETE_BY_MODELS",
+	id: "DeleteByModels",
+	params: {
+		models: ["Contract", "BusinessPartner"]
+	}
+};
+
 const getDocumentRequest = {
 	jsonrpc: "2.0",
 	method: "GET_DOCUMENT",
@@ -144,6 +153,7 @@ export {
 	partialModifyDocumentRequest,
 	deleteDocumentRequest,
 	multiDeleteDocumentRequest,
+	deleteByModelsRequest,
 	getDocumentRequest,
 	validateDocumentRequest
 };

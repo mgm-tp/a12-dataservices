@@ -69,22 +69,25 @@ public class RestAttachmentV2Client implements AttachmentClientV2 {
 	}
 
 	/**
-	 * Uploads an attachment to a document field. The parameters `filename`, `documentModelName`, `pathToField`,
-	 * and `annotations` are automatically URL-encoded when building the request URI.
-	 *
-	 * @param content the binary content stream; must not be `null`.
-	 * @param filename the original filename used for server-side metadata; must not be `null`.
-	 * @param documentModelName the model name of the target document; must not be `null`.
-	 * @param pathToField the JSON path to the attachment field within the document; must not be `null`.
-	 * @param annotations optional annotations to attach to the file; may be `null` or empty.
-	 * @return the created attachment header specification returned by the server.
+	 * {@inheritDoc}
+	 * @deprecated Please use {@link #uploadAttachment(String, InputStream, String, String, String, Collection)} instead.
 	 */
+	@Deprecated(since = "39.1.2")
 	@Override public AttachmentHeaderSpec uploadAttachment(@NonNull InputStream content, @NonNull String filename, @NonNull String documentModelName, @NonNull String pathToField,
+														   Collection<AttachmentAnnotation> annotations) {
+		return uploadAttachment(null, content, filename, documentModelName, pathToField, annotations);
+	}
+
+	@Override public AttachmentHeaderSpec uploadAttachment(String attachmentId, @NonNull InputStream content, @NonNull String filename,
+														   @NonNull String documentModelName, @NonNull String pathToField,
 														   Collection<AttachmentAnnotation> annotations) {
 		UriComponentsBuilder uriComponentsBuilder = urlBuilderSupport.createBuilder()
 			.queryParam("filename", filename)
 			.queryParam("documentModelName", documentModelName)
 			.queryParam("pathToField", pathToField);
+
+		Optional.ofNullable(attachmentId)
+			.ifPresent(id -> uriComponentsBuilder.queryParam("attachmentId", id));
 
 		Optional.ofNullable(annotations).stream()
 			.flatMap(Collection::stream)

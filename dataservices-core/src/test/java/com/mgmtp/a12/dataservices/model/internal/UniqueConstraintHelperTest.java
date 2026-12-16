@@ -31,7 +31,11 @@
  */
 package com.mgmtp.a12.dataservices.model.internal;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Collection;
@@ -208,6 +212,84 @@ public class UniqueConstraintHelperTest {
 
 		// Then — stops at MidModel (root doesn't have it)
 		Assert.assertEquals(result, "MidModel");
+	}
+
+	// -------------------------------------------------------------------------
+	// findTopmostModelNames (batched resolution)
+	// -------------------------------------------------------------------------
+
+	@Test(description = "Should resolve several constraints in one traversal, loading each ancestor only once")
+	public void shouldResolveAllConstraintsLoadingEachAncestorOnce() {
+		// Given — RootModel → MidModel → LeafModel
+		// shared_constraint: defined everywhere → RootModel
+		// mid_constraint: MidModel + LeafModel → MidModel
+		// leaf_constraint: LeafModel only → LeafModel
+		stubHeaders(List.of(
+			makeHeader("RootModel", List.of("MidModel"), List.of()),
+			makeHeader("MidModel", List.of("LeafModel"), List.of("RootModel")),
+			makeHeader("LeafModel", List.of(), List.of("MidModel"))));
+		stubConstraints("RootModel", List.of("shared_constraint"));
+		stubConstraints("MidModel", List.of("shared_constraint", "mid_constraint"));
+		stubConstraints("LeafModel", List.of("shared_constraint", "mid_constraint", "leaf_constraint"));
+
+		// When
+		Map<String, String> result = service.findTopmostModelNames("LeafModel",
+			List.of("shared_constraint", "mid_constraint", "leaf_constraint"));
+
+		// Then
+		Assert.assertEquals(result, Map.of(
+			"shared_constraint", "RootModel",
+			"mid_constraint", "MidModel",
+			"leaf_constraint", "LeafModel"));
+		Assert.assertEquals(List.copyOf(result.keySet()), List.of("shared_constraint", "mid_constraint", "leaf_constraint"));
+		verify(documentModelLoader, times(1)).loadModel("MidModel");
+		verify(documentModelLoader, times(1)).loadModel("RootModel");
+		verify(documentModelLoader, never()).loadModel("LeafModel");
+		verify(modelService, times(1)).findAllHeadersByType(DOCUMENT_MODEL_TYPE);
+	}
+
+	@Test(description = "Should stop traversing once no constraint is defined by the next ancestor")
+	public void shouldStopTraversalWhenNoConstraintRemainsUnresolved() {
+		// Given — RootModel → MidModel → LeafModel; only_leaf is defined by LeafModel alone
+		stubHeaders(List.of(
+			makeHeader("RootModel", List.of("MidModel"), List.of()),
+			makeHeader("MidModel", List.of("LeafModel"), List.of("RootModel")),
+			makeHeader("LeafModel", List.of(), List.of("MidModel"))));
+		stubConstraints("RootModel", List.of("only_leaf"));
+		stubConstraints("MidModel", List.of());
+		stubConstraints("LeafModel", List.of("only_leaf"));
+
+		// When
+		Map<String, String> result = service.findTopmostModelNames("LeafModel", List.of("only_leaf"));
+
+		// Then — RootModel defines it too, but the chain is broken at MidModel so it is never loaded
+		Assert.assertEquals(result, Map.of("only_leaf", "LeafModel"));
+		verify(documentModelLoader, times(1)).loadModel("MidModel");
+		verify(documentModelLoader, never()).loadModel("RootModel");
+	}
+
+	@Test(description = "Should return an empty map without touching the hierarchy when no constraint names are given")
+	public void shouldReturnEmptyMapWhenNoConstraintNames() {
+		// When
+		Map<String, String> result = service.findTopmostModelNames("LeafModel", List.of());
+
+		// Then
+		Assert.assertTrue(result.isEmpty());
+		verify(modelService, never()).findAllHeadersByType(any());
+		verify(documentModelLoader, never()).loadModel(any());
+	}
+
+	@Test(description = "Should return the model itself for every constraint when it has no parent")
+	public void shouldReturnSelfForAllConstraintsWhenNoParent() {
+		// Given
+		stubHeaders(List.of(makeHeader("MyModel", List.of(), List.of())));
+
+		// When
+		Map<String, String> result = service.findTopmostModelNames("MyModel", List.of("a", "b"));
+
+		// Then
+		Assert.assertEquals(result, Map.of("a", "MyModel", "b", "MyModel"));
+		verify(documentModelLoader, never()).loadModel(any());
 	}
 
 	// -------------------------------------------------------------------------

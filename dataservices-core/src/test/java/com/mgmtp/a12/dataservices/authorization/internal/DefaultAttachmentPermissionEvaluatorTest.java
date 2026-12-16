@@ -64,4 +64,22 @@ public class DefaultAttachmentPermissionEvaluatorTest extends AbstractCorePermis
 			.thenReturn(createPermissionCheckResult(false));
 		defaultAttachmentPermissionEvaluator.checkUploadPermission(attachmentHeader);
 	}
+
+	@Test void testCheckIdProvisioningPermission_withAccessRight() {
+		AttachmentHeader attachmentHeader = AttachmentHeader.builder().attachmentId(UUID.randomUUID().toString()).build();
+
+		Mockito.when(authorizationService.checkPermissions(attachmentHeader, AuthConstants.ATTACHMENT_ID_PROVISIONING_PERMISSION))
+			.thenReturn(createPermissionCheckResult(true));
+
+		defaultAttachmentPermissionEvaluator.checkIdProvisioningPermission(attachmentHeader);
+	}
+
+	@Test(expectedExceptions = { AccessDeniedException.class }, expectedExceptionsMessageRegExp = "Attachment id is not safe to supply")
+	void testCheckIdProvisioningPermission_throwEx() {
+		AttachmentHeader attachmentHeader = AttachmentHeader.builder().attachmentId(UUID.randomUUID().toString()).build();
+
+		Mockito.when(authorizationService.checkPermissions(attachmentHeader, AuthConstants.ATTACHMENT_ID_PROVISIONING_PERMISSION))
+			.thenReturn(createPermissionCheckResult(false));
+		defaultAttachmentPermissionEvaluator.checkIdProvisioningPermission(attachmentHeader);
+	}
 }

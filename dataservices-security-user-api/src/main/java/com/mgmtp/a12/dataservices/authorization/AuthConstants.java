@@ -118,6 +118,11 @@ import com.mgmtp.a12.model.utils.OnlyForUsage;
 	String ATTACHMENT_UPLOAD_PERMISSION = "Attachment Upload";
 
 	/**
+	 * Permission label for uploading an attachment under an attachment identifier that the caller supplies.
+	 */
+	String ATTACHMENT_ID_PROVISIONING_PERMISSION = "Attachment Id Provisioning";
+
+	/**
 	 * Permission label for exporting lists (CDD).
 	 */
 	String EXPORT_LIST_CDD_PERMISSION = "Export List CDD";

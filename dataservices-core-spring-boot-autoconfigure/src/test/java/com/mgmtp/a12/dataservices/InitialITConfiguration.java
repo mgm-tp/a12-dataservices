@@ -91,6 +91,11 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 		return users::get;
 	}
 
+	/** The class carries `@Order(Ordered.HIGHEST_PRECEDENCE)`, so this generator comes first. */
+	@Bean public FixedDocumentIdGenerator fixedDocumentIdGenerator() {
+		return new FixedDocumentIdGenerator();
+	}
+
 	@Bean("customTaskExecutor") TaskExecutor customTaskExecutor() {
 		return new SimpleAsyncTaskExecutor();
 	}
@@ -105,6 +110,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 		testUserDetails.add(createUser("NotTest.yaml"));
 		testUserDetails.add(createUser("ModelManagerUser.yaml"));
 		testUserDetails.add(createUser("NoAccessRightsUser.yaml"));
+		testUserDetails.add(createUser("DocumentCreateUser.yaml"));
 
 		return testUserDetails;
 	}

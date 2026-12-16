@@ -42,6 +42,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
@@ -79,10 +80,10 @@ import com.mgmtp.a12.dataservices.attachment.persitence.AttachmentPersistenceRes
 import com.mgmtp.a12.dataservices.attachment.persitence.IAttachmentRepository;
 import com.mgmtp.a12.dataservices.attachment.persitence.internal.ThumbnailUtil;
 import com.mgmtp.a12.dataservices.authorization.AttachmentPermissionEvaluator;
-import com.mgmtp.a12.dataservices.common.content.ContentTypeDetector;
 import com.mgmtp.a12.dataservices.authorization.AuthConstants;
 import com.mgmtp.a12.dataservices.authorization.DocumentPermissionEvaluator;
 import com.mgmtp.a12.dataservices.authorization.ModelPermissionEvaluator;
+import com.mgmtp.a12.dataservices.common.content.ContentTypeDetector;
 import com.mgmtp.a12.dataservices.common.exception.NotFoundException;
 import com.mgmtp.a12.dataservices.common.exception.UnexpectedException;
 import com.mgmtp.a12.dataservices.configuration.DataServicesCoreProperties;
@@ -90,6 +91,8 @@ import com.mgmtp.a12.dataservices.constants.UserConstants;
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.persistence.internal.DefaultDocumentRepository;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.dataservices.query.QueryPage;
 import com.mgmtp.a12.dataservices.query.QueryService;
 import com.mgmtp.a12.dataservices.query.topology.QueryRoot;
@@ -151,14 +154,15 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 
 	@BeforeMethod public void clearAndSetup() {
 		Mockito.reset(attachmentRepository, attachmentHeaderService, defaultAttachmentService, thumbnailUrlGenerator, attachmentPermissionEvaluator,
-			modelPermissionEvaluator, documentPermissionEvaluator, eventPublisher, contentTypeDetector);
+			modelPermissionEvaluator, documentPermissionEvaluator, eventPublisher, contentTypeDetector, queryService, defaultDocumentRepository);
 		name = RandomStringUtils.randomAlphabetic(10);
 		contentId = RandomStringUtils.insecure().nextAlphabetic(10);
 		modelName = RandomStringUtils.insecure().nextAlphabetic(10);
 		fileName = RandomStringUtils.insecure().nextAlphabetic(10);
 		pathToField = RandomStringUtils.insecure().nextAlphabetic(10);
 		errorMessage = RandomStringUtils.insecure().nextAlphabetic(15);
-		annotations = List.of(AttachmentAnnotation.builder().name(RandomStringUtils.insecure().nextAlphabetic(5)).value(RandomStringUtils.insecure().nextAlphabetic(10)).build());
+		annotations = List.of(
+			AttachmentAnnotation.builder().name(RandomStringUtils.insecure().nextAlphabetic(5)).value(RandomStringUtils.insecure().nextAlphabetic(10)).build());
 
 		dataServicesCoreProperties.getAttachments().getThumbnail().getPreview().setEnabled(true);
 		UaaTestHelper.setCurrentUserName(User.builder().username(name).password("").build());
@@ -221,8 +225,7 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 					ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_THUMBNAIL), ArgumentMatchers.nullable(String.class));
 			verifyCreateAttachmentHeaderByType(TypeOfTheContent.ATTACHMENT_SECURED);
 			attachmentHelperMockedStatic.verify(
-				() -> AttachmentHelper.prepareAttachmentHeader(eq(attachmentId)
-					, eq(fileName), eq(annotations))
+				() -> AttachmentHelper.prepareAttachmentHeader(eq(attachmentId), eq(fileName), eq(annotations))
 			);
 			dataServicesCoreProperties.getAttachments().getType().getPublicType().getModels().clear();
 
@@ -429,6 +432,83 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 	}
 
 	@Test
+	public void testCreateAttachment_shouldStoreSuppliedId_whenIdIsFree() {
+		mockSuccessSaveContents();
+		mockAttachmentHeader();
+		String suppliedId = UUID.randomUUID().toString();
+		Mockito.when(attachmentHeaderService.exists(suppliedId)).thenReturn(false);
+
+		defaultAttachmentService.createAttachment(
+			suppliedId,
+			Objects.requireNonNull(this.getClass().getResourceAsStream("/attachment/image-attachment.png")),
+			fileName,
+			modelName,
+			pathToField,
+			annotations);
+
+		Mockito.verify(attachmentPermissionEvaluator, Mockito.times(1))
+			.checkIdProvisioningPermission(ArgumentMatchers.argThat(header -> {
+				Assert.assertEquals(header.getAttachmentId(), suppliedId);
+				return true;
+			}));
+		Mockito.verify(attachmentHeaderService, Mockito.times(1)).exists(suppliedId);
+		Mockito.verify(attachmentRepository, Mockito.times(1))
+			.create(ArgumentMatchers.eq(suppliedId), any(InputStream.class), any(),
+				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.nullable(String.class), ArgumentMatchers.nullable(String.class));
+	}
+
+	@Test
+	public void testCreateAttachment_throwEx_whenSuppliedIdAlreadyExists() throws IOException {
+		try (InputStream inputStream = this.getClass().getResourceAsStream("/attachment/image-attachment.png")) {
+			String suppliedId = UUID.randomUUID().toString();
+			Mockito.when(attachmentHeaderService.exists(suppliedId)).thenReturn(true);
+
+			IntegrityException e = Assert.expectThrows(IntegrityException.class,
+				() -> defaultAttachmentService.createAttachment(suppliedId, inputStream, fileName, modelName, pathToField, annotations)
+			);
+
+			Assert.assertEquals(e.getMessage(), ExceptionMessages.ATTACHMENT_ID_IN_USE_MESSAGE.formatted(suppliedId));
+			Mockito.verify(attachmentPermissionEvaluator, Mockito.times(1)).checkIdProvisioningPermission(any());
+			Mockito.verify(attachmentPermissionEvaluator, Mockito.never()).checkUploadPermission(any());
+			Mockito.verifyNoInteractions(attachmentRepository);
+			Mockito.verify(attachmentHeaderService, Mockito.never()).create(any());
+		}
+	}
+
+	@Test
+	public void testCreateAttachment_throwEx_whenHaveNoIdProvisioningPermission() throws IOException {
+		try (InputStream inputStream = this.getClass().getResourceAsStream("/attachment/image-attachment.png")) {
+			String suppliedId = UUID.randomUUID().toString();
+			Mockito.doThrow(new AccessDeniedException(AuthConstants.ACCESS_DENIED)).when(attachmentPermissionEvaluator).checkIdProvisioningPermission(any());
+
+			AccessDeniedException e = Assert.expectThrows(AccessDeniedException.class,
+				() -> defaultAttachmentService.createAttachment(suppliedId, inputStream, fileName, modelName, pathToField, annotations)
+			);
+
+			Assert.assertEquals(e.getMessage(), AuthConstants.ACCESS_DENIED);
+			Mockito.verifyNoInteractions(attachmentRepository, attachmentHeaderService, modelPermissionEvaluator);
+		}
+	}
+
+	@Test
+	public void testCreateAttachment_shouldNotCheckIdProvisioning_whenIdIsNull() {
+		mockSuccessSaveContents();
+		mockAttachmentHeader();
+
+		defaultAttachmentService.createAttachment(
+			null,
+			Objects.requireNonNull(this.getClass().getResourceAsStream("/attachment/image-attachment.png")),
+			fileName,
+			modelName,
+			pathToField,
+			annotations);
+
+		Mockito.verify(attachmentPermissionEvaluator, Mockito.never()).checkIdProvisioningPermission(any());
+		Mockito.verify(attachmentHeaderService, Mockito.never()).exists(ArgumentMatchers.anyString());
+		Mockito.verify(attachmentPermissionEvaluator, Mockito.times(1)).checkUploadPermission(any());
+	}
+
+	@Test
 	public void testDeleteAttachmentFromRepository() {
 		AttachmentHeader header = mockAttachmentHeader();
 
@@ -459,13 +539,6 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 	public void testFindAttachmentUrl_shouldReturnRightResult() {
 		String attachmentId = UUID.randomUUID().toString();
 		DocumentReference documentReference = new DocumentReference(BUSINESS_PARTNER_DOCUMENT_MODEL, RandomStringUtils.insecure().nextAlphabetic(20));
-		DocumentV2 emptyDoc = DocumentV2.empty(BUSINESS_PARTNER_DOCUMENT_MODEL);
-		DocumentV2 doc = metadataUtils.createDocumentMetadata(
-			emptyDoc,
-			documentUtils.generateDocRef(emptyDoc),
-			UserConstants.ADMIN_USER, Instant.now(), null
-		);
-		DataServicesDocument dataServicesDocument = dataServicesDocumentFactory.newDataServicesDocument(doc);
 		AttachmentReference<GenericReference> attachmentReference =
 			AttachmentReference.parse(AttachmentReferenceType.DOCUMENT, documentReference.toString());
 		AttachmentHeader attachmentHeader = AttachmentHeader.builder()
@@ -477,8 +550,7 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 		AttachmentUrl attachmentUrl = new AttachmentUrl(RandomStringUtils.insecure().nextAlphabetic(50));
 		QueryPage<String> queryResult = QueryPage.of(List.of("content"), 1, 0, 10, null);
 
-		Mockito.doReturn(Optional.of(dataServicesDocument)).when(defaultDocumentRepository).findByDocumentReference(documentReference);
-		Mockito.doReturn(Optional.of(attachmentHeader)).when(attachmentHeaderService).load(attachmentId);
+		Mockito.doReturn(Optional.of(attachmentHeader)).when(attachmentHeaderService).loadWithReferencesOnly(attachmentId);
 		Mockito.doReturn(Optional.of(attachmentUrl)).when(attachmentRepository).findUrl(attachmentId, fileName, TypeOfTheContent.ATTACHMENT_SECURED);
 		Mockito.doReturn(queryResult).when(queryService).query(Mockito.any(QueryRoot.class), Mockito.nullable(String.class));
 
@@ -494,14 +566,6 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 	public void testFindAttachmentUrl_shouldReturnRightResult_whenAttachHeaderHasNullTypeOfTheContent() {
 		String attachmentId = UUID.randomUUID().toString();
 		DocumentReference documentReference = new DocumentReference(BUSINESS_PARTNER_DOCUMENT_MODEL, RandomStringUtils.insecure().nextAlphabetic(20));
-		DocumentV2 emptyDoc = DocumentV2.empty(BUSINESS_PARTNER_DOCUMENT_MODEL);
-		DocumentV2 doc = metadataUtils.createDocumentMetadata(
-			emptyDoc,
-			documentUtils.generateDocRef(emptyDoc),
-			UserConstants.ADMIN_USER, Instant.now(),
-			null
-		);
-		DataServicesDocument dataServicesDocument = dataServicesDocumentFactory.newDataServicesDocument(doc);
 		AttachmentReference<GenericReference> attachmentReference =
 			AttachmentReference.parse(AttachmentReferenceType.DOCUMENT, documentReference.toString());
 		AttachmentHeader attachmentHeader = AttachmentHeader.builder()
@@ -513,8 +577,7 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 		AttachmentUrl attachmentUrl = new AttachmentUrl(RandomStringUtils.insecure().nextAlphabetic(50));
 		QueryPage<String> queryResult = QueryPage.of(List.of("content"), 1, 0, 10, null);
 
-		Mockito.doReturn(Optional.of(dataServicesDocument)).when(defaultDocumentRepository).findByDocumentReference(documentReference);
-		Mockito.doReturn(Optional.of(attachmentHeader)).when(attachmentHeaderService).load(attachmentId);
+		Mockito.doReturn(Optional.of(attachmentHeader)).when(attachmentHeaderService).loadWithReferencesOnly(attachmentId);
 		Mockito.doReturn(Optional.of(attachmentUrl)).when(attachmentRepository).findUrl(attachmentId, fileName, TypeOfTheContent.ATTACHMENT_SECURED);
 		Mockito.doReturn(queryResult).when(queryService).query(Mockito.any(QueryRoot.class), Mockito.nullable(String.class));
 
@@ -529,10 +592,12 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 	@Test(expectedExceptions = NotFoundException.class, expectedExceptionsMessageRegExp = "No URL from attachmentId .* could be found.")
 	public void testFindAttachmentUrl_throwExactExceptionWhenDocumentNotFound() {
 		String attachmentId = UUID.randomUUID().toString();
-		DocumentReference documentReference = new DocumentReference(RandomStringUtils.insecure().nextAlphabetic(10), RandomStringUtils.insecure().nextAlphabetic(20));
+		DocumentReference documentReference =
+			new DocumentReference(RandomStringUtils.insecure().nextAlphabetic(10), RandomStringUtils.insecure().nextAlphabetic(20));
 
 		QueryPage<String> queryResult = QueryPage.of(new ArrayList<>(), 0, 0, 10, null);
 		Mockito.doReturn(queryResult).when(queryService).query(Mockito.any(), Mockito.any());
+		Mockito.doReturn(false).when(defaultDocumentRepository).existsByDocumentReference(documentReference);
 
 		defaultAttachmentService.findAttachmentUrl(attachmentId, documentReference);
 	}
@@ -540,7 +605,8 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 	@Test
 	public void testFindAttachmentUrl_throwExactException_whenNoHaveModelReadPermission() {
 		String attachmentId = UUID.randomUUID().toString();
-		DocumentReference documentReference = new DocumentReference(RandomStringUtils.insecure().nextAlphabetic(10), RandomStringUtils.insecure().nextAlphabetic(20));
+		DocumentReference documentReference =
+			new DocumentReference(RandomStringUtils.insecure().nextAlphabetic(10), RandomStringUtils.insecure().nextAlphabetic(20));
 		DocumentV2 emptyDoc = DocumentV2.empty(BUSINESS_PARTNER_DOCUMENT_MODEL);
 		DocumentV2 doc = metadataUtils.createDocumentMetadata(
 			emptyDoc,
@@ -556,15 +622,34 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 			() -> defaultAttachmentService.findAttachmentUrl(attachmentId, documentReference)
 		);
 
-		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(BUSINESS_PARTNER_DOCUMENT_MODEL);
+		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(documentReference.getDocumentModelName());
 		Mockito.verifyNoInteractions(documentPermissionEvaluator, attachmentHeaderService, attachmentRepository);
+		Assert.assertEquals(e.getMessage(), AuthConstants.ACCESS_DENIED);
+	}
+
+	@Test(description = "Should throw AccessDeniedException when the model read permission is missing and the document does not exist")
+	public void shouldThrowAccessDeniedWhenModelReadPermissionMissingAndDocumentDoesNotExist() {
+		String attachmentId = UUID.randomUUID().toString();
+		DocumentReference documentReference = new DocumentReference(RandomStringUtils.insecure().nextAlphabetic(10), RandomStringUtils.insecure().nextAlphabetic(20));
+
+		Mockito.doThrow(new AccessDeniedException(AuthConstants.ACCESS_DENIED)).when(modelPermissionEvaluator).checkModelReadPermission(Mockito.anyString());
+
+		AccessDeniedException e = Assert.expectThrows(AccessDeniedException.class,
+			() -> defaultAttachmentService.findAttachmentUrl(attachmentId, documentReference)
+		);
+
+		// The document does not exist (unstubbed repository returns false), yet the model permission check precedes the existence check,
+		// so NotFoundException is never reached.
+		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(documentReference.getDocumentModelName());
+		Mockito.verifyNoInteractions(queryService, defaultDocumentRepository, documentPermissionEvaluator, attachmentHeaderService, attachmentRepository);
 		Assert.assertEquals(e.getMessage(), AuthConstants.ACCESS_DENIED);
 	}
 
 	@Test
 	public void testFindAttachmentUrl_throwExactException_whenNoHaveQueryPermission() {
 		String attachmentId = UUID.randomUUID().toString();
-		DocumentReference documentReference = new DocumentReference(RandomStringUtils.insecure().nextAlphabetic(10), RandomStringUtils.insecure().nextAlphabetic(20));
+		DocumentReference documentReference =
+			new DocumentReference(RandomStringUtils.insecure().nextAlphabetic(10), RandomStringUtils.insecure().nextAlphabetic(20));
 		DocumentV2 emptyDoc = DocumentV2.empty(BUSINESS_PARTNER_DOCUMENT_MODEL);
 		DocumentV2 doc = metadataUtils.createDocumentMetadata(
 			emptyDoc,
@@ -572,27 +657,27 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 			UserConstants.ADMIN_USER, Instant.now(),
 			null
 		);
-		DataServicesDocument dataServicesDocument = dataServicesDocumentFactory.newDataServicesDocument(doc);
+		dataServicesDocumentFactory.newDataServicesDocument(doc);
 		QueryPage<String> queryResult = QueryPage.of(new ArrayList<>(), 0, 0, 10, null);
 
-		Mockito.doReturn(Optional.of(dataServicesDocument)).when(defaultDocumentRepository).findByDocumentReference(documentReference);
 		Mockito.doReturn(queryResult).when(queryService).query(Mockito.any(), Mockito.any());
+		Mockito.doReturn(true).when(defaultDocumentRepository).existsByDocumentReference(documentReference);
 
 		AccessDeniedException e = Assert.expectThrows(AccessDeniedException.class,
 			() -> defaultAttachmentService.findAttachmentUrl(attachmentId, documentReference)
 		);
 
-		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(BUSINESS_PARTNER_DOCUMENT_MODEL);
+		Mockito.verify(modelPermissionEvaluator, Mockito.times(1)).checkModelReadPermission(documentReference.getDocumentModelName());
 		Mockito.verifyNoInteractions(attachmentHeaderService, attachmentRepository);
 		Assert.assertEquals(e.getMessage(), AuthConstants.ACCESS_DENIED);
 	}
 
 	@Test public void testFindThumbnailUrlById() {
-		Mockito.when(attachmentHeaderService.load("attachment-id")).thenReturn(Optional.of(AttachmentHeader.builder().build()));
+		Mockito.when(attachmentHeaderService.loadWithoutCollections("attachment-id")).thenReturn(Optional.of(AttachmentHeader.builder().build()));
 
 		defaultAttachmentService.findThumbnailUrl("attachment-id", ThumbnailType.SMALL);
 
-		Mockito.verify(attachmentHeaderService, Mockito.times(1)).load("attachment-id");
+		Mockito.verify(attachmentHeaderService, Mockito.times(1)).loadWithoutCollections("attachment-id");
 		Mockito.verify(defaultAttachmentService, Mockito.times(1)).findThumbnailUrl(any(AttachmentHeader.class), any());
 	}
 
@@ -621,6 +706,31 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 		defaultAttachmentService.findThumbnailUrl(attachmentHeader, ThumbnailType.SMALL);
 
 		Mockito.verify(thumbnailUrlGenerator, Mockito.times(0)).generateThumbnailUrl(attachmentHeader, ThumbnailType.SMALL);
+	}
+
+	@Test(
+		description = "Should resolve a thumbnail URL for a header with empty references and annotations exactly as for a fully populated header")
+	public void shouldResolveThumbnailUrlFromHeaderWithEmptyCollections() {
+		AttachmentHeader header = AttachmentHeader.builder()
+			.attachmentId("attachment-id")
+			.thumbnailSmallId("small-id")
+			.references(List.of())
+			.annotations(List.of())
+			.build();
+
+		defaultAttachmentService.findThumbnailUrl(header, ThumbnailType.SMALL);
+
+		Mockito.verify(thumbnailUrlGenerator, Mockito.times(1)).generateThumbnailUrl(header, ThumbnailType.SMALL);
+	}
+
+	@Test(description = "Should load the attachment header without its collections when resolving a single thumbnail URL by attachment id")
+	public void shouldNotLoadCollectionsWhenResolvingSingleThumbnailUrl() {
+		Mockito.when(attachmentHeaderService.loadWithoutCollections("attachment-id")).thenReturn(Optional.of(AttachmentHeader.builder().build()));
+
+		defaultAttachmentService.findThumbnailUrl("attachment-id", ThumbnailType.SMALL);
+
+		Mockito.verify(attachmentHeaderService, Mockito.times(1)).loadWithoutCollections("attachment-id");
+		Mockito.verify(attachmentHeaderService, Mockito.never()).load("attachment-id");
 	}
 
 	@SneakyThrows
@@ -660,6 +770,51 @@ public class DefaultAttachmentServiceTest extends AbstractKernelAwareTest {
 		Mockito.verify(contentTypeDetector, Mockito.times(1)).probeContentType(any(InputStream.class), ArgumentMatchers.eq(fileName));
 
 		dataServicesCoreProperties.getAttachments().getMimeType().getProbeMimeType().setEnabled(false);
+	}
+
+	@SneakyThrows
+	@Test(description = "Should read the attachment content into memory only once when thumbnail preview and MIME type probing are both enabled")
+	public void shouldBufferContentOnceWhenPreviewAndProbeMimeTypeEnabled() {
+		dataServicesCoreProperties.getAttachments().getMimeType().getProbeMimeType().setEnabled(true);
+		Mockito.when(contentTypeDetector.probeContentType(any(InputStream.class), ArgumentMatchers.anyString()))
+			.thenReturn(MimeTypeUtils.IMAGE_PNG_VALUE);
+		mockSuccessSaveContents();
+		mockAttachmentHeader();
+
+		try (MockedStatic<IOUtils> ioUtils = Mockito.mockStatic(IOUtils.class, Mockito.CALLS_REAL_METHODS)) {
+			defaultAttachmentService.createAttachment(
+				Objects.requireNonNull(this.getClass().getResourceAsStream(PNG_ATTACHMENT_PATH)),
+				fileName, modelName, pathToField, annotations);
+
+			ioUtils.verify(() -> IOUtils.toByteArray(any(InputStream.class)), Mockito.times(1));
+		} finally {
+			dataServicesCoreProperties.getAttachments().getMimeType().getProbeMimeType().setEnabled(false);
+		}
+
+		Mockito.verify(contentTypeDetector, Mockito.times(1)).probeContentType(any(InputStream.class), ArgumentMatchers.eq(fileName));
+		Mockito.verify(attachmentRepository, Mockito.times(1))
+			.create(ArgumentMatchers.anyString(), any(InputStream.class), ArgumentMatchers.anyString(),
+				ArgumentMatchers.eq(TypeOfTheContent.ATTACHMENT_SECURED), ArgumentMatchers.eq(MimeTypeUtils.IMAGE_PNG_VALUE),
+				ArgumentMatchers.nullable(String.class));
+	}
+
+	@SneakyThrows
+	@Test(description = "Should stream the attachment content without buffering when thumbnail preview and MIME type probing are both disabled")
+	public void shouldNotBufferContentWhenPreviewAndProbeMimeTypeDisabled() {
+		dataServicesCoreProperties.getAttachments().getThumbnail().getPreview().setEnabled(false);
+		dataServicesCoreProperties.getAttachments().getMimeType().getProbeMimeType().setEnabled(false);
+		mockSuccessSaveContents();
+		mockAttachmentHeader();
+
+		try (MockedStatic<IOUtils> ioUtils = Mockito.mockStatic(IOUtils.class, Mockito.CALLS_REAL_METHODS)) {
+			defaultAttachmentService.createAttachment(
+				Objects.requireNonNull(this.getClass().getResourceAsStream(PNG_ATTACHMENT_PATH)),
+				fileName, modelName, pathToField, annotations);
+
+			ioUtils.verify(() -> IOUtils.toByteArray(any(InputStream.class)), Mockito.never());
+		} finally {
+			dataServicesCoreProperties.getAttachments().getThumbnail().getPreview().setEnabled(true);
+		}
 	}
 
 	@SneakyThrows

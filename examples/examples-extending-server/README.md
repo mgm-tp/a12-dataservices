@@ -106,7 +106,7 @@ Within the example, there are extensions:
 * Provide custom operation implementation. [source code](src/main/java/com/mgmtp/a12/examples/operation)
 * Provide extended listener on link event. [source code](src/main/java/com/mgmtp/a12/examples/relationship)
 * Provide extra Spring JPA Entity & Repository. [source code](src/main/java/com/mgmtp/a12/examples/extra)
-* Custom document incremental ID generator using database sequence [source code](src/main/java/com/mgmtp/a12/examples/document/sequenceGenerator/SequenceIdGenerator.java)
+* Custom document incremental ID generator using database sequence [source code](src/main/java/com/mgmtp/a12/examples/document/sequence/generator/SequenceIdGenerator.java)
 
 ### Custom attachment response headers
 

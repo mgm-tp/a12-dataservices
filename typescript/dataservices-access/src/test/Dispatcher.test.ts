@@ -50,6 +50,8 @@ import { type RelationshipJsonRpc2request } from "../Relationship/index.js";
 
 /* eslint-disable @typescript-eslint/no-unused-vars */
 suite("Dispatcher", () => {
+	const ROLLBACK_MESSAGE = "JSON-RPC Request failed and rollback was performed";
+
 	let fetchDataMock: Mock<ServerConnector["fetchData"]>;
 
 	suiteSetup(() => {
@@ -138,6 +140,27 @@ suite("Dispatcher", () => {
 			await rejects(
 				() => Dispatcher.rpc("", [mockRequest(1)]),
 				(e: JsonRpc2ResponseError) => e.error.code === 123
+			);
+		});
+
+		test("throws the appended error although every operation succeeded", async () => {
+			const rollbackError: JsonRpc2ResponseError = {
+				jsonrpc: "2.0",
+				id: null,
+				error: { code: -1, message: ROLLBACK_MESSAGE, data: {} }
+			};
+			fetchDataMock.mock.mockImplementationOnce(async () =>
+				Response.json([
+					mockResponse(1),
+					mockResponse(2),
+					rollbackError
+				] satisfies JsonRpc2Response[])
+			);
+
+			await rejects(
+				() => Dispatcher.rpc("", [mockRequest(1), mockRequest(2)]),
+				(e: JsonRpc2ResponseError[]) =>
+					e.length === 1 && e[0].id === null && e[0].error.message === ROLLBACK_MESSAGE
 			);
 		});
 

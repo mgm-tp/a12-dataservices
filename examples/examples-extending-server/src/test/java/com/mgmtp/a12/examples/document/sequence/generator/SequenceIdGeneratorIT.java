@@ -34,14 +34,22 @@ package com.mgmtp.a12.examples.document.sequence.generator;
 import java.io.IOException;
 
 import org.mockito.Mockito;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testng.annotations.Test;
 
+import com.mgmtp.a12.dataservices.document.DocumentReference;
+import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.examples.AbstractITBase;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.expectThrows;
 import static com.mgmtp.a12.dataservices.constants.DocumentModelConstants.CONTRACT_DOCUMENT_MODEL;
 import static com.mgmtp.a12.dataservices.constants.PathConstants.CONTRACT_DOCUMENT_MODEL_PATH;
 
@@ -56,5 +64,27 @@ public class SequenceIdGeneratorIT extends AbstractITBase {
 
 		// verify custom bean was called
 		Mockito.verify(sequenceIdGenerator, Mockito.times(1)).generateId(any(DocumentV2.class));
+	}
+
+	@Test(description = "Should fail with the Document Id message when the sequence returns a Document Id that is in use")
+	public void shouldFailCreateWhenSequenceReturnsDocumentIdInUse() throws IOException {
+		try {
+			// Given
+			modelsFunctions.createModel(CONTRACT_DOCUMENT_MODEL_PATH);
+			DocumentReference storedDocRef = documentFunctions.createDocumentFromFileAndGetDocRef(CONTRACT_DOCUMENT_MODEL, CONTRACT_DOCUMENT_FILE);
+			// The next value of the sequence becomes the Document Id of the stored Document.
+			new JdbcTemplate(dataSource).queryForObject("select setval('document_seq', ?, false)", Long.class, Long.parseLong(storedDocRef.getDocumentId()));
+
+			// When
+			IntegrityException exception = expectThrows(IntegrityException.class,
+				() -> documentFunctions.createDocumentFromFileAndGetDocRef(CONTRACT_DOCUMENT_MODEL, CONTRACT_DOCUMENT_FILE));
+
+			// Then
+			assertEquals(exception.getCode(), ExceptionCodes.INTEGRITY_EXCEPTION_CODE);
+			assertEquals(exception.getMessage(), ExceptionMessages.DOCUMENT_ID_IN_USE_MESSAGE.formatted(storedDocRef.getDocumentId()));
+			assertTrue(documentService.load(storedDocRef).isPresent());
+		} finally {
+			testEnvironmentCleaner.cleanUpTestEnvironment(dataSource, cacheManager);
+		}
 	}
 }

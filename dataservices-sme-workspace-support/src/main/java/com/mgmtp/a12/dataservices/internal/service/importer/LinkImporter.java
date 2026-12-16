@@ -31,8 +31,6 @@
  */
 package com.mgmtp.a12.dataservices.internal.service.importer;
 
-import java.util.List;
-
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
@@ -80,21 +78,24 @@ import tools.jackson.databind.ObjectMapper;
 		}
 	}
 
-	@NotNull private static LinkDescriptor prepareLinkDescriptor(SmeWorkspaceLinkDescriptor smeDescriptor) {
-		List<RelationshipRoleSpec> relationshipRoleSpecs = smeDescriptor.getEntities().stream()
-			.map(sl -> new RelationshipRoleSpec(sl.getRole(), sl.getDocRef()))
-			.toList();
-		return new LinkDescriptor(smeDescriptor.getRelationshipModel(), relationshipRoleSpecs, smeDescriptor.getLinkDocumentDocRef(),
-			LinkPosition.TOP);
+	@NotNull private static LinkDescriptor prepareLinkDescriptor(SmeWorkspaceLinkDescriptor linkDescriptor) {
+		var seedEntities = linkDescriptor.getEntities();
+		RelationshipRoleSpec sourceRole = new RelationshipRoleSpec(seedEntities.get(0).getRole(), seedEntities.get(0).getDocRef());
+		RelationshipRoleSpec targetRole = new RelationshipRoleSpec(seedEntities.get(1).getRole(), seedEntities.get(1).getDocRef());
+		return new LinkDescriptor(linkDescriptor.getRelationshipModel(), sourceRole, targetRole,
+			linkDescriptor.getLinkDocumentDocRef(), LinkPosition.TOP);
 	}
 
-	private static ComputedRank getComputedRank(SmeWorkspaceLinkDescriptor smeDescriptor, LinkDescriptor linkDescriptor) {
+	private static ComputedRank getComputedRank(SmeWorkspaceLinkDescriptor seedLinkDescriptor, LinkDescriptor linkDescriptor) {
+		if (seedLinkDescriptor == null) {
+			return null;
+		}
 		// Look up rank values by role name rather than by positional index so that the mapping
 		// is correct regardless of the iteration order used by the exporter's HashMap.keySet().
 		String sourceRoleName = linkDescriptor.getSourceRole().getRole();
 		String targetRoleName = linkDescriptor.getTargetRole().getRole();
-		String sourceRank = findRoleOrder(smeDescriptor, sourceRoleName);
-		String targetRank = findRoleOrder(smeDescriptor, targetRoleName);
+		String sourceRank = findRoleOrder(seedLinkDescriptor, sourceRoleName);
+		String targetRank = findRoleOrder(seedLinkDescriptor, targetRoleName);
 		if (sourceRank == null || targetRank == null) {
 			return null;
 		}

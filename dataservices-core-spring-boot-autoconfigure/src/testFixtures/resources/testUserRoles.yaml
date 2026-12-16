@@ -13,6 +13,7 @@ roles:
       - DOCUMENT_DELETE
       - DOCUMENT_MULTI_DELETE
       - ATTACHMENT_UPLOAD
+      - ATTACHMENT_ID_PROVISIONING
       - LINK_WRITE
       - LINK_READ
   - name: systemAdmin

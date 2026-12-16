@@ -35,6 +35,8 @@ import org.apache.commons.lang3.time.StopWatch;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import com.mgmtp.a12.dataservices.common.events.CommonDataServicesEventListener;
@@ -45,8 +47,8 @@ import com.mgmtp.a12.dataservices.experimental.ListIProblemReporter;
 import com.mgmtp.a12.dataservices.initialization.events.DataServicesDocumentModelCachesPreloadedEvent;
 import com.mgmtp.a12.dataservices.initialization.events.DataServicesInitializationFinishedEvent;
 import com.mgmtp.a12.dataservices.model.document.IValidationCodeProvider;
-import com.mgmtp.a12.dataservices.model.internal.IndexedModelFieldCache;
 import com.mgmtp.a12.dataservices.model.document.persistence.DocumentModelReadRepository;
+import com.mgmtp.a12.dataservices.model.internal.IndexedModelFieldCache;
 import com.mgmtp.a12.dataservices.model.internal.ModelIdsCache;
 import com.mgmtp.a12.dataservices.utils.internal.GenericUtils;
 import com.mgmtp.a12.kernel.md.facade.DocumentModelServiceFactory;
@@ -89,68 +91,89 @@ import static com.mgmtp.a12.dataservices.model.ModelConstants.DOCUMENT_MODEL_TYP
 	 * population of the indexed field cache, and preloading of DocumentModelSearchService cache in an authenticated context.
 	 * All document models are processed in parallel, each establishing its own backend authentication context.
 	 *
+	 * The context bound to this thread is remembered before the parallel stream forks its worker threads and is restored once all
+	 * models are done, because the stream executes part of its work on this very thread.
+	 *
 	 * @param dataServicesInitializationFinishedEvent the event signaling that Data Services initialization is complete; never `null`.
 	 * @event {@link DataServicesDocumentModelCachesPreloadedEvent}
 	 */
 	@Async
 	@CommonDataServicesEventListener public void listenOnServicesInitializationFinished(
 		DataServicesInitializationFinishedEvent dataServicesInitializationFinishedEvent) {
+		SecurityContext inheritedSecurityContext = SecurityContextHolder.getContext();
 		try {
 			modelIdsCache.idsByType(DOCUMENT_MODEL_TYPE).parallelStream()
 				.map(documentModelReadRepository::readModel)
 				.filter(this::isPreCompilationEnabledForModel)
-				.forEach(documentModel ->
-					backendAuthenticationService.executeWithBackendAuthentication(
-						dataServicesCoreProperties.getAuthorization().getBackendJob().getPrincipal().getUsername(),
-						() -> {
-							StopWatch stopWatch = StopWatch.createStarted();
-							try {
-								rtService.precompileDocumentModel(documentModel);
-							} catch (Exception e) {
-								log.error("pre-compilation failed for document model {}", documentModel.getHeader().getId());
-								throw e;
-							}
-
-							try {
-								ListIProblemReporter pr = new ListIProblemReporter();
-								validationCodeProvider.getValidationCode(documentModel.getHeader().getId(), pr);
-								pr.validate(ExceptionCodes.VALIDATION_CODES_GENERATION_EXCEPTION_CODE, ExceptionKeys.VALIDATION_CODES_GENERATION_ERROR_KEY,
-									"Error while validation codes generation");
-							} catch (Exception e) {
-								log.error("generation of validation code for document model {} failed", documentModel.getHeader().getId());
-								throw e;
-							}
-
-							try {
-								StopWatch cacheStopWatch = StopWatch.createStarted();
-								indexedModelFieldCache.getIndexedFields(documentModel.getHeader().getId());
-								cacheStopWatch.stop();
-								log.info("Indexed field cache preloading for {} finished in {} ms",
-									documentModel.getHeader().getId(), cacheStopWatch.getTime());
-							} catch (Exception e) {
-								log.error("Indexed field cache preloading failed for document model {}",
-									documentModel.getHeader().getId(), e);
-							}
-
-							try {
-								StopWatch searchServiceCacheStopWatch = StopWatch.createStarted();
-								documentModelServiceFactory.createDocumentModelSearchService(documentModel);
-								searchServiceCacheStopWatch.stop();
-								log.info("DocumentModelSearchService cache preloading for {} finished in {} ms",
-									documentModel.getHeader().getId(), searchServiceCacheStopWatch.getTime());
-							} catch (Exception e) {
-								log.error("DocumentModelSearchService cache preloading failed for document model {}",
-									documentModel.getHeader().getId(), e);
-							}
-
-							stopWatch.stop();
-							log.info("Pre-loading of {} finished in {} ms", documentModel.getHeader().getId(), stopWatch.getTime());
-							return null;
-						}));
+				.forEach(this::preloadWithOwnSecurityContext);
 			eventPublisher.publishEvent(new DataServicesDocumentModelCachesPreloadedEvent());
 		} catch (Exception ex) {
 			log.warn("Kernel cache pre-loading failed", ex);
+		} finally {
+			SecurityContextHolder.setContext(inheritedSecurityContext);
 		}
+	}
+
+	/**
+	 * Pre-loads the caches of a single document model in a security context of its own.
+	 *
+	 * With `SecurityContextHolder` in mode `MODE_INHERITABLETHREADLOCAL` worker threads inherit the very `SecurityContext` instance of
+	 * their parent, and backend authentication resets that instance to the previously found authentication once the model is done.
+	 * Binding a fresh context before the backend authentication starts keeps each model independent of the threads that process the
+	 * other models. Restoring the previous context is not done here but in {@link #listenOnServicesInitializationFinished}, which
+	 * remembers it before the worker threads are forked.
+	 *
+	 * @param documentModel the document model whose caches are pre-loaded; never `null`.
+	 */
+	private void preloadWithOwnSecurityContext(IDocumentModel documentModel) {
+		SecurityContextHolder.setContext(SecurityContextHolder.createEmptyContext());
+		backendAuthenticationService.executeWithBackendAuthentication(
+			dataServicesCoreProperties.getAuthorization().getBackendJob().getPrincipal().getUsername(),
+			() -> {
+				StopWatch stopWatch = StopWatch.createStarted();
+				try {
+					rtService.precompileDocumentModel(documentModel);
+				} catch (Exception e) {
+					log.error("pre-compilation failed for document model {}", documentModel.getHeader().getId());
+					throw e;
+				}
+
+				try {
+					ListIProblemReporter pr = new ListIProblemReporter();
+					validationCodeProvider.getValidationCode(documentModel.getHeader().getId(), pr);
+					pr.validate(ExceptionCodes.VALIDATION_CODES_GENERATION_EXCEPTION_CODE, ExceptionKeys.VALIDATION_CODES_GENERATION_ERROR_KEY,
+						"Error while validation codes generation");
+				} catch (Exception e) {
+					log.error("generation of validation code for document model {} failed", documentModel.getHeader().getId());
+					throw e;
+				}
+
+				try {
+					StopWatch cacheStopWatch = StopWatch.createStarted();
+					indexedModelFieldCache.getIndexedFields(documentModel.getHeader().getId());
+					cacheStopWatch.stop();
+					log.info("Indexed field cache preloading for {} finished in {} ms",
+						documentModel.getHeader().getId(), cacheStopWatch.getTime());
+				} catch (Exception e) {
+					log.error("Indexed field cache preloading failed for document model {}",
+						documentModel.getHeader().getId(), e);
+				}
+
+				try {
+					StopWatch searchServiceCacheStopWatch = StopWatch.createStarted();
+					documentModelServiceFactory.createDocumentModelSearchService(documentModel);
+					searchServiceCacheStopWatch.stop();
+					log.info("DocumentModelSearchService cache preloading for {} finished in {} ms",
+						documentModel.getHeader().getId(), searchServiceCacheStopWatch.getTime());
+				} catch (Exception e) {
+					log.error("DocumentModelSearchService cache preloading failed for document model {}",
+						documentModel.getHeader().getId(), e);
+				}
+
+				stopWatch.stop();
+				log.info("Pre-loading of {} finished in {} ms", documentModel.getHeader().getId(), stopWatch.getTime());
+				return null;
+			});
 	}
 
 	private boolean isPreCompilationEnabledForModel(IDocumentModel documentModel) {

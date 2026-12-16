@@ -44,7 +44,6 @@ import org.testng.annotations.Listeners;
 import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.TestHeader;
-import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintValidator;
 import com.mgmtp.a12.dataservices.model.GenericModel;
 import com.mgmtp.a12.dataservices.model.ModelConstants;
 import com.mgmtp.a12.dataservices.model.events.ModelAfterCreateEvent;
@@ -62,13 +61,12 @@ public class ModelChangeListenerTest {
 
 	@Mock private ModelCacheManager modelCacheManager;
 	@Mock private DataServicesModelCodeCache modelCodeCache;
-	@Mock private UniqueConstraintValidator uniqueConstraintValidator;
 
 	@InjectMocks private ModelChangeListener modelChangeListener;
 
 	@BeforeMethod
 	public void setUp() {
-		Mockito.reset(modelCacheManager, modelCodeCache, uniqueConstraintValidator);
+		Mockito.reset(modelCacheManager, modelCodeCache);
 	}
 
 	@AfterMethod
@@ -150,27 +148,6 @@ public class ModelChangeListenerTest {
 
 		Mockito.verifyNoInteractions(modelCodeCache);
 		Mockito.verifyNoInteractions(modelCacheManager);
-	}
-
-	@Test(description = "Should call deleteByModel on unique constraint validator when a document model is deleted")
-	public void shouldDeleteUniqueConstraintEntriesOnDocumentModelBeforeDelete() {
-		GenericModel model = createDocumentModel(TEST_MODEL_ID);
-		ModelBeforeDeleteEvent event = new ModelBeforeDeleteEvent(model);
-
-		modelChangeListener.listenBeforeModelDeleted(event);
-
-		Mockito.verify(uniqueConstraintValidator).deleteByModel(TEST_MODEL_ID);
-		Mockito.verifyNoInteractions(modelCacheManager, modelCodeCache);
-	}
-
-	@Test(description = "Should not call deleteByModel when a non-document model is deleted")
-	public void shouldNotDeleteUniqueConstraintEntriesOnNonDocumentModelBeforeDelete() {
-		GenericModel model = createRelationshipModel(TEST_RELATIONSHIP_MODEL_ID);
-		ModelBeforeDeleteEvent event = new ModelBeforeDeleteEvent(model);
-
-		modelChangeListener.listenBeforeModelDeleted(event);
-
-		Mockito.verifyNoInteractions(uniqueConstraintValidator, modelCacheManager, modelCodeCache);
 	}
 
 	@Test(description = "Should invalidate caches on bulk import event")
@@ -387,4 +364,5 @@ public class ModelChangeListenerTest {
 		model.setHeader(header);
 		return model;
 	}
+
 }

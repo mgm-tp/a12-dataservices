@@ -43,6 +43,9 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * Represents a hop in the relationship traversal chain, pointing to the next hop
  * via `sortBy`. The terminal specification (with actual field to sort by)
  * appears as a nested {@link DirectFieldOrder} in the chain.
+ * @param relationshipModel The relationship model name to traverse.
+ * @param targetRole The target role name in the relationship.
+ * @param sortBy Nested sort specification for the next hop or terminal field.
  */
 @JsonDeserialize
 public record RelationshipOrder(@JsonProperty("relationshipModel") @JsonPropertyDescription("The relationship model name to traverse") String relationshipModel,

@@ -46,17 +46,17 @@ public class MigrationRunnerDuplicatesIT extends AbstractMigrationIT {
 	}
 
 	@Test public void checkStepDuplicates() {
-		// + 4 tasks
+		// + 5 tasks
 		migrationRunner.migrate();
 		migrationStepRepository.findAll();
 
-		// + 2 tasks which are run always
+		// + 3 tasks which are run always
 		migrationRunner.migrate();
-		// + 2 tasks which are run always
+		// + 3 tasks which are run always
 		migrationRunner.migrate();
 		List<MigrationStepEntity> executedSteps = migrationStepRepository.findAll();
 
-		MatcherAssert.assertThat("Task Name", executedSteps, Matchers.hasSize(8));
+		MatcherAssert.assertThat("Task Name", executedSteps, Matchers.hasSize(11));
 	}
 
 }

@@ -132,7 +132,7 @@ public class DefaultRelationshipRankServiceTest {
 		LinkDescriptor linkDescriptor = mock(LinkDescriptor.class);
 		when(linkDescriptor.getRelationshipModel()).thenReturn(relationshipModelName);
 		when(linkDescriptor.getSourceRole()).thenReturn(sourceRoleSpec);
-		when(linkDescriptor.getPredecessorLinkRef()).thenReturn(missingPredecessorRef);
+		when(linkDescriptor.getTargetPredecessorLinkRef()).thenReturn(missingPredecessorRef);
 
 		// countLinks returns > 0 so that the predecessor-not-found exception is thrown;
 		// findRank returns empty by default (Mockito default for Optional)
@@ -297,8 +297,8 @@ public class DefaultRelationshipRankServiceTest {
 		when(linkDescriptor.getRelationshipModel()).thenReturn(relationshipModelName);
 		when(linkDescriptor.getSourceRole()).thenReturn(sourceRoleSpec);
 		when(linkDescriptor.getTargetRole()).thenReturn(targetRoleSpec);
-		when(linkDescriptor.getPredecessorLinkRef()).thenReturn(null);
-		when(linkDescriptor.getPosition()).thenReturn(BOTTOM);
+		when(linkDescriptor.getTargetPredecessorLinkRef()).thenReturn(null);
+		when(linkDescriptor.getTargetPosition()).thenReturn(BOTTOM);
 
 		when(linkOrderRepository.countLinks(sourceScope)).thenReturn(1L);
 		when(linkOrderRepository.findComplementaryBoundaryRange(new LinkDirection(relationshipModelName, targetRoleName, targetDocRef)))
@@ -329,8 +329,8 @@ public class DefaultRelationshipRankServiceTest {
 		when(linkDescriptor.getRelationshipModel()).thenReturn(relationshipModelName);
 		when(linkDescriptor.getSourceRole()).thenReturn(sourceRoleSpec);
 		when(linkDescriptor.getTargetRole()).thenReturn(targetRoleSpec);
-		when(linkDescriptor.getPredecessorLinkRef()).thenReturn(null);
-		when(linkDescriptor.getPosition()).thenReturn(BOTTOM);
+		when(linkDescriptor.getTargetPredecessorLinkRef()).thenReturn(null);
+		when(linkDescriptor.getTargetPosition()).thenReturn(BOTTOM);
 
 		// countLinks returns 0: no links exist, so there is no collection to defragment
 		when(linkOrderRepository.countLinks(new LinkDirection(relationshipModelName, sourceRoleName, sourceDocRef))).thenReturn(0L);
@@ -369,8 +369,8 @@ public class DefaultRelationshipRankServiceTest {
 		when(linkDescriptor.getRelationshipModel()).thenReturn(relationshipModelName);
 		when(linkDescriptor.getSourceRole()).thenReturn(sourceRoleSpec);
 		when(linkDescriptor.getTargetRole()).thenReturn(targetRoleSpec);
-		when(linkDescriptor.getPredecessorLinkRef()).thenReturn(null);
-		when(linkDescriptor.getPosition()).thenReturn(BOTTOM);
+		when(linkDescriptor.getTargetPredecessorLinkRef()).thenReturn(null);
+		when(linkDescriptor.getTargetPosition()).thenReturn(BOTTOM);
 
 		when(linkOrderRepository.countLinks(sourceScope)).thenReturn(1L);
 		when(linkOrderRepository.findBoundaryRank(sourceScope, DESC)).thenReturn(Optional.empty());
@@ -407,7 +407,7 @@ public class DefaultRelationshipRankServiceTest {
 		when(linkDescriptor.getRelationshipModel()).thenReturn(relationshipModelName);
 		when(linkDescriptor.getSourceRole()).thenReturn(sourceRoleSpec);
 		when(linkDescriptor.getTargetRole()).thenReturn(targetRoleSpec);
-		when(linkDescriptor.getPredecessorLinkRef()).thenReturn(predecessorLinkRef);
+		when(linkDescriptor.getTargetPredecessorLinkRef()).thenReturn(predecessorLinkRef);
 
 		when(linkOrderRepository.findRank(sourceScope, predecessorLinkRef)).thenReturn(Optional.of(predecessorOrderValue));
 		when(linkOrderRepository.findNextRankAfter(sourceScope, predecessorOrderValue)).thenReturn(Optional.of(successorOrderValue));
@@ -444,7 +444,7 @@ public class DefaultRelationshipRankServiceTest {
 		when(linkDescriptor.getRelationshipModel()).thenReturn(relationshipModelName);
 		when(linkDescriptor.getSourceRole()).thenReturn(sourceRoleSpec);
 		when(linkDescriptor.getTargetRole()).thenReturn(targetRoleSpec);
-		when(linkDescriptor.getPredecessorLinkRef()).thenReturn(predecessorLinkRef);
+		when(linkDescriptor.getTargetPredecessorLinkRef()).thenReturn(predecessorLinkRef);
 
 		// countLinks returns 0: the collection is empty, so (null, null) is used as the range
 		// findRank returns Optional.empty() by default (Mockito default for Optional)
@@ -480,7 +480,7 @@ public class DefaultRelationshipRankServiceTest {
 		when(linkDescriptor.getRelationshipModel()).thenReturn(relationshipModelName);
 		when(linkDescriptor.getSourceRole()).thenReturn(sourceRoleSpec);
 		when(linkDescriptor.getTargetRole()).thenReturn(targetRoleSpec);
-		when(linkDescriptor.getPredecessorLinkRef()).thenReturn(predecessorLinkRef);
+		when(linkDescriptor.getTargetPredecessorLinkRef()).thenReturn(predecessorLinkRef);
 
 		// The predecessor is found; findNextRankAfter returns empty (predecessor is the last link)
 		when(linkOrderRepository.findRank(sourceScope, predecessorLinkRef)).thenReturn(Optional.of(predecessorOrderValue));

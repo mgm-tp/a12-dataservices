@@ -77,6 +77,13 @@ import lombok.ToString;
 	@Column(name = "LINK_DOCUMENT_DOCREF") @Convert(converter = DocumentReferenceConverter.class)
 	private DocumentReference linkDocumentDocRef;
 
+	/**
+	 * `orphanRemoval = true` is what deletes a removed role's `RelationshipRoleEntity` row and, through
+	 * the `@SecondaryTable` mapping on `RelationshipRoleEntity`, its `RELATIONSHIP_ORDER` row. This
+	 * association carries no `cascade` attribute, so the guarantee is narrower than
+	 * `CascadeType.REMOVE`: it only fires for entities actually removed from this map. Dropping
+	 * `orphanRemoval` would silently reintroduce orphaned role and order rows.
+	 */
 	@Builder.Default
 	@OneToMany(orphanRemoval = true)
 	@MapKey(name = "name")

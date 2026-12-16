@@ -44,7 +44,9 @@ import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.DocumentService;
 import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.document.support.DocumentSupport;
-import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintValidator;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.ResolvedUniqueConstraint;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintResolver;
+import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniquenessCriteriaServiceDispatcher;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 import com.mgmtp.a12.dataservices.rpc.RpcExceptionSupport;
 import com.mgmtp.a12.dataservices.uniqueconstraint.CheckUniquenessResponse;
@@ -72,14 +74,16 @@ public class CheckUniquenessOperation extends AbstractDocumentOperation {
 	private static final String COULD_NOT_CHECK_UNIQUENESS_MESSAGE = "Could not check uniqueness";
 	private static final String CHECK_UNIQUENESS_OPERATION_FAILED = "CHECK_UNIQUENESS operation failed with the following exception";
 
-	private final UniqueConstraintValidator uniqueConstraintValidator;
 	private final DocumentSupport documentSupport;
+	private final UniquenessCriteriaServiceDispatcher uniquenessCriteriaServiceDispatcher;
+	private final UniqueConstraintResolver uniqueConstraintResolver;
 
-	public CheckUniquenessOperation(DocumentService documentService, Anonymizer anonymizer,
-		UniqueConstraintValidator uniqueConstraintHandler, DocumentSupport documentSupport) {
+	public CheckUniquenessOperation(DocumentService documentService, Anonymizer anonymizer, DocumentSupport documentSupport,
+		UniquenessCriteriaServiceDispatcher uniquenessCriteriaServiceDispatcher, UniqueConstraintResolver uniqueConstraintResolver) {
 		super(documentService, anonymizer);
-		this.uniqueConstraintValidator = uniqueConstraintHandler;
 		this.documentSupport = documentSupport;
+		this.uniquenessCriteriaServiceDispatcher = uniquenessCriteriaServiceDispatcher;
+		this.uniqueConstraintResolver = uniqueConstraintResolver;
 	}
 
 	/**
@@ -110,9 +114,13 @@ public class CheckUniquenessOperation extends AbstractDocumentOperation {
 			docRef != null
 		);
 		try {
+			List<ResolvedUniqueConstraint> constraints = uniqueConstraintResolver.resolve(documentModelName);
+			if (constraints.isEmpty()) {
+				return CheckUniquenessResponse.noViolations();
+			}
 			DocumentV2 documentV2 = documentSupport.convertJSONToDocument(documentModelName, document, docRef);
 			List<CheckUniquenessResult> violations =
-				uniqueConstraintValidator.checkAllConstraints(documentModelName, documentV2, docRef);
+				uniquenessCriteriaServiceDispatcher.select(documentModelName).checkAllConstraints(documentV2, docRef, constraints);
 			return violations.isEmpty()
 				? CheckUniquenessResponse.noViolations()
 				: CheckUniquenessResponse.withViolations(violations);

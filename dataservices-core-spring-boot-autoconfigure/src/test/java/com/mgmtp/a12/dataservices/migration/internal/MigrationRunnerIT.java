@@ -34,10 +34,8 @@ package com.mgmtp.a12.dataservices.migration.internal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.hamcrest.MatcherAssert;
 import org.hamcrest.Matchers;
@@ -66,7 +64,11 @@ public class MigrationRunnerIT extends AbstractMigrationIT {
 		makeMigrationStepEntity("com.mgmtp.a12.dataservices.migration.internal.DataMigrationTask", "migrateDataTx", "test", null, "description", "23.3.0",
 			"test"),
 		makeMigrationStepEntity("com.mgmtp.a12.dataservices.migration.internal.DataMigrationTask", "migrateData", "test", null, "description", "23.3.0", "test"),
-		makeMigrationStepEntity("com.mgmtp.a12.dataservices.migration.internal.ErrorMigrationMarkRunTask", "Error migration mark run task", "Error migration mark run task", "ErrorAuthor", "error migration task", "36.0.0", "test")
+		makeMigrationStepEntity("com.mgmtp.a12.dataservices.migration.internal.ErrorMigrationMarkRunTask", "Error migration mark run task", "Error migration mark run task", "ErrorAuthor", "error migration task", "36.0.0", "test"),
+		makeMigrationStepEntity("com.mgmtp.a12.dataservices.relationship.internal.OrphanedRelationshipLinkRepairMigrationStep",
+			"repairOrphanedRelationshipLinks", "repairOrphanedRelationshipLinks", "Data Services",
+			"Detects, and when configured to do so deletes, relationship links whose documents no longer exist in any document repository.", "39.2.0",
+			"test")
 	);
 
 	@BeforeMethod void setUp() {
@@ -107,20 +109,16 @@ public class MigrationRunnerIT extends AbstractMigrationIT {
 	}
 
 	private boolean migrationStepEqual(MigrationStepEntity actual, MigrationStepEntity expected) {
-		Stream<BiFunction<MigrationStepEntity, MigrationStepEntity, Boolean>> equals = Stream.<Function<MigrationStepEntity, String>>of(
-				MigrationStepEntity::getAuthor,
-				MigrationStepEntity::getName,
-				MigrationStepEntity::getTask,
-				MigrationStepEntity::getDescription,
-				MigrationStepEntity::getVersion,
-				MigrationStepEntity::getExecutedVersion)
-			.map(f -> (a, e) -> Objects.equals(f.apply(a), f.apply(e)));
-		Stream<BiFunction<MigrationStepEntity, MigrationStepEntity, Boolean>> startsWith =
-			Stream.<Function<MigrationStepEntity, String>>of(MigrationStepEntity::getClassName)
-				.map(f -> (a, e) -> f.apply(a).startsWith(f.apply(e)));
+		List<Function<MigrationStepEntity, String>> properties = List.of(
+			MigrationStepEntity::getAuthor,
+			MigrationStepEntity::getName,
+			MigrationStepEntity::getTask,
+			MigrationStepEntity::getDescription,
+			MigrationStepEntity::getVersion,
+			MigrationStepEntity::getExecutedVersion);
 
-		return Stream.concat(equals, startsWith)
-			.allMatch(f -> f.apply(actual, expected));
+		return properties.stream().allMatch(f -> Objects.equals(f.apply(actual), f.apply(expected)))
+			&& actual.getClassName().startsWith(expected.getClassName());
 	}
 
 	private static MigrationStepEntity makeMigrationStepEntity(String className, String task, String name, String author, String description, String version,

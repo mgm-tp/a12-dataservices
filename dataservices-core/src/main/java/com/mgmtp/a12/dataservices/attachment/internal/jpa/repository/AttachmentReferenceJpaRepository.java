@@ -31,19 +31,38 @@
  */
 package com.mgmtp.a12.dataservices.attachment.internal.jpa.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.mgmtp.a12.dataservices.attachment.AttachmentReferenceType;
 import com.mgmtp.a12.dataservices.attachment.internal.jpa.entity.AttachmentReferenceEntity;
 
 public interface AttachmentReferenceJpaRepository extends JpaRepository<AttachmentReferenceEntity, String> {
 
+	/**
+	 * Maximum number of values a caller may pass to {@link #findAllByTypeAndReferenceInFetchHeader}.
+	 * PostgreSQL encodes the bind parameter count of a statement as a signed 2-byte integer (32767 parameters);
+	 * one of them is taken by `type`. Larger inputs must be split into several calls.
+	 */
+	int MAX_REFERENCES_PER_QUERY = 32_766;
+
 	List<AttachmentReferenceEntity> findAllByTypeAndReference(AttachmentReferenceType type, String reference);
 
 	List<AttachmentReferenceEntity> findAllByTypeAndReferenceIn(AttachmentReferenceType type, List<String> reference);
+
+	/**
+	 * Loads the references together with their attachment headers in a single query.
+	 * Pass at most {@link #MAX_REFERENCES_PER_QUERY} references.
+	 */
+	@Query("select r from AttachmentReferenceEntity r join fetch r.attachmentHeader"
+		+ " where r.type = :type and r.reference in :references")
+	List<AttachmentReferenceEntity> findAllByTypeAndReferenceInFetchHeader(@Param("type") AttachmentReferenceType type,
+		@Param("references") Collection<String> references);
 
 	Optional<AttachmentReferenceEntity> findByAttachmentHeaderIdAndReference(String attachmentId, String reference);
 

@@ -24,6 +24,7 @@ artifacts {
 }
 
 dependencies {
+	annotationProcessor libs.lombokMapstruct
 
 	implementation project(':dataservices-core-spring-boot-autoconfigure')
 	implementation project(':dataservices-server-spring-boot-autoconfigure')
@@ -37,12 +38,18 @@ dependencies {
 //		api 'com.mgmtp.a12.dataservices.common:dataservices-common-lib'
 //		api 'com.mgmtp.a12.dataservices.common:dataservices-common-api'
 
+	implementation libs.infinispanSpringBoot4StarterEmbedded
+
+//	To use Hazelcast instead of Infinispan, see the Infinispan migration guide.
+
 	implementation libs.uaaAuthenticationPrincipalExtension
 	implementation libs.uaaAuthorization
 	implementation libs.uaaAuthorizationA12Extension
 	compileOnly libs.jetbrainsAnnotations
+	implementation libs.jacksonDataformatYaml
 	modelGraph project(path: ':dataservices-modelgraph-fs-impl', configuration: 'runtimeElements')
 
+	testImplementation libs.mockitoTestNG
 	testImplementation libs.testng
 	testImplementation libs.springTest
 	testImplementation libs.springBootTest
@@ -50,6 +57,8 @@ dependencies {
 	testImplementation libs.hamcrest
 	testImplementation libs.jsonassert
 	testImplementation libs.mockitoCore
+	testImplementation libs.wcf
+	testImplementation(project(':dataservices-test-resources'))
 	testImplementation(testFixtures(project(':dataservices-core-spring-boot-autoconfigure')))
 	testImplementation(testFixtures(project(':dataservices-core')))
 }
@@ -70,13 +79,11 @@ test {
 def buildModelGraphTask = tasks.register('buildModelGraph', JavaExec) {
 	group = VERIFICATION_GROUP
 	classpath = configurations.modelGraph
-	mainClass.set 'com.mgmtp.a12.dataservices.tooling.modelgraph.ModelGraphGenerator'
+	mainClass.set 'com.mgmtp.a12.dataservices.modelgraph.fs.impl.ModelGraphGenerator'
 	outputs.file project.layout.buildDirectory.file('modelGraph.json').map { it.asFile }.get()
-	args '--logging.level.com.mgmtp.a12.dataservices.tooling=DEBUG'
+	args '--logging.level.com.mgmtp.a12.dataservices.modelgraph.fs.impl=DEBUG'
 	args "--output=${outputs.files.files.find()}"
 	args "file:${projectDir}/src/test/resources/modelgraph/models/"
-
-	dependsOn ':dataservices-modelgraph-fs-impl:bootJar'
 }
 
 tasks.register('testModelGraph') {

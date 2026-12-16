@@ -40,6 +40,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.boot.ApplicationArguments;
@@ -106,15 +107,16 @@ import tools.jackson.databind.ObjectMapper;
 		}
 	}
 
-	private void assertResponseHasNoErrors(File file, List<JsonRpc2Response> response) {
-		response.stream()
-			.filter(r -> !r.isSuccess())
-			.map(JsonRpc2Response::getError)
-			.map(JsonRpc2ResponseError::toString)
-			.forEach(e -> {
-				log.error("Json-rpc error for path '{}': {}", file, e);
-				throw JsonRpcCommandException.of(e, file.getPath());
-			});
+	void assertResponseHasNoErrors(File file, List<JsonRpc2Response> response) {
+		List<JsonRpc2Response> errorResponses = JsonRpc2Response.getErrorResponses(response);
+		if (!errorResponses.isEmpty()) {
+			String errors = errorResponses.stream()
+				.map(JsonRpc2Response::getError)
+				.map(JsonRpc2ResponseError::toString)
+				.collect(Collectors.joining(", "));
+			log.error("Json-rpc error for path '{}': {}", file, errors);
+			throw JsonRpcCommandException.of(errors, file.getPath());
+		}
 
 		if (log.isDebugEnabled()) {
 			log.debug("Json-rpc success for path '{}': {}", file, response);

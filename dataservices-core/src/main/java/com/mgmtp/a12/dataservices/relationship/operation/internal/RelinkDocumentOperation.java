@@ -51,14 +51,14 @@ import lombok.extern.slf4j.Slf4j;
  * Change the link assignment for a specific document. It deletes the link by `linkRef` reference and adds a new link which
  * is defined by `linkDescriptor`.
  *
- * * The operation reports an error if the `linkRef` references a link that does not exist,
- *   because the link document must be reused for newly created link.
- * * The operation reports an error if the `linkDocument` is required in the new relationship,
- *   but it is not present in the old link.
+ * The operation reports an error if `linkRef` references a link that does not exist,
+ * because the link document must be reused for the newly created link.
+ * The operation also reports an error if `linkDocument` is required in the new relationship
+ * but is not present in the old link.
  *
  * The operation fires the following events: xref:events[`RelationshipLinkAfterCreateEvent`, `RelationshipLinkAfterDeleteEvent`].
  *
- * For `relationshipModel` parameter, the error response will different for null and empty value.
+ * For `relationshipModel` parameter, the error response will differ for null and empty value.
  */
 @Slf4j
 @RemoteOperation(name = CoreOperationConstants.RELINK_DOCUMENT_OPERATION, group = CoreOperationConstants.LINK_OPERATIONS_GROUP)
@@ -79,7 +79,7 @@ public class RelinkDocumentOperation {
 			log.debug("{} called with parameters [linkDescriptor={}, linkRef={}]", CoreOperationConstants.RELINK_DOCUMENT_OPERATION,
 				anonymizer.apply(linkDescriptor.toString()), anonymizer.apply(linkRef));
 
-			RelationshipLink newLink = relationshipLinkService.relink(linkDescriptor, linkRef);
+			RelationshipLink newLink = relationshipLinkService.exchangeLinkEndpoints(linkDescriptor, linkRef);
 
 			String sourceRoleName = linkDescriptor.getSourceRole().getRole();
 			String targetRoleName = linkDescriptor.getTargetRole().getRole();

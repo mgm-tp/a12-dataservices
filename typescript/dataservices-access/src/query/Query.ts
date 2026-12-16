@@ -284,7 +284,6 @@ export namespace Query {
 
 	/**
 	 * Represents a projector for aggregation queries.
-	 * @important This feature is not supported yet.
 	 * @interface AggregationProjector
 	 */
 	export interface AggregationProjector {
@@ -295,7 +294,6 @@ export namespace Query {
 		readonly group?: ProjectionField[];
 		/**
 		 * Aggregation functions to apply.
-		 * @important This feature is not supported yet.
 		 * @readonly
 		 */
 		readonly aggregations?: AggregationFunction[];
@@ -303,7 +301,6 @@ export namespace Query {
 
 	/**
 	 * Represents a field in a projection.
-	 * @important This feature is not supported yet.
 	 * @interface ProjectionField
 	 */
 	export interface ProjectionField {
@@ -348,7 +345,6 @@ export namespace Query {
 
 	/**
 	 * Defines an aggregation function.
-	 * @important This feature is not supported yet.
 	 * @interface AggregationFunction
 	 */
 	export interface AggregationFunction {
@@ -388,7 +384,6 @@ export namespace Query {
 
 	/**
 	 * returns the average value of a numerical field.
-	 * @important This feature is not supported yet.
 	 */
 	export interface AvgAggregationFunction extends AggregationFunction {
 		readonly function: typeof AGGREGATIONS.AVG_FUNCTION;
@@ -407,7 +402,6 @@ export namespace Query {
 
 	/**
 	 * Returns the number of rows in a set values of field.
-	 * @important This feature is not supported yet.
 	 */
 	export interface CountAggregationFunction extends AggregationFunction {
 		readonly function: typeof AGGREGATIONS.COUNT_FUNCTION;
@@ -426,7 +420,6 @@ export namespace Query {
 
 	/**
 	 * Returns the largest value within the selected field.
-	 * @important This feature is not supported yet.
 	 */
 	export interface MaxAggregationFunction extends AggregationFunction {
 		readonly function: typeof AGGREGATIONS.MAX_FUNCTION;
@@ -445,7 +438,6 @@ export namespace Query {
 
 	/**
 	 * Returns the smallest value within the selected field.
-	 * @important This feature is not supported yet.
 	 */
 	export interface MinAggregationFunction extends AggregationFunction {
 		readonly function: typeof AGGREGATIONS.MIN_FUNCTION;
@@ -464,7 +456,6 @@ export namespace Query {
 
 	/**
 	 * Returns the total sum of a numerical field.
-	 * @important This feature is not supported yet.
 	 */
 	export interface SumAggregationFunction extends AggregationFunction {
 		readonly function: typeof AGGREGATIONS.SUM_FUNCTION;
@@ -581,7 +572,8 @@ export namespace Query {
 
 	/**
 	 * Represents a HAS logic operator.
-	 * Operator for querying linked documents.
+	 * Operator for querying linked documents. Matches only directly linked documents: the operator is not
+	 * recursive, every further level needs a nested `has` operator.
 	 *
 	 * @interface HasOperator
 	 * @extends {LogicOperator}
@@ -609,7 +601,8 @@ export namespace Query {
 		 */
 		readonly linkDocumentConstraint?: Operator;
 		/**
-		 * Maximum depth of nesting.
+		 * @deprecated Not implemented for this operator: neither validated nor evaluated during query execution.
+		 * Will be removed in the next breaking release.
 		 * @readonly
 		 */
 		readonly maxDepth?: number;
@@ -1213,6 +1206,21 @@ export namespace Query {
 		readonly constraint: Query.DocRefExactMatchOperator;
 		readonly projectionName: "document";
 	}
+
+	/**
+	 * A query for a single document with any constraint: its page size of 1 limits the result to one document,
+	 * however many documents match.
+	 */
+	export interface SinglePageSizeQueryRoot extends Omit<Query.QueryRoot, "aggregation" | "paging"> {
+		readonly projectionName: "document";
+		readonly paging: Query.Paging & { readonly pageSize: 1 };
+	}
+
+	/**
+	 * A query for a single document, either by its docRef or limited by a page size of 1.
+	 */
+	export type SingleDocumentQueryRoot =
+		Query.DocRefExactMatchQueryRoot | Query.SinglePageSizeQueryRoot;
 
 	/**
 	 * Narrows down the `Query.QueryRoot` typing for export queries.

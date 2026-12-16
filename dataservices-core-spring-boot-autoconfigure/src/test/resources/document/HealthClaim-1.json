@@ -1,0 +1,13 @@
+{
+	"InsuranceClaimRoot": {
+		"ClaimDetails": {
+			"ClaimNumber": "HC-0001"
+		},
+		"PolicyInfo": {
+			"PolicyHolderId": "PH-0001"
+		},
+		"TreatmentDetails": {
+			"TreatmentDate": "2026-01-15"
+		}
+	}
+}

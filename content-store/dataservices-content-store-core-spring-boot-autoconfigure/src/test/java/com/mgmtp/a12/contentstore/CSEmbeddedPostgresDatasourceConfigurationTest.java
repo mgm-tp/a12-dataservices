@@ -31,10 +31,12 @@
  */
 package com.mgmtp.a12.contentstore;
 
+import java.sql.Connection;
 import java.util.Arrays;
 
 import javax.sql.DataSource;
 
+import org.postgresql.PGConnection;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -52,6 +54,7 @@ import org.testng.annotations.Test;
 
 import com.mgmtp.a12.contentstore.autoconfigure.internal.CSEmbeddedPostgresDatasourceConfiguration;
 import com.mgmtp.a12.contentstore.autoconfigure.internal.ContentStoreRepositoryConfiguration;
+import com.zaxxer.hikari.HikariDataSource;
 
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -77,8 +80,8 @@ public class CSEmbeddedPostgresDatasourceConfigurationTest extends AbstractTestN
 	@SneakyThrows
 	@Test public void testEmbeddedPostgresDatasource() {
 		Assert.assertNotNull(contentstoreDataSource);
-		Assert.assertTrue(contentstoreDataSource instanceof PGSimpleDataSource);
-		PGSimpleDataSource pgSimpleDataSource = (PGSimpleDataSource) contentstoreDataSource;
+		Assert.assertTrue(contentstoreDataSource instanceof HikariDataSource);
+		PGSimpleDataSource pgSimpleDataSource = (PGSimpleDataSource) ((HikariDataSource) contentstoreDataSource).getDataSource();
 		Assert.assertEquals(pgSimpleDataSource.getDatabaseName(), "postgres");
 		Assert.assertEquals(pgSimpleDataSource.getUser(), "postgres");
 		Assert.assertEquals(pgSimpleDataSource.getProperty("autosave"), "always");
@@ -86,6 +89,18 @@ public class CSEmbeddedPostgresDatasourceConfigurationTest extends AbstractTestN
 		JdbcTemplate jdbcTemplate = new JdbcTemplate(contentstoreDataSource);
 		Assert.assertEquals((jdbcTemplate.queryForObject("SELECT datctype FROM pg_database WHERE datname = current_database()", String.class)), EN_US_UTF_8);
 		Assert.assertEquals((jdbcTemplate.queryForObject("SELECT datcollate FROM pg_database WHERE datname = current_database()", String.class)), EN_US_UTF_8);
+	}
+
+	@SneakyThrows
+	@Test(description = "Should hand out the same physical connection when it was returned to the pool")
+	public void shouldReuseConnectionWhenReturnedToPool() {
+		PGConnection firstConnection;
+		try (Connection connection = contentstoreDataSource.getConnection()) {
+			firstConnection = connection.unwrap(PGConnection.class);
+		}
+		try (Connection connection = contentstoreDataSource.getConnection()) {
+			Assert.assertSame(connection.unwrap(PGConnection.class), firstConnection);
+		}
 	}
 
 	static class CsInitializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {

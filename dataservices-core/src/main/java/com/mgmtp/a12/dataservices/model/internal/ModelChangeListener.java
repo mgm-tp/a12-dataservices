@@ -38,7 +38,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import com.mgmtp.a12.dataservices.common.events.CommonDataServicesEventListener;
-import com.mgmtp.a12.dataservices.document.uniqueconstraint.internal.UniqueConstraintValidator;
 import com.mgmtp.a12.dataservices.model.GenericModel;
 import com.mgmtp.a12.dataservices.model.ModelConstants;
 import com.mgmtp.a12.dataservices.model.events.AbstractModelEvent;
@@ -57,7 +56,6 @@ import lombok.RequiredArgsConstructor;
 
 	private final ModelCacheManager modelCacheManager;
 	private final DataServicesModelCodeCache modelCodeCache;
-	private final UniqueConstraintValidator uniqueConstraintValidator;
 
 	@Order(Ordered.HIGHEST_PRECEDENCE)
 	@CommonDataServicesEventListener public void listenOnBulkImportEvent(ModelsAfterImportEvent event) {
@@ -105,15 +103,6 @@ import lombok.RequiredArgsConstructor;
 		Header header = event.getModel().getHeader();
 		if (ModelConstants.DOCUMENT_MODEL_TYPE.equals(header.getModelType())) {
 			modelCodeCache.remove(header.getId());
-		}
-	}
-
-	@Order(Ordered.HIGHEST_PRECEDENCE)
-	@CommonDataServicesEventListener(ModelBeforeDeleteEvent.class)
-	public void listenBeforeModelDeleted(ModelBeforeDeleteEvent event) {
-		Header header = event.getModel().getHeader();
-		if (ModelConstants.DOCUMENT_MODEL_TYPE.equals(header.getModelType())) {
-			uniqueConstraintValidator.deleteByModel(header.getId());
 		}
 	}
 

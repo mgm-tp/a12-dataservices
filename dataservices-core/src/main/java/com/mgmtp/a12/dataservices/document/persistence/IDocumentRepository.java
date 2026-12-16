@@ -39,6 +39,9 @@ import org.springframework.data.domain.Pageable;
 
 import com.mgmtp.a12.dataservices.document.DataServicesDocument;
 import com.mgmtp.a12.dataservices.document.DocumentReference;
+import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 
 import lombok.NonNull;
@@ -108,9 +111,13 @@ public interface IDocumentRepository {
 	@NonNull List<DataServicesDocument> findDocumentsByDocRefs(@NonNull List<DocumentReference> docRefs);
 
 	/**
-	 * Repository level create of a document
+	 * Repository level create of a document. Must never overwrite a stored document.
+	 * Data Services calls this method inside a transaction. If the method throws, the transaction rolls back.
 	 *
 	 * @param dataServicesDocument new document to be created
+	 * @throws IntegrityException with the key {@link ExceptionKeys#DOCUMENT_INTEGRITY_ERROR_KEY}
+	 * and the message {@link ExceptionMessages#DOCUMENT_ID_IN_USE_MESSAGE}
+	 * if this repository already stores a document with the same Document Id
 	 */
 	void create(@NonNull DataServicesDocument dataServicesDocument);
 

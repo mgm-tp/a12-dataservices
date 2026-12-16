@@ -35,9 +35,11 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.apache.commons.lang3.time.StopWatch;
 
+import com.mgmtp.a12.dataservices.attachment.AttachmentAnnotation;
 import com.mgmtp.a12.dataservices.attachment.AttachmentHeader;
 import com.mgmtp.a12.dataservices.attachment.AttachmentReference;
 import com.mgmtp.a12.dataservices.attachment.header.AttachmentHeaderService;
@@ -65,14 +67,33 @@ public class DefaultAttachmentHeaderService implements AttachmentHeaderService {
 		return header;
 	}
 
+	public AttachmentHeader replaceAnnotations(@NonNull String attachmentId, @NonNull List<AttachmentAnnotation> annotations) {
+		StopWatch stopWatch = StopWatch.createStarted();
+		AttachmentHeader header = attachmentHeaderRepository.replaceAnnotations(attachmentId, annotations);
+		log.debug("Annotations of attachment header [{}] replaced in [{}] ms", attachmentId, stopWatch.getTime());
+		return header;
+	}
+
+	public boolean exists(@NonNull String attachmentId) {
+		return attachmentHeaderRepository.exists(attachmentId);
+	}
+
 	public void delete(@NonNull String attachmentId) {
 		attachmentHeaderRepository.delete(attachmentId);
 	}
 
 	public Optional<AttachmentHeader> load(@NonNull String attachmentId) {
+		return loadHeaderInternal(attachmentId, attachmentHeaderRepository::findById);
+	}
+
+	public Optional<AttachmentHeader> loadWithoutCollections(@NonNull String attachmentId) {
+		return loadHeaderInternal(attachmentId, attachmentHeaderRepository::findByIdWithoutCollections);
+	}
+
+	@Override public Optional<AttachmentHeader> loadWithReferencesOnly(@NonNull String attachmentId) {
 		StopWatch stopWatch = StopWatch.createStarted();
-		Optional<AttachmentHeader> attachmentHeader = attachmentHeaderRepository.findById(attachmentId);
-		log.debug("Attachment header [{}] loaded in [{}] ms", attachmentId, stopWatch.getTime());
+		Optional<AttachmentHeader> attachmentHeader = attachmentHeaderRepository.findByIdWithReferences(attachmentId);
+		log.debug("Attachment header [{}] loaded without annotations in [{}] ms", attachmentId, stopWatch.getTime());
 		return attachmentHeader;
 	}
 
@@ -103,5 +124,12 @@ public class DefaultAttachmentHeaderService implements AttachmentHeaderService {
 	public void unAssignAttachments(@NonNull Collection<DocumentReference> documentReferences) {
 		attachmentHeaderRepository.findAndRemoveReferencesFor(documentReferences)
 			.forEach(attachmentReference -> dirtyAttachmentService.markAttachmentAsDirty(attachmentReference.getAttachmentHeader().getId()));
+	}
+
+	private Optional<AttachmentHeader> loadHeaderInternal(String attachmentId, Function<String, Optional<AttachmentHeader>> loader) {
+		StopWatch stopWatch = StopWatch.createStarted();
+		Optional<AttachmentHeader> attachmentHeader = loader.apply(attachmentId);
+		log.debug("Attachment header [{}] loaded in [{}] ms", attachmentId, stopWatch.getTime());
+		return attachmentHeader;
 	}
 }

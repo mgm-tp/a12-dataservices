@@ -60,6 +60,7 @@ public abstract class DocumentMapper {
 	 * @return a new {@link DocumentEntity} populated with id, model name, and content
 	 */
 	@Mapping(target = "content", source = "documentContent")
+	@Mapping(target = "persisted", ignore = true)
 	@Mapping(target = "modelName", expression = "java(dataServicesDocument.getMetadata().getDocumentModelReference())")
 	@Mapping(target = "id", expression = "java(dataServicesDocument.getMetadata().getDocRef().getDocumentId())")
 	public abstract DocumentEntity toDocumentEntity(DataServicesDocument dataServicesDocument, String documentContent);

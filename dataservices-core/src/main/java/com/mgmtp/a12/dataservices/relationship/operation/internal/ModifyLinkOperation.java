@@ -35,19 +35,18 @@ import java.util.Objects;
 
 import org.springframework.transaction.annotation.Transactional;
 
-import tools.jackson.databind.JsonNode;
 import com.googlecode.jsonrpc4j.JsonRpcParam;
 import com.mgmtp.a12.dataservices.common.anonymizing.Anonymizer;
 import com.mgmtp.a12.dataservices.document.operation.CoreOperationConstants;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLinkService;
 import com.mgmtp.a12.dataservices.relationship.spec.RelationshipLinkSpec;
-import com.mgmtp.a12.dataservices.relationship.spec.RelationshipRoleSpec;
 import com.mgmtp.a12.dataservices.rpc.RemoteOperation;
 
 import jakarta.annotation.Nullable;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Modify the `linkDocument` of a link.
@@ -58,7 +57,7 @@ import lombok.extern.slf4j.Slf4j;
  *   Otherwise {@link com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkDocumentNotAllowedException} or
  *   {@link com.mgmtp.a12.dataservices.relationship.exception.RelationshipLinkDocumentMissingException} will be thrown.
  *
- * For `relationshipModel` parameter, the error response will different for null and empty value.
+ * For `relationshipModel` parameter, the error response will differ for null and empty value.
  */
 @Slf4j
 @RemoteOperation(name = CoreOperationConstants.MODIFY_LINK_OPERATION, group = CoreOperationConstants.LINK_OPERATIONS_GROUP)
@@ -78,16 +77,17 @@ public class ModifyLinkOperation {
 			log.debug("{} called with parameters [linkRef={}]", CoreOperationConstants.MODIFY_LINK_OPERATION,
 				anonymizer.apply(relationshipLinkSpec.toString()));
 
-			relationshipLinkService.update(
+			relationshipLinkService.replaceLinkDocument(
 				relationshipLinkSpec.getId(),
 				relationshipLinkSpec.getLinkDescriptor(),
 				(Objects.isNull(linkDocument) || linkDocument.isNull()) ? null : linkDocument.toString()
 			);
 
 			log.debug(
-				"Relationship Link has been modified for relationship [{}] between documents {}",
+				"Relationship Link has been modified for relationship [{}] between documents [{}, {}]",
 				relationshipLinkSpec.getLinkDescriptor().getRelationshipModel(),
-				relationshipLinkSpec.getLinkDescriptor().getEntities().stream().map(RelationshipRoleSpec::getDocRef).toArray()
+				relationshipLinkSpec.getLinkDescriptor().getSourceRole().getDocRef(),
+				relationshipLinkSpec.getLinkDescriptor().getTargetRole().getDocRef()
 			);
 
 			return null;

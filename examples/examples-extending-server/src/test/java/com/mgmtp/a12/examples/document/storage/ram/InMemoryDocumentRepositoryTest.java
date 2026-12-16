@@ -37,6 +37,10 @@ import com.mgmtp.a12.dataservices.document.DocumentReference;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterCreateEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterDeleteEvent;
 import com.mgmtp.a12.dataservices.document.events.DocumentAfterUpdateEvent;
+import com.mgmtp.a12.dataservices.exception.ExceptionCodes;
+import com.mgmtp.a12.dataservices.exception.ExceptionKeys;
+import com.mgmtp.a12.dataservices.exception.ExceptionMessages;
+import com.mgmtp.a12.dataservices.exception.IntegrityException;
 import com.mgmtp.a12.kernel.md.document.apiV2.immutable.DocumentV2;
 import org.mockito.Mock;
 import org.mockito.testng.MockitoTestNGListener;
@@ -51,10 +55,15 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
+import static org.testng.Assert.expectThrows;
 
 @Listeners(MockitoTestNGListener.class)
 public class InMemoryDocumentRepositoryTest {
+
+	private static final String DOCUMENT_ID = "doc-1";
+	private static final String DOCUMENT_ID_IN_USE_MESSAGE = ExceptionMessages.DOCUMENT_ID_IN_USE_MESSAGE.formatted("doc-1");
 
 	private InMemoryDocumentRepository repository;
 
@@ -187,5 +196,23 @@ public class InMemoryDocumentRepositoryTest {
 		Optional<DataServicesDocument> found = repository.findByDocumentReference(docRef);
 		assertTrue(found.isPresent());
 		assertEquals(found.get(), document);
+	}
+
+	@Test(description = "Should throw IntegrityException and keep the stored Document when a Document with the same Document Id is created again")
+	public void shouldThrowIntegrityExceptionWhenDocumentIdIsInUse() {
+		// Given
+		when(docRef.getDocumentId()).thenReturn(DOCUMENT_ID);
+		repository.create(document);
+
+		// When
+		IntegrityException thrown = expectThrows(IntegrityException.class, () -> repository.create(oldDocument));
+
+		// Then
+		assertEquals(thrown.getCode(), ExceptionCodes.INTEGRITY_EXCEPTION_CODE);
+		assertEquals(thrown.getLongMessage().getKey(), ExceptionKeys.DOCUMENT_INTEGRITY_ERROR_KEY);
+		assertEquals(thrown.getMessage(), DOCUMENT_ID_IN_USE_MESSAGE);
+		Optional<DataServicesDocument> found = repository.findByDocumentReference(docRef);
+		assertTrue(found.isPresent());
+		assertSame(found.get(), document);
 	}
 }

@@ -1,0 +1,38 @@
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: com.mgmtp.a12.dataservices.rewrite.bc.bc_39_0_4_0011
+displayName: Kernel bumped to 31.3.0 and kernelRuntime artifact renamed to kernel-core-runtime-31-3
+description: >
+  Kernel bumped to 31.3.0 and kernelRuntime artifact renamed to kernel-core-runtime-31-3
+recipeList:
+  - org.openrewrite.gradle.ChangeDependencyArtifactId:
+      groupId: com.mgmtp.a12.kernel
+      artifactId: kernel-core-runtime-31-1
+      newArtifactId: kernel-core-runtime-31-3
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: com.mgmtp.a12.dataservices.rewrite.bc.bc_39_1_0_0014
+displayName: mgmtp.a12.dataservices.documents.persistTransientFields.enabled deprecated
+description: >
+  mgmtp.a12.dataservices.documents.persistTransientFields.enabled deprecated
+recipeList:
+  - org.openrewrite.properties.ChangePropertyKey:
+      oldPropertyKey: mgmtp.a12.dataservices.documents.persistTransientFields.enabled
+      newPropertyKey: mgmtp.a12.kernel.document.serialization.skipTransientFields.enabled
+---
+type: specs.openrewrite.org/v1beta/recipe
+name: com.mgmtp.a12.dataservices.rewrite.upgradeTo39_1_2
+displayName: Upgrade to Data Services 39.1.2
+description: >
+  Upgrade to Data Services 39.1.2.
+  (Covers all breaking changes accumulated in the 2026.06-ext2 release line up to and including 39.1.2.)
+
+  - Kernel bumped to 31.3.0 and kernelRuntime artifact renamed to kernel-core-runtime-31-3
+  - mgmtp.a12.dataservices.documents.persistTransientFields.enabled deprecated
+recipeList:
+  - com.mgmtp.a12.dataservices.rewrite.bc.bc_39_0_4_0011
+  - com.mgmtp.a12.dataservices.rewrite.bc.bc_39_1_0_0014
+  # CUSTOM entry bc-39_1_0-0001: ServiceFactoryConfiguration.kernelDocumentService(...) parameters changed from List to Optional — implement manually
+  # Notes: Two parameters changed from List<T> to Optional<T> in the same method signature; no direct OpenRewrite recipe applies. Flag for manual review any custom @Configuration overriding this bean method or any application registering multiple ICustomConditionFactory/ICustomFieldTypeFactory beans.
+  # CUSTOM entry bc-39_1_0-0002: KernelDocumentService constructor parameters changed from List to single factory instance — implement manually
+  # Notes: Two constructor parameters changed from List<T> to a single T in the same signature; no direct OpenRewrite recipe applies. Flag for manual review any code directly instantiating KernelDocumentService or combining multiple factories.

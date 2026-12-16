@@ -48,7 +48,7 @@ import lombok.EqualsAndHashCode;
 
 /**
  * Represents a reference to a document by its model name and document id.
- * Neither part may contain "/" or "..". The model name must have at least two characters.
+ * Neither part may contain "/" or "..". Both parts must be non-blank.
  */
 @JsonSerialize(using = DocumentReferenceSerializer.class)
 @JsonDeserialize(using = DocumentReferenceDeserializer.class)
@@ -71,7 +71,7 @@ public class DocumentReference implements Comparable<DocumentReference>, Generic
 	/**
 	 * Creates a reference from separate model name and document id, validating the inputs.
 	 *
-	 * @param documentModelName Name of the document model; must be at least two characters and match {@link #MODEL_NAME_PATTERN}.
+	 * @param documentModelName Name of the document model; must not be blank and match {@link #MODEL_NAME_PATTERN}.
 	 * @param documentId Identifier of the document; must not be blank.
 	 * @throws InvalidDocumentReferenceException If validation fails.
 	 */
@@ -139,10 +139,10 @@ public class DocumentReference implements Comparable<DocumentReference>, Generic
 
 	/**
 	 * Method sets documentModelName and documentId fields if provided document reference is valid.
-	 * Document reference is considered valid if it follows DocumentModelName/DocumentId pattern where DocumentModelName is at least 2 characters long and DocumentId is not blank.
+	 * Document reference is considered valid if it follows DocumentModelName/DocumentId pattern where neither DocumentModelName nor DocumentId is blank.
 	 *
 	 * @param docRef Reference to the document
-	 * @throws InvalidDocumentReferenceException if no separator('/') is present, documentModelName starts with '../' or './', documentModelName length is less than two characters or documentId is blank
+	 * @throws InvalidDocumentReferenceException if no separator('/') is present, documentModelName starts with '../' or './', or documentModelName or documentId is blank
 	 */
 	protected void setIfValid(String docRef) {
 		if (StringUtils.countMatches(docRef, SEPARATOR) < 1 || StringUtils.contains(docRef, "../") || StringUtils.contains(docRef, "./")) {
@@ -155,14 +155,14 @@ public class DocumentReference implements Comparable<DocumentReference>, Generic
 
 	/**
 	 * Method sets documentModelName and documentId fields if provided document reference is valid.
-	 * Document reference is considered valid if it follows DocumentModelName/DocumentId pattern where DocumentModelName is at least 2 characters long and DocumentId is not blank.
+	 * Document reference is considered valid if it follows DocumentModelName/DocumentId pattern where neither DocumentModelName nor DocumentId is blank.
 	 *
 	 * @param documentModelName Name of the documentModel
 	 * @param documentId Id of the document
-	 * @throws InvalidDocumentReferenceException if documentModelName length is less than two characters or documentId is blank
+	 * @throws InvalidDocumentReferenceException if documentModelName or documentId is blank
 	 */
 	protected void setIfValid(String documentModelName, String documentId) {
-		if (StringUtils.length(documentModelName) < 2 || StringUtils.isBlank(documentId)) {
+		if (StringUtils.isBlank(documentModelName) || StringUtils.isBlank(documentId)) {
 			throw new InvalidDocumentReferenceException("docRef [%s/%s] is not a valid DocumentReference".formatted(documentModelName, documentId));
 		}
 

@@ -60,4 +60,20 @@ import lombok.NonNull;
 	AttachmentHeaderSpec uploadAttachment(@NonNull InputStream content, @NonNull String filename, @NonNull String documentModelName, @NonNull String pathToField,
 		Collection<AttachmentAnnotation> annotations) throws IOException;
 
+	/**
+	 * Uploads an attachment under an attachment id that the caller supplies.
+	 * The server refuses an attachment id that it already holds and replaces nothing.
+	 *
+	 * @param attachmentId The attachment id to store the attachment under; `null` lets the server generate it.
+	 * @param content The attachment content stream. Must not be `null`. The stream is consumed by the implementation.
+	 * @param filename The original file name of the attachment. Must not be `null`.
+	 * @param documentModelName The target document model name to which the attachment is assigned. Must not be `null`.
+	 * @param pathToField The path to the attachment field within the target model. Must not be `null`.
+	 * @param annotations Optional attachment annotations; may be `null` if no annotations are provided.
+	 * @return The {@link AttachmentHeaderSpec} describing the stored attachment (e.g., id, name, and metadata).
+	 * @throws IOException If reading from `content` fails or an I/O error occurs during upload.
+	 */
+	AttachmentHeaderSpec uploadAttachment(String attachmentId, @NonNull InputStream content, @NonNull String filename, @NonNull String documentModelName,
+		@NonNull String pathToField, Collection<AttachmentAnnotation> annotations) throws IOException;
+
 }

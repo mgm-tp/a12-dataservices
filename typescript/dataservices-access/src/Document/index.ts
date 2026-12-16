@@ -67,6 +67,7 @@ export type DocumentJsonRpc2Request =
 	| DocumentJsonRpc2Request.PartialModifyJsonRpc2Request
 	| DocumentJsonRpc2Request.DeleteJsonRpc2Request
 	| DocumentJsonRpc2Request.MultiDeleteJsonRpc2Request
+	| DocumentJsonRpc2Request.DeleteByModelsJsonRpc2Request
 	| DocumentJsonRpc2Request.ValidateJsonRpc2Request
 	| DocumentJsonRpc2Request.GetDocumentJsonRpc2Request
 	| DocumentJsonRpc2Request.CheckUniquenessJsonRpc2Request;
@@ -80,6 +81,7 @@ export namespace DocumentJsonRpc2Request {
 			"PARTIAL_MODIFY_DOCUMENT",
 			"DELETE_DOCUMENT",
 			"MULTI_DELETE_DOCUMENTS",
+			"DELETE_BY_MODELS",
 			"VALIDATE_DOCUMENT",
 			"GET_DOCUMENT",
 			"CHECK_UNIQUENESS"
@@ -257,6 +259,25 @@ export namespace DocumentJsonRpc2Request {
 		}
 	}
 
+	/**
+	 * Deletes every document of the named document models in one call.
+	 *
+	 * The caller names the document models. The operation resolves no model hierarchy, so a document
+	 * model that the call does not name keeps its documents.
+	 */
+	export interface DeleteByModelsJsonRpc2Request extends JsonRpc2Request {
+		readonly method: "DELETE_BY_MODELS";
+		readonly params: {
+			models: string[];
+		};
+	}
+
+	export namespace DeleteByModelsJsonRpc2Request {
+		export function isInstance(obj: unknown): obj is DeleteByModelsJsonRpc2Request {
+			return DocumentJsonRpc2Request.isInstance(obj) && "models" in obj.params;
+		}
+	}
+
 	export interface ValidateJsonRpc2Request extends JsonRpc2Request {
 		readonly method: "VALIDATE_DOCUMENT";
 		readonly params: {
@@ -399,6 +420,41 @@ export namespace AddDocumentJsonRpc2Response {
 			"docRef" in obj.result &&
 			isString(obj.result.docRef) &&
 			isOptionalFieldOfType(obj.result, "validationResults", isValidationErrorArray)
+		);
+	}
+}
+
+/**
+ * Result of a successful `DELETE_BY_MODELS` call.
+ *
+ * `docRefsByModel` holds the deleted document references for each named document model. A named
+ * document model that held no document has an empty array. `deletedCount` is the total quantity of
+ * deleted documents.
+ */
+export interface DeleteByModelsJsonRpc2Response extends JsonRpc2Response {
+	readonly result: {
+		readonly docRefsByModel: Record<string, string[]>;
+		readonly deletedCount: number;
+	};
+}
+
+function isDocRefArray(value: unknown): value is string[] {
+	return isArray(value, isString);
+}
+
+function isDocRefsByModel(value: unknown): value is Record<string, string[]> {
+	return isObject(value) && Object.values(value).every(isDocRefArray);
+}
+
+export namespace DeleteByModelsJsonRpc2Response {
+	export function isInstance(obj: unknown): obj is DeleteByModelsJsonRpc2Response {
+		return (
+			JsonRpc2Response.ok.isInstance(obj) &&
+			isObject(obj.result) &&
+			"docRefsByModel" in obj.result &&
+			isDocRefsByModel(obj.result.docRefsByModel) &&
+			"deletedCount" in obj.result &&
+			isNumber(obj.result.deletedCount)
 		);
 	}
 }

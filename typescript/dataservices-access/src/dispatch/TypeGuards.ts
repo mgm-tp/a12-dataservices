@@ -29,11 +29,12 @@
  * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
  * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
  */
-import { LoadAttachmentUrlJsonRpc2, LoadThumbnailUrlsJsonRpc2 } from "../Attachment/attachment.js";
+import { LoadAttachmentUrlJsonRpc2, LoadThumbnailUrlsJsonRpc2 } from "../Attachment/index.js";
 import {
 	AddDocumentJsonRpc2Response,
 	CopyDocumentJsonRpc2Response,
 	CheckUniquenessJsonRpc2Response,
+	DeleteByModelsJsonRpc2Response,
 	GetDocumentJsonRpc2Response,
 	ModifyJsonRpc2Response,
 	ValidateDocumentJsonRpc2Response
@@ -66,6 +67,7 @@ export const TypeGuards = {
 	PARTIAL_MODIFY_DOCUMENT: ModifyJsonRpc2Response.isInstance,
 	DELETE_DOCUMENT: JsonRpc2Response.isInstance,
 	MULTI_DELETE_DOCUMENTS: JsonRpc2Response.isInstance,
+	DELETE_BY_MODELS: DeleteByModelsJsonRpc2Response.isInstance,
 	COPY_DOCUMENT: CopyDocumentJsonRpc2Response.isInstance,
 	GET_DOCUMENT: GetDocumentJsonRpc2Response.isInstance,
 	VALIDATE_DOCUMENT: ValidateDocumentJsonRpc2Response.isInstance,
@@ -74,6 +76,9 @@ export const TypeGuards = {
 	MODIFY_LINK: JsonRpc2Response.ok.isInstance,
 	DELETE_LINK: JsonRpc2Response.ok.isInstance,
 	RELINK_DOCUMENT: JsonRpc2Response.ok.isInstance,
+	REPLACE_LINK_DOCUMENT: JsonRpc2Response.ok.isInstance,
+	EXCHANGE_LINK_ENDPOINTS:
+		RelationshipJsonRpc2response.ExchangeLinkEndpointsJsonRpc2Response.isInstance,
 	LIST_MODELS_INTERNAL: ListModelsJsonRpc2Response.isInstance,
 	LIST_DOCUMENT_VALIDATION_CODES_INTERNAL: ListValidationsJsonRpc2Response.isInstance,
 	LOAD_ATTACHMENT_URL: LoadAttachmentUrlJsonRpc2.Response.isInstance,

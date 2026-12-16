@@ -44,6 +44,8 @@ import lombok.experimental.SuperBuilder;
 
 /**
  * Operator for querying linked documents.
+ * Matches only directly linked documents: the operator is not recursive, every further level needs a nested
+ * `has` operator.
  */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 @Data @NoArgsConstructor @SuperBuilder @DocumentationDiagram
@@ -67,8 +69,9 @@ import lombok.experimental.SuperBuilder;
 	 */
 	private ILogicOperator linkDocumentConstraint;
 	/**
-	 * Maximum depth of nesting.
+	 * @deprecated  Not implemented for this operator: neither validated nor evaluated during query execution.
 	 */
+	@Deprecated(since = "39.2.0")
 	private Integer maxDepth;
 
 	/**

@@ -59,17 +59,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testng.Assert;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 import com.mgmtp.a12.dataservices.AbstractSpringContextIT;
 import com.mgmtp.a12.dataservices.AttachmentTestFunctions;
 import com.mgmtp.a12.dataservices.AttachmentTestFunctions.Prepared2Attachments;
+import com.mgmtp.a12.dataservices.JsonFunctions;
 import com.mgmtp.a12.dataservices.attachment.AttachmentHeader;
 import com.mgmtp.a12.dataservices.attachment.AttachmentReference;
 import com.mgmtp.a12.dataservices.attachment.AttachmentReferenceType;
@@ -84,6 +88,7 @@ import com.mgmtp.a12.dataservices.document.exception.DocumentValidationException
 import com.mgmtp.a12.dataservices.document.internal.kernel.KernelDocumentService;
 import com.mgmtp.a12.dataservices.document.persistence.internal.DefaultDocumentService;
 import com.mgmtp.a12.dataservices.exception.IntegrityException;
+import com.mgmtp.a12.dataservices.exception.UniqueConstraintViolationException;
 import com.mgmtp.a12.dataservices.exception.query.QueryValidationException;
 import com.mgmtp.a12.dataservices.query.topology.QueryRoot;
 import com.mgmtp.a12.dataservices.relationship.RelationshipLink;
@@ -104,6 +109,7 @@ import tools.jackson.databind.JsonNode;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
@@ -117,6 +123,16 @@ import static org.testng.Assert.assertTrue;
 public class DefaultDocumentServiceIT extends AbstractSpringContextIT {
 
 	public static final int DEFAULT_MAX_RESULTS = 10;
+
+	private static final String INSURANCE_CLAIM_SUPER_MODEL_PATH = "/models/document/InsuranceClaimSuper.json";
+	private static final String PROPERTY_CLAIM_MODEL_PATH = "/models/document/PropertyClaim.json";
+	private static final String PROPERTY_CLAIM_MODEL = "PropertyClaim";
+	private static final String STORED_CLAIM_NUMBER = "CLAIM-STORED";
+	private static final String OTHER_CLAIM_NUMBER = "CLAIM-OTHER";
+	private static final String DOCUMENT_SEARCH_TABLE = "document_search";
+	private static final String DOCUMENT_FIELDS_TABLE = "document_fields";
+	private static final String DOCUMENT_UNIQUE_CONSTRAINT_TABLE = "document_unique_constraint";
+	private static final String NO_ROWS = "[]";
 
 	@Autowired private DefaultDocumentService documentService;
 	@Autowired private KernelDocumentService kernelDocumentService;
@@ -146,6 +162,12 @@ public class DefaultDocumentServiceIT extends AbstractSpringContextIT {
 		attachmentTestFunctions.prepare2Attachments();
 	}
 
+	/** Restores the default user, as tests switching to a restricted user would otherwise leak it into the following tests. */
+	@AfterMethod
+	public void cleanUp() {
+		setUserTo(UserConstants.ADMIN_USER);
+	}
+
 	@Test
 	public void testGetDocRefFromDifferentModel() {
 		DocumentReference wrongDocRef = new DocumentReference(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, docRefAddress.getDocumentId());
@@ -158,6 +180,27 @@ public class DefaultDocumentServiceIT extends AbstractSpringContextIT {
 		Optional<DataServicesDocument> documentFound = documentService.load(docRefAddress);
 		assertTrue(documentFound.isPresent());
 		assertEquals(documentFound.get().getMetadata().getDocRef().getDocumentModelName(), DocumentModelConstants.ADDRESS_DOCUMENT_MODEL);
+	}
+
+	@Test(description = "Should return the stored document content when loading by docRef")
+	public void shouldReturnStoredContentWhenLoadingByDocRef() {
+		DataServicesDocument loaded = documentService.load(docRefAddress).orElseThrow();
+
+		assertEquals(loaded.getMetadata().getDocRef(), docRefAddress);
+		assertFieldExistsAndHasValue(loaded.getKernelDocument(), "/AddressRoot/City", new int[] { 1, 1 }, "Prague");
+		assertFieldExistsAndHasValue(loaded.getKernelDocument(), "/AddressRoot/Street", new int[] { 1, 1 }, "Letenské náměstí");
+	}
+
+	@Test(expectedExceptions = AccessDeniedException.class,
+		description = "Should deny loading when the user has no read permission on the document model")
+	public void shouldDenyLoadWhenUserHasNoReadPermissionOnModel() throws Exception {
+		modelsFunctions.createModel("model/query/permission/BusinessPartnerLTD-admin-only.json");
+		DocumentReference adminOnlyDocRef = documentFunctions.createDocumentFromFileAndGetDocRef("BusinessPartnerLTD",
+			"document/query/permission/BusinessPartner-2.json");
+		assertTrue(documentService.findByDocumentReference(adminOnlyDocRef).isPresent());
+
+		setUserTo(UserConstants.GUEST_USER);
+		documentService.load(adminOnlyDocRef);
 	}
 
 	@Test
@@ -639,6 +682,140 @@ public class DefaultDocumentServiceIT extends AbstractSpringContextIT {
 
 		assertGroupExists(result, attachmentPath, new int[] { 1, 3 }, true);
 		assertGroupExists(result, attachmentPath, new int[] { 1, 4 }, true);
+	}
+
+	@Test(description = "Should fail with IntegrityException and keep the stored Document and its index rows when the Document Id is in use in the same Document Model")
+	public void shouldFailWithIntegrityErrorWhenDocumentIdIsInUseInSameModel() throws IOException {
+		// Given
+		String storedBefore = loadStoredJson(docRefAddress);
+		String searchRowsBefore = rowsAsText(DOCUMENT_SEARCH_TABLE);
+		String fieldRowsBefore = rowsAsText(DOCUMENT_FIELDS_TABLE);
+		assertNotEquals(fieldRowsBefore, NO_ROWS, "The stored Document must be indexed");
+		DocumentV2 newDocument = newAddressDocumentWithCity("Brno");
+		fixedDocumentIdGenerator.useDocumentId(docRefAddress.getDocumentId());
+
+		// When
+		IntegrityException exception = Assert.expectThrows(IntegrityException.class, () -> documentService.create(newDocument, null));
+
+		// Then
+		assertDocumentIdInUse(exception, docRefAddress.getDocumentId());
+		assertEquals(loadStoredJson(docRefAddress), storedBefore);
+		assertEquals(rowsAsText(DOCUMENT_SEARCH_TABLE), searchRowsBefore);
+		assertEquals(rowsAsText(DOCUMENT_FIELDS_TABLE), fieldRowsBefore);
+	}
+
+	@Test(description = "Should fail with IntegrityException and store nothing when the Document Id is in use in another Document Model")
+	public void shouldFailWithIntegrityErrorWhenDocumentIdIsInUseInOtherModel() throws IOException {
+		// Given
+		String storedBefore = loadStoredJson(docRefAddress);
+		DocumentV2 businessPartner = documentFunctions.getKernelDocumentFromFile(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL,
+			PathConstants.DOCUMENTS_PATH + "BusinessPartner-1.json");
+		fixedDocumentIdGenerator.useDocumentId(docRefAddress.getDocumentId());
+
+		// When
+		IntegrityException exception = Assert.expectThrows(IntegrityException.class, () -> documentService.create(businessPartner, null));
+
+		// Then
+		assertDocumentIdInUse(exception, docRefAddress.getDocumentId());
+		assertEquals(loadStoredJson(docRefAddress), storedBefore);
+		assertTrue(documentService.load(new DocumentReference(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL, docRefAddress.getDocumentId())).isEmpty());
+	}
+
+	@Test(description = "Should fail with IntegrityException and keep the Document Unique Constraint rows when the Document Id is in use")
+	public void shouldKeepUniqueConstraintRowsUnchangedWhenDocumentIdIsInUse() throws Exception {
+		// Given
+		createClaimModels();
+		DocumentReference storedClaim = createClaim(STORED_CLAIM_NUMBER);
+		String rowsBefore = rowsAsText(DOCUMENT_UNIQUE_CONSTRAINT_TABLE);
+		assertNotEquals(rowsBefore, NO_ROWS, "The stored claim must have Document Unique Constraint rows");
+		fixedDocumentIdGenerator.useDocumentId(storedClaim.getDocumentId());
+
+		// When
+		IntegrityException exception = Assert.expectThrows(IntegrityException.class, () -> createClaim("CLAIM-NEW"));
+
+		// Then
+		assertDocumentIdInUse(exception, storedClaim.getDocumentId());
+		assertEquals(rowsAsText(DOCUMENT_UNIQUE_CONSTRAINT_TABLE), rowsBefore);
+	}
+
+	@DataProvider
+	public Object[][] claimNumbersInUse() {
+		return new Object[][] {
+			{ STORED_CLAIM_NUMBER },
+			{ OTHER_CLAIM_NUMBER }
+		};
+	}
+
+	@Test(dataProvider = "claimNumbersInUse",
+		description = "Should report the Document Unique Constraint violation and keep the stored Documents when the Document Id and the unique value are both in use")
+	public void shouldReportUniqueConstraintViolationWhenUniqueValueAndDocumentIdAreBothInUse(String claimNumberInUse) throws Exception {
+		// Given
+		createClaimModels();
+		DocumentReference storedClaim = createClaim(STORED_CLAIM_NUMBER);
+		createClaim(OTHER_CLAIM_NUMBER);
+		String storedBefore = loadStoredJson(storedClaim);
+		String rowsBefore = rowsAsText(DOCUMENT_UNIQUE_CONSTRAINT_TABLE);
+		fixedDocumentIdGenerator.useDocumentId(storedClaim.getDocumentId());
+
+		// When / Then
+		Assert.expectThrows(UniqueConstraintViolationException.class, () -> createClaim(claimNumberInUse));
+		assertEquals(loadStoredJson(storedClaim), storedBefore);
+		assertEquals(rowsAsText(DOCUMENT_UNIQUE_CONSTRAINT_TABLE), rowsBefore);
+	}
+
+	@Test(description = "Should fail with IntegrityException and keep the stored Document when the current user cannot update the stored Document")
+	public void shouldNotOverwriteDocumentWhenCurrentUserCannotUpdateIt() throws IOException {
+		// Given
+		DocumentReference storedPartner = documentFunctions.createDocumentFromFileAndGetDocRef(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL,
+			PathConstants.DOCUMENTS_PATH + "BusinessPartner-1.json");
+		String storedBefore = loadStoredJson(storedPartner);
+		DocumentV2 newDocument = documentFunctions.getKernelDocumentFromFile(DocumentModelConstants.BUSINESS_PARTNER_DOCUMENT_MODEL,
+			PathConstants.DOCUMENTS_PATH + "BusinessPartner-1.json");
+		fixedDocumentIdGenerator.useDocumentId(storedPartner.getDocumentId());
+		// The test user has only the `DocumentCreate` role, so the user cannot update the stored Document.
+		String modelWithCreateRole = JsonFunctions.replaceValue(resourceFunctions.loadResource(PathConstants.BUSINESS_PARTNER_DOCUMENT_MODEL_PATH),
+			"/header/annotations/0/value", "admin,guest,ModelRead,DocumentCreate", true);
+		modelsFunctions.updateModelContent(modelWithCreateRole);
+
+		// When
+		IntegrityException exception;
+		try {
+			setUserTo(UserConstants.DOCUMENT_CREATE_USER);
+			exception = Assert.expectThrows(IntegrityException.class, () -> documentService.create(newDocument, null));
+		} finally {
+			setUserTo(UserConstants.ADMIN_USER);
+			modelsFunctions.updateModel(PathConstants.BUSINESS_PARTNER_DOCUMENT_MODEL_PATH);
+		}
+
+		// Then
+		assertDocumentIdInUse(exception, storedPartner.getDocumentId());
+		assertEquals(loadStoredJson(storedPartner), storedBefore);
+	}
+
+	private String loadStoredJson(DocumentReference docRef) {
+		return documentFunctions.convertDocumentToJson(documentService.load(docRef).orElseThrow());
+	}
+
+	/** Returns the rows of the table as text, so that column types without `equals` compare by value. */
+	private String rowsAsText(String tableName) {
+		return new JdbcTemplate(dataSource).queryForList("select * from " + tableName + " order by 1").toString();
+	}
+
+	private DocumentV2 newAddressDocumentWithCity(String city) throws IOException {
+		String jsonDocument = resourceFunctions.loadResource(PathConstants.DOCUMENTS_PATH + "Address.json").replace("Prague", city);
+		return documentSupport.convertJSONToDocument(DocumentModelConstants.ADDRESS_DOCUMENT_MODEL, new StringReader(jsonDocument));
+	}
+
+	private void createClaimModels() throws Exception {
+		modelsFunctions.createModel(INSURANCE_CLAIM_SUPER_MODEL_PATH);
+		modelsFunctions.createModel(PROPERTY_CLAIM_MODEL_PATH);
+	}
+
+	private DocumentReference createClaim(String claimNumber) {
+		String json = """
+			{"InsuranceClaimRoot":{"ClaimDetails":{"ClaimNumber":"%s"},"PropertyDetails":{"PropertyAddress":"Address of %s"}}}
+			""".formatted(claimNumber, claimNumber);
+		return documentFunctions.createDocumentFromJson(PROPERTY_CLAIM_MODEL, json).getMetadata().getDocRef();
 	}
 
 	private RelationshipLink createPartnerContractLink(DocumentReference partnerDocRef, DocumentReference contractDocRef) {

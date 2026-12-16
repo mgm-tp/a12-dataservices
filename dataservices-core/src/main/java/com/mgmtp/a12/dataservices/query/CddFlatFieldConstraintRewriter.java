@@ -32,20 +32,13 @@
 package com.mgmtp.a12.dataservices.query;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.function.BiFunction;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 
-import com.mgmtp.a12.dataservices.cdd.CddConstants;
 import com.mgmtp.a12.dataservices.common.events.CommonDataServicesEventListener;
 import com.mgmtp.a12.dataservices.model.persistence.IModelLoader;
 import com.mgmtp.a12.dataservices.query.constraint.FieldAwareOperator;
@@ -55,74 +48,50 @@ import com.mgmtp.a12.dataservices.query.constraint.VariadicOperator;
 import com.mgmtp.a12.dataservices.query.constraint.internal.FieldsAwareOperator;
 import com.mgmtp.a12.dataservices.query.constraint.logical.OrOperator;
 import com.mgmtp.a12.dataservices.query.constraint.matching.HasOperator;
+import com.mgmtp.a12.dataservices.query.internal.CdmFlatPathResolver;
+import com.mgmtp.a12.dataservices.query.internal.CdmFlatPathResolver.CdmRelationship;
+import com.mgmtp.a12.dataservices.query.internal.CdmFlatPathResolver.FieldResolution;
 import com.mgmtp.a12.dataservices.query.operation.events.QueryBeforeOperationEvent;
 import com.mgmtp.a12.dataservices.query.topology.QueryRoot;
 import com.mgmtp.a12.kernel.md.model.api.IDocumentModel;
-import com.mgmtp.a12.kernel.md.model.api.IGroup;
-import com.mgmtp.a12.model.header.Annotation;
 
-import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import static com.mgmtp.a12.dataservices.model.ModelConstants.FIELD_SEPARATOR;
 import static com.mgmtp.a12.dataservices.query.projection.internal.CddProjectionImplementation.PROJECTION_NAME;
 
 /**
  * `before query` event listener that lets clients use a `cdd` projection query with fields of linked documents
- * referenced _directly_ via their path inside the composite document model (CDM) structure, instead of having to
+ * referenced _directly_ via their path inside the CDM structure, instead of having to
  * specify nested {@link HasOperator} constraints or {@link RelationshipOrder} sort entries manually.
  *
  * Background
  * ----------
- * A `cdd` projection targets a CDM. In a CDM, links to other documents are modeled as groups carrying the
- * relationship annotations `cdm.relationship`, `cdm.targetRole` and `cdm.targetDocumentModel`. The query engine,
- * however, can only filter or sort on linked documents through a {@link HasOperator} / {@link RelationshipOrder}
- * that names the relationship model and target role explicitly. A field-based operator or
- * {@link com.mgmtp.a12.dataservices.query.DirectFieldOrder} whose path crosses such a relationship group is therefore
- * _not_ valid and would be rejected.
+ * A `cdd` projection targets a CDM. The query engine can filter or sort on a linked document only through a
+ * {@link HasOperator} / {@link RelationshipOrder} that names the relationship model and the target role explicitly.
+ * A field-based operator or a {@link com.mgmtp.a12.dataservices.query.DirectFieldOrder} whose path crosses a CDM
+ * relationship group is therefore _not_ valid and would be rejected. The same holds for a path into the link document,
+ * which the query engine accepts only in the `linkDocumentConstraint` of a {@link HasOperator}.
+ *
+ * {@link CdmFlatPathResolver} walks a flat path against the CDM structure. This listener turns the resolved path into
+ * the matching Query API construct. The resolver is internal; it is not part of the public API.
  *
  * What this listener does
  * -----------------------
  * For every QUERY operation that uses the `cdd` projection it:
  *
- * - Walks each {@link FieldAwareOperator} constraint (single field, e.g. `exact_match`) against the CDM structure
- * and rewrites a cross-relationship path into a nested {@link HasOperator}.
- * - Walks each {@link FieldsAwareOperator} constraint (multiple fields, e.g. `simple_search`) against the CDM
- * structure. Fields that cross the same relationship path are grouped into a single nested {@link HasOperator}, and
- * groups that resolve into different relationship paths (or stay in the root model) are combined with {@link OrOperator},
- * since a `simple_search` matches if any of its fields matches.
- * - Walks each {@link com.mgmtp.a12.dataservices.query.DirectFieldOrder} sort entry against the CDM structure and
- * rewrites cross-relationship paths into nested {@link RelationshipOrder}s.
+ * - Walks each {@link FieldAwareOperator} constraint (single field, e.g. `exact_match`) and rewrites a
+ * cross-relationship path into a nested {@link HasOperator}. A path that enters the link document group becomes the
+ * `linkDocumentConstraint` of that {@link HasOperator}.
+ * - Walks each {@link FieldsAwareOperator} constraint (multiple fields, e.g. `simple_search`). Fields that cross the
+ * same relationship path are grouped into a single nested {@link HasOperator}, and groups that resolve into different
+ * relationship paths (or stay in the root model) are combined with {@link OrOperator}, since a `simple_search` matches
+ * if any of its fields matches. Link document fields form a separate group, because they use the
+ * `linkDocumentConstraint` instead of the `constraint`.
+ * - Walks each {@link com.mgmtp.a12.dataservices.query.DirectFieldOrder} sort entry and rewrites cross-relationship
+ * paths into nested {@link RelationshipOrder}s.
  *
  * Paths that resolve entirely within the root model are left untouched. Chained relationships produce nested wrappers.
- *
- * Example (constraint): given a CDM whose relationship group `r_location` links to a `Location` relationship model
- * (target role `address`), a client may filter using the flat path `r_location/address/city`:
- *
- * ----
- * { "operator": "exact_match", "field": "r_location/address/city", "value": "Berlin" }
- * ----
- *
- * which this listener rewrites into:
- *
- * ----
- * { "operator": "has", "relationshipModel": "Location", "targetRole": "address",
- * "constraint": { "operator": "exact_match", "field": "/address/city", "value": "Berlin" } }
- * ----
- *
- * Example (sort): the same path used as a sort field:
- *
- * ----
- * { "field": "r_location/address/city", "direction": "ASC" }
- * ----
- *
- * is rewritten into:
- *
- * ----
- * { "relationshipModel": "Location", "targetRole": "address",
- * "sortBy": { "field": "/address/city", "direction": "ASC" } }
- * ----
+ * The CDD documentation shows the rewrite of a target document path, of a sort path and of a link document path.
  *
  * The rewrite happens on {@link QueryBeforeOperationEvent}, i.e. before the query is validated and executed.
  *
@@ -131,12 +100,28 @@ import static com.mgmtp.a12.dataservices.query.projection.internal.CddProjection
  * - Flat CDM field paths nested inside an explicit {@link HasOperator} constraint are not rewritten, since
  * {@link HasOperator} is neither a {@link FieldAwareOperator} nor a {@link FieldsAwareOperator}.
  * - Flat CDM field paths used inside aggregation constraints are not supported.
+ * - A sort entry that points into a link document stays unchanged. The Query API has no link document counterpart of
+ * {@link RelationshipOrder}.
+ *
+ * @deprecated This class was published by a mistake and must never become part of the public API. It moves to
+ * `com.mgmtp.a12.dataservices.query.internal` in the next breaking release. There is no replacement: the class is an
+ * internal event listener, and no caller outside Data Services must reference it.
  */
+// TODO A12S-7305: move this class to the internal package.
+@Deprecated(since = "39.2.0")
 @Slf4j
-@RequiredArgsConstructor
 public class CddFlatFieldConstraintRewriter {
 
 	private final IModelLoader<IDocumentModel> documentModelLoader;
+	private final CdmFlatPathResolver pathResolver;
+
+	/**
+	 * @param documentModelLoader loads the CDM a query targets and every model the resolver crosses
+	 */
+	public CddFlatFieldConstraintRewriter(IModelLoader<IDocumentModel> documentModelLoader) {
+		this.documentModelLoader = documentModelLoader;
+		this.pathResolver = new CdmFlatPathResolver(documentModelLoader);
+	}
 
 	/**
 	 * Rewrites flat CDM field constraints and sort entries of `cdd` projection queries into {@link HasOperator}s and
@@ -173,16 +158,14 @@ public class CddFlatFieldConstraintRewriter {
 				if (StringUtils.isBlank(dfo.field())) {
 					yield dfo;
 				}
-				IGroup startGroup = rootModel.getContent().getDocumentModelRoot();
-				List<String> segments = splitPath(dfo.field());
-				Function<List<String>, Order> buildTerminal = segs -> new DirectFieldOrder(
-					FIELD_SEPARATOR + String.join(FIELD_SEPARATOR, segs),
-					dfo.direction(), dfo.ignoreCase(), dfo.nullHandling()
-				);
-				BiFunction<CdmRelationship, Order, Order> wrapResult =
-					(rel, result) -> new RelationshipOrder(rel.relationshipModel(), rel.targetRole(), result);
-				yield traverseRelationships(startGroup, segments, segments, buildTerminal,
-					(rel, child, tail) -> crossRelationship(rel, child, tail, "sort path", buildTerminal, wrapResult));
+				FieldResolution resolution = pathResolver.resolve(dfo.field(), rootModel);
+				if (resolution.linkDocument()) {
+					log.debug("Keep the flat cdd sort path '{}' unchanged. A sort on a link document field is not supported.",
+						dfo.field());
+					yield dfo;
+				}
+				yield wrapOrderChain(resolution.chain(),
+					new DirectFieldOrder(resolution.field(), dfo.direction(), dfo.ignoreCase(), dfo.nullHandling()));
 			}
 		};
 	}
@@ -213,24 +196,18 @@ public class CddFlatFieldConstraintRewriter {
 	/**
 	 * Rewrites a {@link FieldAwareOperator} (e.g. `exact_match`) whose single `field` may cross a CDM relationship.
 	 *
+	 * A blank field stays as the client sent it. The rewriter resolves paths; it does not repair an invalid field.
+	 *
 	 * @param fieldOperator the operator whose field is rewritten in place
 	 * @param rootModel the CDM document model the query targets
 	 */
 	private ILogicOperator rewriteFieldAware(FieldAwareOperator fieldOperator, IDocumentModel rootModel) {
-		IGroup startGroup = rootModel.getContent().getDocumentModelRoot();
-		List<String> segments = splitPath(fieldOperator.getField());
-		Function<List<String>, ILogicOperator> buildTerminal = segs -> {
-			fieldOperator.setField(FIELD_SEPARATOR + String.join(FIELD_SEPARATOR, segs));
+		if (StringUtils.isBlank(fieldOperator.getField())) {
 			return fieldOperator;
-		};
-		BiFunction<CdmRelationship, ILogicOperator, ILogicOperator> wrapResult =
-			(rel, result) -> HasOperator.builder()
-				.relationshipModel(rel.relationshipModel())
-				.targetRole(rel.targetRole())
-				.constraint(result)
-				.build();
-		return traverseRelationships(startGroup, segments, segments, buildTerminal,
-			(rel, child, tail) -> crossRelationship(rel, child, tail, "field path", buildTerminal, wrapResult));
+		}
+		FieldResolution resolution = pathResolver.resolve(fieldOperator.getField(), rootModel);
+		fieldOperator.setField(resolution.field());
+		return wrapConstraintChain(resolution.chain(), resolution.linkDocument(), fieldOperator);
 	}
 
 	/**
@@ -238,8 +215,9 @@ public class CddFlatFieldConstraintRewriter {
 	 *
 	 * Each field is resolved independently to the relationship chain it crosses (possibly none). Fields sharing the
 	 * same chain are grouped into a single copy of `fieldsOperator` restricted to that group, then wrapped once
-	 * through the shared chain of {@link HasOperator}s. Since `fieldsOperator` matches if any of its fields matches,
-	 * distinct groups are combined with {@link OrOperator}.
+	 * through the shared chain of {@link HasOperator}s. A link document field uses the `linkDocumentConstraint` of the
+	 * last {@link HasOperator}, therefore it forms a group of its own. Since `fieldsOperator` matches if any of its
+	 * fields matches, distinct groups are combined with {@link OrOperator}.
 	 *
 	 * @param fieldsOperator the operator whose fields are rewritten; left untouched if it has no fields
 	 * @param rootModel the CDM document model the query targets
@@ -248,138 +226,67 @@ public class CddFlatFieldConstraintRewriter {
 		if (CollectionUtils.isEmpty(fieldsOperator.getFields())) {
 			return fieldsOperator;
 		}
-		IGroup startGroup = rootModel.getContent().getDocumentModelRoot();
-		Map<List<CdmRelationship>, List<String>> fieldsByChain = new LinkedHashMap<>();
+		Map<RelationshipChain, List<String>> fieldsByChain = new LinkedHashMap<>();
 		for (String field : fieldsOperator.getFields()) {
-			FieldResolution resolution = resolveField(splitPath(field), startGroup);
-			fieldsByChain.computeIfAbsent(resolution.chain(), ignored -> new ArrayList<>()).add(resolution.field());
+			// A blank field stays as the client sent it, in the root model group.
+			FieldResolution resolution = StringUtils.isBlank(field)
+				? new FieldResolution(List.of(), field, false)
+				: pathResolver.resolve(field, rootModel);
+			fieldsByChain.computeIfAbsent(new RelationshipChain(resolution.chain(), resolution.linkDocument()),
+				ignored -> new ArrayList<>()).add(resolution.field());
 		}
 		List<ILogicOperator> branches = fieldsByChain.entrySet().stream()
-			.map(entry -> wrapChain(entry.getKey(), fieldsOperator.withFields(entry.getValue())))
+			.map(entry -> wrapConstraintChain(entry.getKey().chain(), entry.getKey().linkDocument(),
+				fieldsOperator.withFields(entry.getValue())))
 			.toList();
 		return branches.size() == 1 ? branches.getFirst() : OrOperator.builder().operands(branches).build();
 	}
 
 	/**
-	 * Resolves a single field path to the chain of CDM relationships it crosses and its final path relative to the
-	 * last crossed relationship's target model (or the root model, if none is crossed).
+	 * Wraps `innermost` into one {@link HasOperator} per crossed relationship, from the innermost to the outermost.
+	 *
+	 * @param chain the relationships the field path crosses; an empty chain returns `innermost` unchanged
+	 * @param linkDocument `true` if the field belongs to the link document of the last relationship
+	 * @param innermost the operator that holds the model-relative field path
 	 */
-	private FieldResolution resolveField(List<String> segments, IGroup rootGroup) {
-		Function<List<String>, FieldResolution> buildTerminal = segs ->
-			new FieldResolution(List.of(), FIELD_SEPARATOR + String.join(FIELD_SEPARATOR, segs));
-		BiFunction<CdmRelationship, FieldResolution, FieldResolution> wrapResult = (rel, result) ->
-			new FieldResolution(Stream.concat(Stream.of(rel), result.chain().stream()).toList(), result.field());
-		return traverseRelationships(rootGroup, segments, segments, buildTerminal,
-			(rel, child, tail) -> crossRelationship(rel, child, tail, "field(s) path", buildTerminal, wrapResult));
-	}
-
-	private static ILogicOperator wrapChain(List<CdmRelationship> chain, ILogicOperator innermost) {
+	private static ILogicOperator wrapConstraintChain(List<CdmRelationship> chain, boolean linkDocument, ILogicOperator innermost) {
 		ILogicOperator result = innermost;
 		for (int i = chain.size() - 1; i >= 0; i--) {
-			CdmRelationship rel = chain.get(i);
-			result = HasOperator.builder()
-				.relationshipModel(rel.relationshipModel())
-				.targetRole(rel.targetRole())
-				.constraint(result)
-				.build();
+			result = hasOperator(chain.get(i), result, linkDocument && i == chain.size() - 1);
 		}
 		return result;
 	}
 
-	private record FieldResolution(List<CdmRelationship> chain, String field) {}
-
-	/**
-	 * Recursive traversal. `modelSegments` is the full path within the current model context and is used to build the
-	 * terminal result; it resets to `remaining` whenever the traversal crosses into a new document model.
-	 *
-	 * @param current the CDM group whose children are searched for the first segment of `remaining`
-	 * @param remaining path segments left to traverse in the current model context
-	 * @param modelSegments full path within the current model context; passed to `buildTerminal` when traversal ends
-	 * @param buildTerminal produces the terminal result (e.g. adjusted {@link FieldAwareOperator} or new
-	 * {@link DirectFieldOrder}) from the accumulated model-relative segments
-	 * @param relationshipCrosser handles crossing a relationship group by recursing into the target document model context
-	 */
-	private <T> T traverseRelationships(@NonNull IGroup current, @NonNull List<String> remaining,
-		List<String> modelSegments, Function<List<String>, T> buildTerminal, RelationshipCrosser<T> relationshipCrosser) {
-
-		return Optional.of(remaining)
-			.filter(CollectionUtils::isNotEmpty)
-			.flatMap(r -> findChildGroup(current, r.getFirst()))
-			.map(child -> {
-				List<String> tail = List.copyOf(remaining.subList(1, remaining.size()));
-				return relationshipOf(child)
-					.map(rel -> relationshipCrosser.cross(rel, child, tail))
-					.orElseGet(() -> traverseRelationships(child, tail, modelSegments, buildTerminal, relationshipCrosser));
-			})
-			.orElseGet(() -> buildTerminal.apply(modelSegments));
+	private static HasOperator hasOperator(CdmRelationship rel, ILogicOperator constraint, boolean linkDocument) {
+		HasOperator has = HasOperator.builder()
+			.relationshipModel(rel.relationshipModel())
+			.targetRole(rel.targetRole())
+			.build();
+		if (linkDocument) {
+			has.setLinkDocumentConstraint(constraint);
+		} else {
+			has.setConstraint(constraint);
+		}
+		return has;
 	}
 
 	/**
-	 * Crosses a relationship group: wraps the recursively built result with the relationship metadata and recurses into
-	 * the next model context.
+	 * Wraps `innermost` into one {@link RelationshipOrder} per crossed relationship, from the innermost to the outermost.
 	 *
-	 * If the next path segment is itself a CDM-level relationship group nested inside `cdmGroup`, navigation continues
-	 * within `cdmGroup`'s children (handles nested CDM relationships). Otherwise it falls back to the target model root.
-	 *
-	 * @param rel CDM relationship metadata extracted from `cdmGroup`
-	 * @param cdmGroup the CDM group that carries the relationship annotations; may contain nested CDM relationship
-	 * groups as children
-	 * @param tail remaining path segments after the relationship group name
-	 * @param logContext short description used in debug log (e.g. `"field path"` or `"sort path"`)
-	 * @param buildTerminal produces the terminal result when traversal ends without crossing another relationship
-	 * @param wrapResult wraps the recursively built result with the relationship metadata (e.g. into a
-	 * {@link HasOperator} or {@link RelationshipOrder})
+	 * @param chain the relationships the sort path crosses; an empty chain returns `innermost` unchanged
+	 * @param innermost the order that holds the model-relative field path
 	 */
-	private <T> T crossRelationship(@NonNull CdmRelationship rel, @NonNull IGroup cdmGroup, @NonNull List<String> tail,
-		String logContext, Function<List<String>, T> buildTerminal, BiFunction<CdmRelationship, T, T> wrapResult) {
-
-		IDocumentModel targetModel = documentModelLoader.loadModel(rel.targetDocumentModel());
-		log.debug("Rewriting flat cdd {} crossing relationship '{}' (target role '{}', target model '{}')",
-			logContext, rel.relationshipModel(), rel.targetRole(), rel.targetDocumentModel());
-		IGroup nextStart = tail.isEmpty()
-			? targetModel.getContent().getDocumentModelRoot()
-			: findChildGroup(cdmGroup, tail.getFirst())
-			.filter(next -> relationshipOf(next).isPresent())
-			.map(ignored -> cdmGroup)
-			.orElseGet(() -> targetModel.getContent().getDocumentModelRoot());
-		return wrapResult.apply(rel, traverseRelationships(nextStart, tail, tail, buildTerminal,
-			(r, g, t) -> crossRelationship(r, g, t, logContext, buildTerminal, wrapResult)));
+	private static Order wrapOrderChain(List<CdmRelationship> chain, Order innermost) {
+		Order result = innermost;
+		for (int i = chain.size() - 1; i >= 0; i--) {
+			CdmRelationship rel = chain.get(i);
+			result = new RelationshipOrder(rel.relationshipModel(), rel.targetRole(), result);
+		}
+		return result;
 	}
 
-	private static List<String> splitPath(String fieldPath) {
-		return Optional.ofNullable(fieldPath)
-			.map(x -> x.split(FIELD_SEPARATOR))
-			.stream()
-			.flatMap(Arrays::stream)
-			.filter(segment -> !segment.isBlank())
-			.toList();
-	}
-
-	private static Optional<IGroup> findChildGroup(IGroup group, String name) {
-		return Stream.ofNullable(group)
-			.map(IGroup::getElements)
-			.flatMap(List::stream)
-			.filter(IGroup.class::isInstance)
-			.map(IGroup.class::cast)
-			.filter(child -> name.equals(child.getName()))
-			.findFirst();
-	}
-
-	private static Optional<CdmRelationship> relationshipOf(IGroup group) {
-		Map<String, String> annotations = Stream.ofNullable(group.getAnnotations())
-			.flatMap(List::stream)
-			.collect(Collectors.toMap(Annotation::getName, Annotation::getValue, (first, second) -> first));
-		return Optional.ofNullable(annotations.get(CddConstants.CDM_RELATIONSHIP_ANNOTATION))
-			.filter(rel -> !StringUtils.isBlank(rel))
-			.map(rel -> new CdmRelationship(rel,
-				annotations.get(CddConstants.CDM_TARGET_ROLE_ANNOTATION),
-				annotations.get(CddConstants.CDM_TARGET_DOCUMENT_MODEL_ANNOTATION)));
-	}
-
-	private record CdmRelationship(String relationshipModel, String targetRole, String targetDocumentModel) {}
-
-	@FunctionalInterface
-	private interface RelationshipCrosser<T> {
-		T cross(CdmRelationship rel, IGroup cdmGroup, List<String> tail);
-	}
+	/**
+	 * Grouping key of {@link #rewriteFieldsAware}: fields of one chain and one constraint kind belong together.
+	 */
+	private record RelationshipChain(List<CdmRelationship> chain, boolean linkDocument) {}
 }
