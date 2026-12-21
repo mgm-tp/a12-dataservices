@@ -8,6 +8,10 @@ dependencies {
 	implementation project(':content-store:dataservices-content-store-server')
 	implementation project(':content-store:dataservices-content-store-core')
 	implementation project(':content-store:dataservices-content-store-core-spring-boot-autoconfigure')
+
+	testImplementation libs.springTest
+	testImplementation libs.testng
+	testImplementation libs.mockitoCore
 }
 
 springBoot {

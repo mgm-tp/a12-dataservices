@@ -5,7 +5,7 @@ users:
   - "admin"
   - "systemAdmin"
   - "tester"
-  email: "admin@mgm-tp.com"
+  email: "admin@example.com"
   firstname: "updateFirstName"
   lastname: "min"
 - username: "guest"

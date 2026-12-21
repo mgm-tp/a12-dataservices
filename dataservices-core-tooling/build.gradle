@@ -25,6 +25,7 @@ dependencies {
 	implementation libs.springBootStarter
 	implementation libs.commonsCollections4
 	implementation libs.picocli
+	implementation libs.jetbrainsAnnotations
 }
 
 

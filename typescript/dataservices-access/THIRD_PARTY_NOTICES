@@ -1,7 +1,7 @@
 THIRD_PARTY_NOTICES
 
 Component: A12 Data Services
-Generated: 2026-11-13 for mgm A12 Platform 2025.06-ext7
+Generated: 2026-12-14 for mgm A12 Platform 2025.06-ext9
 
 The mgm A12 Platform is developed by mgm technology partners GmbH.
 
@@ -114,37 +114,37 @@ The following third-party components are included in this distribution:
 - com.mgmtp.a12.kernel/kernel-md-model-api 30.8.7, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.uaa/uaa-authentication 9.4.2, licensed under EUPL v1.2
+- com.mgmtp.a12.uaa/uaa-authentication 9.4.4, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.uaa/uaa-authentication-backend 9.4.2, licensed under EUPL v1.2
+- com.mgmtp.a12.uaa/uaa-authentication-backend 9.4.4, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.uaa/uaa-authentication-backend-spring-boot-autoconfigure 9.4.2, licensed under EUPL v1.2
+- com.mgmtp.a12.uaa/uaa-authentication-backend-spring-boot-autoconfigure 9.4.4, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.uaa/uaa-authentication-principal-extension-spring-boot-autoconfigure 9.4.2, licensed under EUPL v1.2
+- com.mgmtp.a12.uaa/uaa-authentication-principal-extension-spring-boot-autoconfigure 9.4.4, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.uaa/uaa-authentication-spring-boot-autoconfigure 9.4.2, licensed under EUPL v1.2
+- com.mgmtp.a12.uaa/uaa-authentication-spring-boot-autoconfigure 9.4.4, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.uaa/uaa-authorization 9.4.2, licensed under EUPL v1.2
+- com.mgmtp.a12.uaa/uaa-authorization 9.4.4, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.uaa/uaa-authorization-spring-boot-autoconfigure 9.4.2, licensed under EUPL v1.2
+- com.mgmtp.a12.uaa/uaa-authorization-spring-boot-autoconfigure 9.4.4, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.uaa/uaa-authorization-web-spring-boot-autoconfigure 9.4.2, licensed under EUPL v1.2
+- com.mgmtp.a12.uaa/uaa-authorization-web-spring-boot-autoconfigure 9.4.4, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.uaa/uaa-bom 9.4.2, licensed under EUPL v1.2
+- com.mgmtp.a12.uaa/uaa-bom 9.4.4, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.uaa/uaa-rest-client 9.4.2, licensed under EUPL v1.2
+- com.mgmtp.a12.uaa/uaa-rest-client 9.4.4, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.uaa/uaa-rest-client-spring-boot-autoconfigure 9.4.2, licensed under EUPL v1.2
+- com.mgmtp.a12.uaa/uaa-rest-client-spring-boot-autoconfigure 9.4.4, licensed under EUPL v1.2
 	Copyright (C) 2012-2026 mgm technology partners GmbH
 	Source: https://github.com/mgm-tp
 - com.mgmtp.a12.utils/utils-rest-server-connector-spring-boot-autoconfigure 8.2.5, licensed under EUPL v1.2

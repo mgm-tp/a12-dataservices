@@ -4,7 +4,7 @@
 a12BaseVersion = "29.3.3"
 a12KernelVersion = "30.8.7"
 a12UtilsConnectorVersion = "8.2.5"
-a12UaaVersion = "9.4.2"
+a12UaaVersion = "9.4.4"
 a12wcfVersion = "0.2.4"
 apacheHttpVersion = "4.5.14"
 # @pin keep jMeter in version 5.2
@@ -26,7 +26,7 @@ hibernateVersion = "6.6.4.Final"
 htmlSanityCheckVersion = "1.1.6"
 ivyVersion = "2.5.3"
 jacksonAnnotationsVersion = "2.20"
-jacksonVersion = "2.22.2"
+jacksonVersion = "2.22.4"
 jmhCore = "1.37"
 jmhGeneratorAnnprocessor = "1.37"
 jsonPathVersion = "2.9.0"
@@ -43,7 +43,7 @@ picocliVersion = "4.7.7"
 plantumlPluginVersion = "8.4"
 postgresqlVersion = "42.7.13"
 resilience4jVersion = "2.4.0"
-rmcVersion = "0.3.3"
+rmcVersion = "0.3.6"
 slf4jVersion = "2.0.18"
 sonarQubePluginVersion = "5.1.0.4882"
 spotlessPluginVersion = "7.0.3"
@@ -269,7 +269,6 @@ springSecurityWeb = { module = "org.springframework.security:spring-security-web
 springTest = { module = "org.springframework:spring-test", version.ref = "springVersion" }
 springWeb = { module = "org.springframework:spring-web", version.ref = "springVersion" }
 springWebmvc = { module = "org.springframework:spring-webmvc", version.ref = "springVersion" }
-sqlworkbench = "net.sqlworkbench:sqlworkbench:130.1"
 testng = { module = "org.testng:testng", version.ref = "testngVersion" }
 thumbnailator = "net.coobird:thumbnailator:0.4.21"
 tikaCore = { module = "org.apache.tika:tika-core", version.ref = "tikaVersion" }

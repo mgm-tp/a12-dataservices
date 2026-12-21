@@ -382,7 +382,7 @@ public class SeedDataServiceTest extends AbstractKernelAwareTest {
 			defaultResourceLoader.getResource("classpath:import/data/user/roles.yaml").getContentAsString(StandardCharsets.UTF_8));
 
 		LocalUser admin = yamlObjectMapper.readValue(adminFile.toFile(), LocalUser.class);
-		assertEquals(admin.getEmail(), "admin@mgm-tp.com");
+		assertEquals(admin.getEmail(), "admin@example.com");
 		assertEquals(admin.getFirstname(), "updateFirstName");
 	}
 
@@ -499,7 +499,7 @@ public class SeedDataServiceTest extends AbstractKernelAwareTest {
 		LocalUserHolder localUserHolder = yamlObjectMapper.readValue(content, LocalUserHolder.class);
 		if (localUserHolder.users().size() == 1) {
 			assertEquals(localUserHolder.users().getFirst().getUsername(), "admin");
-			assertEquals(localUserHolder.users().getFirst().getEmail(), "test.admin@a12.dev.mgm-tp.com");
+			assertEquals(localUserHolder.users().getFirst().getEmail(), "test.admin@example.com");
 		} else {
 			assertEquals(localUserHolder.users().size(), 3);
 			localUserHolder.users().sort(Comparator.comparing(LocalUser::getUsername));

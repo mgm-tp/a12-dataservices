@@ -46,17 +46,26 @@ dependencies {
 
 #### Prerequisites (tools and their versions)
 
-| Tool           | Version    | Note                                                       |
-|----------------|------------|------------------------------------------------------------|
-| Adoptium JDK   | `^21`      | For compiling and running you should use JAVA 21 or higher |
-| Gradle         | `^8.5`     | Using `gradle` Gradle version might be latest available    |
-| Node           | `^22.10.0` |                                                            |
-| npm            | `^10.9.0`  |                                                            |
+| Tool           | Version   | Note                                                       |
+|----------------|-----------|------------------------------------------------------------|
+| Adoptium JDK   | `^21`     | For compiling and running you must use JAVA 21 or higher   |
+| Gradle         | `^8.5`    | The `gradle` Gradle version can be the latest available    |
+| Node           | `^24.22.3` |                                                            |
+| npm            | `^11.19.1` |                                                            |
 
 #### How to Build
 
-Build the project using Gradle - see [GRADLE_TASKS.md](GRADLE_TASKS.md)
+Build the project using Gradle. For the available tasks, see [GRADLE_TASKS.md](GRADLE_TASKS.md).
 
+```shell
+./gradlew assemble
+```
+
+#### How to Test
+
+```shell
+./gradlew check
+```
 
 #### How to Access It
 

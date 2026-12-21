@@ -76,7 +76,6 @@ class DependencyManagementPlugin implements Plugin<Project> {
 			all*.exclude group: 'com.sun.xml.bind', module: 'jaxb-core'
 			all*.exclude group: 'org.glassfish.jaxb', module: 'jaxb-runtime'
 			all*.exclude group: 'org.codehaus.woodstox', module: 'woodstox-core-asl'
-			all*.exclude group: 'commons-logging', module: 'commons-logging'
 			all*.exclude group: 'com.zaxxer', module: 'HikariCP-java7'
 			all*.exclude group: 'com.vaadin.external.google', module: 'android-json'
 			all*.exclude group: 'org.slf4j', module: 'jcl-over-slf4j'

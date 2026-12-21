@@ -61,7 +61,6 @@ dependencies {
 	testFixturesImplementation libs.springBootStarterSecurity
 	testFixturesImplementation libs.springSecurityTest
 	testFixturesImplementation libs.jacksonDataformatYaml
-	testFixturesImplementation libs.sqlworkbench
 	testFixturesImplementation libs.mockitoCore
 
 	testFixturesImplementation 'org.pygments:pygments:1.6'

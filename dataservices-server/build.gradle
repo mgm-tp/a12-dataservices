@@ -47,7 +47,6 @@ dependencies {
 	testImplementation libs.springBootStarter
 	testImplementation libs.springBoot
 	testImplementation libs.springBootTest
-	testImplementation libs.sqlworkbench
 	testImplementation libs.servletApi
 	testImplementation libs.mockitoCore
 	testImplementation libs.jsonassert

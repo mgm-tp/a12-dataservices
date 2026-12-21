@@ -42,8 +42,10 @@ dependencies {
 	implementation libs.uaaAuthorizationA12Extension
 	implementation libs.hazelcast
 	implementation libs.hazelcastSpring
+	implementation libs.jacksonDataformatYaml
 	modelGraph project(path: ':dataservices-core-tooling', configuration: 'runtimeElements')
 
+	testImplementation libs.mockitoTestNG
 	testImplementation libs.testng
 	testImplementation libs.springTest
 	testImplementation libs.springBootTest
@@ -66,6 +68,7 @@ bootRun {
 test {
 	systemProperty 'spring.datasources.dataservices.embedded-postgres.enabled', true
 	systemProperty 'spring.datasources.contentstore.embedded-postgres.enabled', true
+	systemProperty 'hz.clusterName', 'examples-extending-server-test-cluster'
 }
 
 def buildModelGraphTask = tasks.register('buildModelGraph', JavaExec) {
@@ -76,8 +79,6 @@ def buildModelGraphTask = tasks.register('buildModelGraph', JavaExec) {
 	args '--logging.level.com.mgmtp.a12.dataservices.tooling=DEBUG'
 	args "--output=${outputs.files.files.find()}"
 	args "file:${projectDir}/src/test/resources/modelgraph/"
-
-	dependsOn ':dataservices-core-tooling:bootJar'
 }
 
 tasks.register('testModelGraph') {

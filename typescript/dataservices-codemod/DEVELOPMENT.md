@@ -23,18 +23,18 @@ dataservices-codemod/
 
 ## Prerequisites
 
-- Node.js 22+
-- npm 10+
+- Node.js 24+
+- npm 11+
 - Gradle (for integration with the monorepo build)
 
 ## Getting Started
 
 ### Initial Setup
 
-Install dependencies:
+Install dependencies from the committed lockfile, with the Node and npm versions the build pins:
 
 ```bash
-npm install
+./gradlew :typescript:dataservices-codemod:compileTypescript
 ```
 
 ### Development Commands

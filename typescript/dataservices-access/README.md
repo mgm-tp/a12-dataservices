@@ -20,8 +20,8 @@ Please check the [LICENSE](../../LICENSE) file for details.
 
 ## How to use
 
-- If not done already, run
-  - `npm install --legacy-peer-deps`
+- If not done already, install dependencies from the committed lockfile, with the Node and npm versions the build pins
+  - `./gradlew :typescript:dataservices-access:compileTypescript`
 - Compile TypeScript
   - `npm run compile`
 - Run Tests

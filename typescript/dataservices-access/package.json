@@ -1,6 +1,6 @@
 {
 	"name": "@com.mgmtp.a12.dataservices/dataservices-access",
-	"version": "38.4.7-SNAPSHOT",
+	"version": "38.5.0",
 	"description": "A12 Data Services access descriptor & utilities",
 	"license": "(EUPL-1.2 OR LicenseRef-commercial)",
 	"author": "mgm technology partners",
@@ -47,7 +47,7 @@
 		"@com.mgmtp.a12.utils/utils-localization": "7.2.2",
 		"@cyclonedx/cyclonedx-npm": "^4.1.2",
 		"@types/mocha": "^10.0.10",
-		"@types/node": "^22.13.14",
+		"@types/node": "^24.10.1",
 		"eslint": "^9.23.0",
 		"eslint-plugin-import": "2.31.0",
 		"eslint-plugin-notice": "^1.0.0",

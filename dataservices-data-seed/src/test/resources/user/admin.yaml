@@ -3,6 +3,6 @@ password: "admin"
 authorities:
   - "admin"
   - "systemAdmin"
-email: test.admin@a12.dev.mgm-tp.com
+email: test.admin@example.com
 firstname: ad
 lastname: min

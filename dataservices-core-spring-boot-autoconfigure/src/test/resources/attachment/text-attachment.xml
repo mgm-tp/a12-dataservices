@@ -4,7 +4,7 @@
         <login>myadmin</login>
         <firstname>ad</firstname>
         <lastname>min</lastname>
-        <email>test.myadmin@a12.dev.mgm-tp.com</email>
+        <email>test.myadmin@example.com</email>
         <password/>
         <passwordRepeat/>
         <roles>
